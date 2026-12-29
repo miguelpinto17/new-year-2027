@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "NYE Party Hub",
+  "short_name": "NYE Party",
+  "description": "Jogos para a noite de Passagem de Ano 2026/2027.",
+  "lang": "pt-PT",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#E00A74",
+  "theme_color": "#E00A74",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

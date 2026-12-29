@@ -71,6 +71,10 @@ No telemóvel, os seis emojis ao fundo do ecrã voam na TV com o nome de quem os
 
 **Quem cria e quem apaga:** as salas só se criam no PC; um telemóvel só entra com o código. Enquanto um telemóvel comanda, só ele tira pessoas ou começa do zero (separador Grupo). No PC, com palavra-passe guardada, começar do zero também a pede.
 
+**Como uma app:** no Android, o telemóvel mostra um botão para instalar (ou usa-se o menu do browser, em Adicionar ao ecrã principal). No iPhone, é no Safari: Partilhar, Adicionar ao ecrã principal, e depois escreve-se o código da TV ao abrir pelo ícone.
+
+**Depois de publicar uma versão nova:** atualiza a página da TV com Ctrl+F5. Se te esqueceres, os telemóveis avisam. Quem mudar o que a TV envia aos telemóveis tem de subir `VERSAO` em `src/net/protocol.ts`.
+
 **Emoji de cada um:** toca-se no emoji, no topo do telemóvel, para o trocar. Não há dois iguais.
 
 **Isto ou Aquilo e Mais Provável:** cada um vota no seu telemóvel. Os votos só aparecem quando todos os telemóveis ligados votarem, ou quando alguém carregar em Mostrar.

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { TODOS } from '../engine/reducer'
 import { factoCartas, istoCartas, textoEuNunca, textoProvavel } from '../engine/decks'
 import { jogos, naipes } from '../lib/jogos'
@@ -16,9 +16,11 @@ import { MandarMissao, MissaoTelemovel, MissoesRecebidas } from '../components/M
 import { RodaTelemovel } from '../components/Roda'
 import { FormPasse, MeuEmoji } from '../components/Emoji'
 import { Reagir } from '../components/Reacoes'
+import { ComoApp } from '../components/ComoApp'
+import { Recado } from '../components/Protecao'
 import { RelogioPequeno } from '../components/Relogio'
 
-function Entrar({ pub, entrar, erro }: { pub: Pub; entrar: (n: string) => void; erro: string | null }) {
+function Entrar({ room, pub, entrar, erro }: { room: string; pub: Pub; entrar: (n: string) => void; erro: string | null }) {
   const [nome, setNome] = useState(() => ler<string>('nye27-nome') ?? '')
   const ir = (n: string) => { guardar('nye27-nome', n); entrar(n) }
   const livres = pub.players.filter(p => !pub.online.includes(p.id))
@@ -34,12 +36,13 @@ function Entrar({ pub, entrar, erro }: { pub: Pub; entrar: (n: string) => void; 
         <button className="btn btn-amarelo min-h-14 w-full text-lg" disabled={!nome.trim()}>Entrar</button>
       </form>
       {erro && <p role="alert" className="text-rubi">{erro}</p>}
+      <ComoApp room={room} />
     </div>
   )
 }
 
-function Eu({ pub, priv, act, entrar, erro }: { pub: Pub; priv: Priv | null; act: Act; entrar: (n: string) => void; erro: string | null }) {
-  return priv ? <Segredo pub={pub} priv={priv} act={act} /> : <Entrar pub={pub} entrar={entrar} erro={erro} />
+function Eu({ room, pub, priv, act, entrar, erro }: { room: string; pub: Pub; priv: Priv | null; act: Act; entrar: (n: string) => void; erro: string | null }) {
+  return priv ? <Segredo pub={pub} priv={priv} act={act} /> : <Entrar room={room} pub={pub} entrar={entrar} erro={erro} />
 }
 
 function resumo(g: CardGame) {
@@ -89,8 +92,15 @@ function Comandar({ pub, act, priv, peek, espreitar }: { pub: Pub; act: Act; pri
   )
 }
 
+/** A parte que desliza. Volta ao topo quando muda o que lá está, sem perder o que se escreveu. */
+function Meio({ marca, children }: { marca: string; children: ReactNode }) {
+  const caixa = useRef<HTMLElement>(null)
+  useLayoutEffect(() => { caixa.current?.scrollTo(0, 0) }, [marca])
+  return <main ref={caixa} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">{children}</main>
+}
+
 export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
-  const { estado, vista, erro, act: enviar, entrar, espreitar, reagir, toques, comandar, errPasse } = useClient(room, papel)
+  const { antigo, estado, vista, erro, act: enviar, entrar, espreitar, reagir, toques, comandar, errPasse } = useClient(room, papel)
   const [aba, setAba] = useState<'comando' | 'eu' | 'grupo'>('comando')
   useEcraLigado()
   const act = (a: Action) => { vibrar(15); enviar(a) }
@@ -100,6 +110,8 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
     'sala não encontrada': `Não encontrei a sala ${room}. Confirma o código na TV. Vou continuar a tentar.`,
     'sem ligação': 'A ligação caiu. A voltar a ligar...',
   }[estado]
+  if (antigo === 'tv') return <Recado titulo="A TV tem uma versão antiga do jogo" texto="No PC da TV, carrega em Ctrl + F5 (ou Cmd + Shift + R num Mac). O grupo e os pontos mantêm-se, e o telemóvel continua sozinho a seguir." />
+  if (antigo) return <Recado titulo="Há uma versão nova do jogo" texto="Atualiza a página para voltares a entrar." />
   if (!vista) return <main className="grid min-h-dvh place-items-center p-6 text-center"><div className="space-y-4"><p role="status" className="text-xl">{aviso ?? 'A ligar...'}</p>
     <p className="text-suave">Se demorar, liga o telemóvel ao mesmo Wi-Fi da TV ou experimenta os dados móveis.</p><a className="btn" href="#/">Escrever outro código</a></div></main>
   const { pub, priv, peek, autorizado, manda, temPasse } = vista
@@ -118,21 +130,21 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
   const ocupado = !!pub.cena || (g?.kind === 'previsoes' && g.phase === 'escrever') || (!!eu && !!pub.duelo?.quem.includes(eu.id) && pub.duelo.fase !== 'fim') || (g?.kind === 'palavras' && (g.phase === 'escrever' || g.performer?.id === eu?.id)) || (g?.kind === 'impostor' && g.phase === 'ver') || (g?.kind === 'quiz' && g.phase === 'pergunta') || g?.kind === 'frases' || (g?.kind === 'conhecer' && (g.phase === 'escrever' || g.phase === 'pergunta'))
 
   return (
-    <div className="min-h-dvh bg-ameixa"><div className="mx-auto flex min-h-dvh max-w-xl flex-col">
-      <header className="mb-3 flex items-center justify-between gap-3 bg-rosa px-4 pt-[max(0.9rem,env(safe-area-inset-top))] pb-3 text-lg">
+    <div className="app bg-ameixa"><div className="mx-auto flex h-full max-w-xl flex-col">
+      <header className="flex shrink-0 items-center justify-between gap-3 bg-rosa px-4 pt-[max(0.9rem,env(safe-area-inset-top))] pb-3 text-lg">
         {eu ? <MeuEmoji key={String(comando)} pub={pub} eu={eu} act={act} pedir={temPasse && !comando ? { comandar, erro: errPasse } : null} /> : <span className="truncate font-bold">Sala {room}</span>}
         {pub.relogio && <span className="shrink-0 rounded-xl bg-ameixa px-3 py-1"><RelogioPequeno /></span>}
       </header>
       {aviso && <p role="status" className="bg-rubi px-4 py-2 font-semibold text-ameixa">{aviso}</p>}
       {comando && (
-        <nav className="grid grid-cols-3 gap-2 px-4 pb-3">
+        <nav className="grid shrink-0 grid-cols-3 gap-2 px-4 pt-3">
           {([['comando', 'Comando'], ['eu', 'Eu'], ['grupo', 'Grupo']] as const).map(([id, nome]) => (
             <button key={id} aria-current={aba === id ? 'page' : undefined} onClick={() => setAba(id)}
               className={`btn ${aba === id ? 'btn-amarelo' : ''}`}>{nome}{id === 'eu' && chamada && <span className="size-3 rounded-full bg-ciano" role="img" aria-label="precisa de ti" />}</button>
           ))}
         </nav>
       )}
-      <main className="flex-1 px-4 py-3">
+      <Meio marca={`${aba}-${g && 'phase' in g ? g.phase : ''}-${pub.cena?.id ?? pub.duelo?.id ?? pub.desafio?.id ?? ''}`}>
         {priv && eu && !pub.cena && !pub.duelo && !pub.desafio && !ocupado && (!comando || aba !== 'grupo') && <MissoesRecebidas pub={pub} priv={priv} act={act} />}
         {pub.cena && priv ? (pub.cena.kind === 'roda' ? <RodaTelemovel key={`${pub.cena.id}-${pub.cena.fase}`} pub={pub} r={pub.cena} id={priv.id} act={act} /> : <MissaoTelemovel key={`${pub.cena.id}-${pub.cena.fase}`} pub={pub} c={pub.cena} priv={priv} act={act} />)
           : pub.cena && aba === 'comando' && comando ? <p className="text-lg">{pub.cena.kind === 'roda' ? 'A roda dos castigos está na TV.' : 'Há uma missão secreta na TV.'}</p>
@@ -140,17 +152,17 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
           : pub.desafio && aba === 'comando' && comando ? <p className="text-lg">Há um desafio na TV.</p>
           : pub.duelo && priv ? <DueloTelemovel key={`${pub.duelo.id}-${pub.duelo.fase}`} pub={pub} d={pub.duelo} priv={priv} act={act} toques={toques} />
           : pub.duelo && aba === 'comando' && comando ? <p className="text-lg">Há um duelo na TV.</p>
-          : !comando || aba === 'eu' ? <Eu pub={pub} priv={priv} act={act} entrar={entrar} erro={erro} />
+          : !comando || aba === 'eu' ? <Eu room={room} pub={pub} priv={priv} act={act} entrar={entrar} erro={erro} />
           : aba === 'grupo' ? <div className="space-y-7"><Grupo pub={pub} act={act} /><Opcoes pub={pub} act={act} /><ApagarTudo act={act} /></div>
           : <div className="space-y-5">{chamada && <button className="btn min-h-16 w-full border-4 border-ciano text-lg" onClick={() => setAba('eu')}>Falta a tua parte neste jogo</button>}<Comandar pub={pub} act={act} priv={priv} peek={peek} espreitar={espreitar} /></div>}
-      </main>
+      </Meio>
       {priv && eu && (() => {
         const pode = !ocupado && !pub.duelo && !pub.desafio && (!comando || aba !== 'grupo')
-        return <div className={`grid auto-cols-fr grid-flow-col items-center gap-2 px-4 ${pode ? 'pb-3' : ''}`}><Desafiar pub={pub} priv={priv} act={act} pode={pode} />{pode && <MandarMissao pub={pub} priv={priv} act={act} />}</div>
+        return <div className={`barra grid shrink-0 auto-cols-fr grid-flow-col items-center gap-2 px-4 ${pode ? 'pt-2 pb-3' : ''}`}><Desafiar pub={pub} priv={priv} act={act} pode={pode} />{pode && <MandarMissao pub={pub} priv={priv} act={act} />}</div>
       })()}
       {eu && !ocupado && (!comando || aba === 'eu') && <Reagir reagir={reagir} />}
       {comando && aba === 'comando' && (
-        <footer className="sticky bottom-0 border-t-4 border-rosa bg-ameixa px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <footer className="shrink-0 border-t-4 border-rosa bg-ameixa px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {pub.aviso && <p role="alert" className="pb-2 font-semibold text-rubi">{pub.aviso}</p>}
           <Botoes pub={pub} act={act} />
         </footer>

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import ideias from '../data/ideias.json'
 import { MAX_DESAFIO, MAX_PRECO } from '../engine/desafio'
 import type { Priv, Pub, PubDesafio } from '../engine/views'
+import { useVoltar } from '../lib/app'
 import { useTick, vibrar } from '../lib/util'
 import type { Act } from './Comuns'
 import { juntar } from './Votos'
@@ -94,6 +95,7 @@ export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: 
   const livre = useMemo(() => Date.now() + priv.descanso, [priv])
   const falta = Math.ceil((livre - Date.now()) / 1000)
   const sugestoes = useMemo(() => (ideias as string[]).map(t => ({ t, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 3), [volta, aberto])
+  useVoltar(aberto && pode && pub.desafiar, () => setAberto(false))
   if (!pode || !pub.desafiar || pub.players.length < 2) return null
   if (pub.fila.includes(priv.id)) return <p role="status" className="text-center font-semibold text-amarelo">O teu desafio está na fila. Aparece na próxima pausa.</p>
   if (!aberto) return (
@@ -119,8 +121,8 @@ export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: 
           <label className="block space-y-1"><span className="text-lg font-semibold">Desafio</span>
             <textarea className="campo min-h-20 resize-none text-lg" rows={2} maxLength={MAX_DESAFIO} placeholder="O que têm de fazer?" value={texto} onChange={e => setTexto(e.target.value.replace(/\n/g, ' '))} /></label>
           <div className="flex flex-wrap gap-2">
-            {sugestoes.map(({ t }) => <button key={t} type="button" className="rounded-xl bg-botao px-3 py-2 text-left text-sm" onClick={() => setTexto(t)}>{t}</button>)}
-            <button type="button" className="px-2 py-2 text-sm font-semibold text-amarelo underline" onClick={() => setVolta(volta + 1)}>Outras ideias</button>
+            {sugestoes.map(({ t }) => <button key={t} type="button" className="rounded-xl bg-botao min-h-11 px-3 py-2 text-left text-sm" onClick={() => setTexto(t)}>{t}</button>)}
+            <button type="button" className="min-h-11 px-2 py-2 text-sm font-semibold text-amarelo underline" onClick={() => setVolta(volta + 1)}>Outras ideias</button>
           </div>
         </div>
         <fieldset className="space-y-2"><legend className="text-lg font-semibold">Quem desafias?</legend>

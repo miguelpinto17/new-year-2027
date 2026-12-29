@@ -3,6 +3,7 @@ import ideias from '../data/missoes.json'
 import { goles } from '../engine/decks'
 import { MAX_MISSAO } from '../engine/missao'
 import type { Priv, Pub, PubMissao } from '../engine/views'
+import { useVoltar } from '../lib/app'
 import { useTick, vibrar } from '../lib/util'
 import { Temporizador, type Act } from './Comuns'
 import { juntar } from './Votos'
@@ -120,6 +121,7 @@ export function MandarMissao({ pub, priv, act }: { pub: Pub; priv: Priv; act: Ac
   const [volta, setVolta] = useState(0)
   const nome = nomeDe(pub)
   const sugestoes = useMemo(() => (ideias as string[]).map(t => ({ t, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 3), [volta, aberto])
+  useVoltar(aberto, () => setAberto(false))
   if (!pub.desafiar || pub.players.length < 3) return null
   if (!aberto) return <button className="btn min-h-14 w-full" onClick={() => setAberto(true)}>Missão secreta</button>
   const e = priv.enviada
@@ -146,8 +148,8 @@ export function MandarMissao({ pub, priv, act }: { pub: Pub; priv: Priv; act: Ac
             <label className="block space-y-1"><span className="text-lg font-semibold">Missão</span>
               <textarea className="campo min-h-20 resize-none text-lg" rows={2} maxLength={MAX_MISSAO} placeholder="O que tem de fazer às escondidas?" value={texto} onChange={x => setTexto(x.target.value.replace(/\n/g, ' '))} /></label>
             <div className="flex flex-wrap gap-2">
-              {sugestoes.map(({ t }) => <button key={t} type="button" className="rounded-xl bg-botao px-3 py-2 text-left text-sm" onClick={() => setTexto(t)}>{t}</button>)}
-              <button type="button" className="px-2 py-2 text-sm font-semibold text-amarelo underline" onClick={() => setVolta(volta + 1)}>Outras ideias</button>
+              {sugestoes.map(({ t }) => <button key={t} type="button" className="rounded-xl bg-botao min-h-11 px-3 py-2 text-left text-sm" onClick={() => setTexto(t)}>{t}</button>)}
+              <button type="button" className="min-h-11 px-2 py-2 text-sm font-semibold text-amarelo underline" onClick={() => setVolta(volta + 1)}>Outras ideias</button>
             </div>
           </div>
           <fieldset className="space-y-2"><legend className="text-lg font-semibold">Para quem?</legend>

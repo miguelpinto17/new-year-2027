@@ -6,7 +6,7 @@ import { freezeTimer, privateView, publicView } from '../engine/views'
 import { faltaParaMeiaNoite, guardar, ler } from '../lib/util'
 import { releDisponivel, releTv, type Canal } from './rele'
 import { conferir, limparPasse, MIN_PASSE } from './passe'
-import { idDaSala, lerAcao, novaSala, REACOES, type Reacao, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
+import { VERSAO, idDaSala, lerAcao, novaSala, REACOES, type Reacao, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
 
 const CHAVE = 'nye27-mesa'
 /** Nenhum duelo surpresa pode estragar a contagem. */
@@ -59,7 +59,7 @@ export function useHost() {
         const eu = jogadorDe(l)
         const podeVer = manda(l) && l.peek && existe(l.peek) && !on.includes(l.peek)
         enviar(l, {
-          t: 'view', n, pub, priv: eu ? privateView(r.state, eu, Date.now()) : null,
+          t: 'view', v: VERSAO, n, pub, priv: eu ? privateView(r.state, eu, Date.now()) : null,
           peek: podeVer ? { ...privateView(r.state, l.peek!, Date.now()), frases: [], ficha: null, missoes: [], enviada: null, missaoNaTv: null, previsoes: [], minhaPrevisao: false } : null, autorizado: l.papel === 'jogador' || manda(l), manda: manda(l), temPasse: !!r.passe,
         })
       }

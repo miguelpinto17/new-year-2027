@@ -6,6 +6,12 @@ import type { Priv, Pub } from '../engine/views'
 export const REACOES = ['😂', '🔥', '😱', '👏', '🍻', '🤡'] as const
 export interface Reacao { id: number; emoji: string; nome: string }
 
+/**
+ * Sobe sempre que muda o que a TV envia aos telemóveis. Uma TV aberta desde antes de uma publicação
+ * fala outra língua: em vez de rebentar, o telemóvel diz qual dos dois tem de ser atualizado.
+ */
+export const VERSAO = 2
+
 export type Papel = 'comando' | 'jogador'
 export type ParaTv =
   | { t: 'hello'; papel: Papel; token: string }
@@ -21,7 +27,7 @@ export type ParaTv =
   /** o telemóvel ficou com outro canal; este já não é preciso */
   | { t: 'tchau' }
 export type ParaTelemovel =
-  | { t: 'view'; n: number; pub: Pub; priv: Priv | null; peek: Priv | null; autorizado: boolean; manda: boolean; temPasse: boolean }
+  | { t: 'view'; v?: number; n: number; pub: Pub; priv: Priv | null; peek: Priv | null; autorizado: boolean; manda: boolean; temPasse: boolean }
   | { t: 'erro'; msg: string }
   | { t: 'passe'; msg: string }
   | { t: 'pong' }

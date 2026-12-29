@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useVoltar } from '../lib/app'
+import { ComoApp } from './ComoApp'
 import { MAX_PASSE } from '../net/passe'
 import { AVATARES } from '../engine/avatares'
 import type { Player } from '../engine/types'
@@ -21,6 +23,7 @@ export function FormPasse({ comandar, erro }: Pedir) {
 /** O emoji de cada pessoa, no topo do telemóvel. Tocar abre a escolha; os que já têm dono ficam bloqueados. */
 export function MeuEmoji({ pub, eu, act, pedir }: { pub: Pub; eu: Player; act: Act; pedir: Pedir | null }) {
   const [aberto, setAberto] = useState(false)
+  useVoltar(aberto, () => setAberto(false))
   const dono = (x: string) => pub.players.find(p => p.avatar === x && p.id !== eu.id)
   return (
     <>
@@ -42,6 +45,7 @@ export function MeuEmoji({ pub, eu, act, pedir }: { pub: Pub; eu: Player; act: A
               <p className="text-base text-suave">Continuas a jogar e passas também a escolher os jogos.</p>
               <FormPasse {...pedir} />
             </div>}
+            <ComoApp />
           </div>
         </div>
       )}

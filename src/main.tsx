@@ -2,6 +2,8 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource/shrikhand/latin-400.css'
 import '@fontsource-variable/rubik'
 import './index.css'
+import { Protecao } from './components/Protecao'
+import { prepararApp } from './lib/app'
 import { eTelemovel, salaDoUrl, useHash } from './lib/util'
 import { Inicio } from './screens/Inicio'
 import { Telemovel } from './screens/Telemovel'
@@ -14,4 +16,5 @@ function App() {
   return <Inicio />
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+prepararApp()
+createRoot(document.getElementById('root')!).render(<Protecao><App /></Protecao>)

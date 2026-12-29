@@ -45,11 +45,14 @@ export function Temporizador({ pub, className = '' }: { pub: Pub; className?: st
 }
 
 export function Botoes({ pub, act, tv }: { pub: Pub; act: Act; tv?: boolean }) {
+  const lista = controlos(pub)
+  // no telemóvel, muitos botões vão a três por linha, para sobrar espaço para o jogo
+  const muitos = lista.filter(c => c.tipo !== 'principal').length > 4
   return (
-    <div className={tv ? 'tv-mini flex flex-wrap items-center gap-3' : 'grid grid-cols-2 gap-3'}>
-      {controlos(pub).map(c => (
+    <div className={tv ? 'tv-mini flex flex-wrap items-center gap-3' : muitos ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2'}>
+      {lista.map(c => (
         <button key={c.key} onClick={e => { if (tv && e.detail) e.currentTarget.blur(); act(c.action) }}
-          className={`btn ${c.tipo === 'principal' ? `btn-amarelo ${tv ? '' : 'col-span-2 min-h-24 text-2xl'}` : tv ? '' : 'min-h-14 text-lg'}`}>
+          className={`btn ${c.tipo === 'principal' ? `btn-amarelo ${tv ? '' : 'col-span-full min-h-20 text-2xl'}` : tv ? '' : muitos ? 'min-h-12 px-1.5 text-base' : 'min-h-14 text-lg'}`}>
           {c.label}
           {tv && <kbd className={`rounded-md border px-1.5 py-0.5 font-sans text-sm font-normal ${c.tipo === 'principal' ? 'border-ameixa/50' : 'border-claro/30 text-suave'}`}>{c.tecla}</kbd>}
         </button>
@@ -65,7 +68,7 @@ export function Grupo({ pub, act, tirar = true }: { pub: Pub; act: Act; tirar?: 
     <li key={p.id} className="flex break-inside-avoid items-center gap-2 min-h-9 py-0.5 lg:py-0">
       <span aria-hidden="true">{p.avatar}</span>
       <span className="min-w-0 flex-1 truncate">{p.name}{pub.online.includes(p.id) && <span className="ml-2 text-sm text-suave">no telemóvel</span>}</span>
-      {tirar && <button className="min-h-9 min-w-9 rounded-lg text-xl text-suave hover:text-rubi" onClick={() => act({ type: 'player.remove', id: p.id })} aria-label={`Tirar ${p.name} do grupo`}>×</button>}
+      {tirar && <button className="min-h-11 min-w-11 rounded-lg lg:min-h-9 lg:min-w-9 text-xl text-suave hover:text-rubi" onClick={() => act({ type: 'player.remove', id: p.id })} aria-label={`Tirar ${p.name} do grupo`}>×</button>}
     </li>
   )
   return (

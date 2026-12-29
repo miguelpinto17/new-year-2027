@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Peer from 'peerjs'
 import type { Action } from '../engine/types'
 import { thawTimer, type Priv, type Pub } from '../engine/views'
-import { meuToken, soRele } from '../lib/util'
+import { guardar, meuToken, soRele } from '../lib/util'
 import { releDisponivel, releTelemovel, type Canal } from './rele'
-import { idDaSala, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
+import { VERSAO, idDaSala, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
 
 export type Ligado = 'a ligar' | 'ligado' | 'sala não encontrada' | 'sem ligação'
 interface Vista { pub: Pub; priv: Priv | null; peek: Priv | null; autorizado: boolean; manda: boolean; temPasse: boolean }
@@ -13,6 +13,7 @@ export function useClient(room: string, papel: Papel) {
   const conn = useRef<Canal | null>(null)
   const [estado, setEstado] = useState<Ligado>('a ligar')
   const [vista, setVista] = useState<Vista | null>(null)
+  const [antigo, setAntigo] = useState<'tv' | 'telemovel' | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [errPasse, setErrPasse] = useState<string | null>(null)
   const enviar = useCallback((m: ParaTv) => { if (conn.current?.open) conn.current.send(m) }, [])
@@ -67,7 +68,8 @@ export function useClient(room: string, papel: Papel) {
         if (conn.current !== c) return
         visto = Date.now()
         const m = raw as ParaTelemovel
-        if (m.t === 'view') { n = m.n; setEstado('ligado'); setErro(null); setVista({ ...m, pub: thawTimer(m.pub, Date.now()) }) }
+        if (m.t === 'view' && m.v !== VERSAO) { setAntigo((m.v ?? 0) < VERSAO ? 'tv' : 'telemovel'); return }
+        if (m.t === 'view') { if (n === undefined) guardar('nye27-sala', room); setAntigo(null); n = m.n; setEstado('ligado'); setErro(null); setVista({ ...m, pub: thawTimer(m.pub, Date.now()) }) }
         if (m.t === 'passe') setErrPasse(m.msg)
         if (m.t === 'erro') setErro(m.msg)
       }
@@ -125,5 +127,5 @@ export function useClient(room: string, papel: Papel) {
   const espreitar = useCallback((id: string | null) => enviar({ t: 'peek', id }), [enviar])
   const reagir = useCallback((e: number) => enviar({ t: 'reagir', e }), [enviar])
   const toques = useCallback((v: number) => enviar({ t: 'toques', v }), [enviar])
-  return { estado, vista, erro, reagir, toques, act, entrar, espreitar, comandar, errPasse }
+  return { antigo, estado, vista, erro, reagir, toques, act, entrar, espreitar, comandar, errPasse }
 }

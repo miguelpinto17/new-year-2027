@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { apagarMesa, haMesaGuardada, podeApagarMesa, temPasseGuardada } from '../net/useHost'
 import { acordarSom } from '../lib/sound'
 import { MAX_PASSE } from '../net/passe'
-import { eTelemovel, salaDoUrl } from '../lib/util'
+import { ComoApp } from '../components/ComoApp'
+import { eTelemovel, ler, salaDoUrl } from '../lib/util'
 import { RelogioGrande } from '../components/Relogio'
 import { Focos } from '../components/Pista'
 
 export function Inicio() {
-  const [codigo, setCodigo] = useState(salaDoUrl)
+  const [codigo, setCodigo] = useState(() => salaDoUrl || ler<string>('nye27-sala') || '')
   const guardada = haMesaGuardada()
   const [confirmar, setConfirmar] = useState(false)
   const [passe, setPasse] = useState('')
@@ -43,6 +44,7 @@ export function Inicio() {
             <button type="button" className="btn" disabled={codigo.length !== 4} onClick={() => entrar('comando')}>Ficar com o comando</button>
           </div>
         </form>}
+        {telemovel && <ComoApp />}
       </div>
     </main>
   )

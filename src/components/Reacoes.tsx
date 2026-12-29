@@ -31,7 +31,7 @@ export function ReacoesTv() {
 export function Reagir({ reagir }: { reagir: (e: number) => void }) {
   const ultima = useRef(0)
   return (
-    <div role="group" aria-label="Reagir na TV" className="sticky bottom-0 grid grid-cols-6 gap-2 border-t-4 border-rosa bg-ameixa px-4 pt-3 pb-[max(0.8rem,env(safe-area-inset-bottom))]">
+    <div role="group" aria-label="Reagir na TV" className="barra grid shrink-0 grid-cols-6 gap-2 border-t-4 border-rosa bg-ameixa px-4 pt-3 pb-[max(0.8rem,env(safe-area-inset-bottom))]">
       {REACOES.map((e, i) => (
         <button key={e} aria-label={`Reagir com ${e}`} className="min-h-14 rounded-2xl bg-botao text-3xl transition-transform active:scale-90"
           onClick={() => { if (Date.now() - ultima.current < 500) return; ultima.current = Date.now(); vibrar(15); reagir(i) }}>{e}</button>
