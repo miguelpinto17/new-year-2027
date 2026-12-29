@@ -60,6 +60,7 @@ export function controlos(s: Pub): Controlo[] {
     const d = s.desafio
     const nome = (id: string) => s.players.find(p => p.id === id)?.name ?? ''
     if (d.fase === 'fim') return [seguinte(volta)]
+    if (d.hip) return [c('Cancelar', { type: 'desafio.sair' }, 'm')]
     const [a, b] = d.quem.length === 2 ? d.quem.map(id => `Ganhou ${nome(id)}`) : ['Conseguiu', 'Não conseguiu']
     return [
       ...(d.fase === 'aberto' ? [seguinte('Já acabou, votar')] : d.votaram.length ? [seguinte('Fechar a votação')] : []),

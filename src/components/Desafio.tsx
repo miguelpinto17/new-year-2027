@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
+import hipoteses from '../data/hipoteses.json'
 import ideias from '../data/ideias.json'
 import { MAX_DESAFIO, MAX_PRECO } from '../engine/desafio'
 import type { Priv, Pub, PubDesafio } from '../engine/views'
 import { useVoltar } from '../lib/app'
 import { useTick, vibrar } from '../lib/util'
 import type { Act } from './Comuns'
+import { HipotesesTelemovel, HipotesesTv } from './Hipoteses'
 import { juntar } from './Votos'
 
 const nomeDe = (pub: Pub) => (id: string) => pub.players.find(p => p.id === id)?.name ?? ''
@@ -24,6 +26,7 @@ const conta = (d: PubDesafio, v: 0 | 1) => Object.values(d.votos).filter(x => x 
 export function DesafioTv({ pub, d }: { pub: Pub; d: PubDesafio }) {
   const nome = nomeDe(pub)
   const pessoa = (id: string) => { const p = pub.players.find(x => x.id === id); return p ? `${p.avatar} ${p.name}` : '' }
+  if (d.hip) return <HipotesesTv pub={pub} d={d} />
   const votos = conta(d, 0) + conta(d, 1)
   if (d.fase === 'fim') return (
     <div className="space-y-[3vh]">
@@ -51,6 +54,7 @@ export function DesafioTelemovel({ pub, d, priv, act }: { pub: Pub; d: PubDesafi
   const nome = nomeDe(pub)
   const jogo = d.quem.includes(priv.id)
   const autor = d.autor === priv.id
+  if (d.hip) return <HipotesesTelemovel pub={pub} d={d} priv={priv} act={act} />
   const cabeca = <><h2 className="font-letreiro text-3xl leading-tight text-amarelo">{jogo && !autor ? `${nome(d.autor)} desafia-te!` : chamada(pub, d)}</h2>
     <p className="text-2xl font-semibold leading-snug [overflow-wrap:anywhere]">{d.texto}</p><p className="text-lg [overflow-wrap:anywhere]">Preço da derrota: <strong>{d.preco}</strong></p></>
   if (d.fase === 'fim') return (
@@ -87,6 +91,7 @@ const PRECOS_SECO = ['Tirar uma peça de roupa', 'Confessar uma fantasia', 'Fing
 /** O formulário fica montado mesmo quando está escondido, para não se perder o que já se escreveu. */
 export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: Act; pode: boolean }) {
   const [aberto, setAberto] = useState(false)
+  const [hip, setHip] = useState(false)
   const [texto, setTexto] = useState('')
   const [quem, setQuem] = useState<string[]>([])
   const [preco, setPreco] = useState('')
@@ -94,7 +99,7 @@ export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: 
   useTick(1000)
   const livre = useMemo(() => Date.now() + priv.descanso, [priv])
   const falta = Math.ceil((livre - Date.now()) / 1000)
-  const sugestoes = useMemo(() => (ideias as string[]).map(t => ({ t, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 3), [volta, aberto])
+  const sugestoes = useMemo(() => ((hip ? hipoteses : ideias) as string[]).map(t => ({ t, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 3), [volta, aberto, hip])
   useVoltar(aberto && pode && pub.desafiar, () => setAberto(false))
   if (!pode || !pub.desafiar || pub.players.length < 2) return null
   if (pub.fila.includes(priv.id)) return <p role="status" className="text-center font-semibold text-amarelo">O teu desafio está na fila. Aparece na próxima pausa.</p>
@@ -104,38 +109,42 @@ export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: 
   )
   const existem = quem.filter(id => pub.players.some(p => p.id === id))
   const soEu = existem.length === 1 && existem[0] === priv.id
-  const pronto = texto.trim() && preco.trim() && existem.length > 0 && !soEu
-  const escolher = (id: string) => setQuem(existem.includes(id) ? existem.filter(x => x !== id) : [...existem, id].slice(-2))
+  const pronto = texto.trim() && (hip || preco.trim()) && existem.length > 0 && !soEu
+  const escolher = (id: string) => setQuem(existem.includes(id) ? existem.filter(x => x !== id) : [...existem, id].slice(hip ? -1 : -2))
+  const modo = (v: boolean) => { if (v !== hip) { setHip(v); setTexto(''); setQuem([]) } }
   const enviar = (e: React.FormEvent) => {
     e.preventDefault()
     if (!pronto) return
     vibrar([40, 40, 80])
-    act({ type: 'desafio.novo', playerId: priv.id, texto, quem: existem, preco })
+    act({ type: 'desafio.novo', playerId: priv.id, texto, quem: existem, preco: hip ? '' : preco, ...(hip ? { hip } : {}) })
     setAberto(false); setTexto(''); setQuem([]); setPreco('')
   }
   return (
     <div className="fixed inset-0 z-20 overflow-y-auto bg-ameixa" role="dialog" aria-modal="true" aria-label="Desafia alguém">
       <form className="mx-auto max-w-xl space-y-5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]" onSubmit={enviar}>
         <div className="flex items-center justify-between gap-3"><h2 className="font-letreiro text-3xl text-amarelo">Desafia alguém</h2><button type="button" className="btn" onClick={() => setAberto(false)}>Fechar</button></div>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de desafio">{[false, true].map(v => (
+          <button key={String(v)} type="button" aria-pressed={hip === v} onClick={() => modo(v)} className={`btn min-h-14 leading-tight ${hip === v ? 'btn-amarelo' : ''}`}>{v ? 'Quais são as hipóteses?' : 'Desafio normal'}</button>))}</div>
+        {hip && <p className="text-suave">A outra pessoa escolhe até que número vão. Depois, cada um escolhe um número em segredo: se forem iguais, ela tem de o fazer.</p>}
         <div className="space-y-2">
-          <label className="block space-y-1"><span className="text-lg font-semibold">Desafio</span>
-            <textarea className="campo min-h-20 resize-none text-lg" rows={2} maxLength={MAX_DESAFIO} placeholder="O que têm de fazer?" value={texto} onChange={e => setTexto(e.target.value.replace(/\n/g, ' '))} /></label>
+          <label className="block space-y-1"><span className="text-lg font-semibold">{hip ? 'Quais são as hipóteses de…' : 'Desafio'}</span>
+            <textarea className="campo min-h-20 resize-none text-lg" rows={2} maxLength={MAX_DESAFIO} autoCapitalize={hip ? 'none' : 'sentences'} placeholder={hip ? '…ligares agora ao teu ex?' : 'O que têm de fazer?'} value={texto} onChange={e => setTexto(e.target.value.replace(/\n/g, ' '))} /></label>
           <div className="flex flex-wrap gap-2">
             {sugestoes.map(({ t }) => <button key={t} type="button" className="rounded-xl bg-botao min-h-11 px-3 py-2 text-left text-sm" onClick={() => setTexto(t)}>{t}</button>)}
             <button type="button" className="min-h-11 px-2 py-2 text-sm font-semibold text-amarelo underline" onClick={() => setVolta(volta + 1)}>Outras ideias</button>
           </div>
         </div>
         <fieldset className="space-y-2"><legend className="text-lg font-semibold">Quem desafias?</legend>
-          <p className="text-suave">{existem.length === 2 ? 'Um contra o outro. O grupo decide quem ganhou.' : existem.length === 1 && !soEu ? 'Sem adversário: se conseguir, pagas tu. Escolhe outra pessoa para ser um duelo.' : 'Uma pessoa, ou duas para se enfrentarem. Também podes entrar tu.'}</p>
-          <div className="grid grid-cols-2 gap-2">{pub.players.map(p => (
+          {!hip && <p className="text-suave">{existem.length === 2 ? 'Um contra o outro. O grupo decide quem ganhou.' : existem.length === 1 && !soEu ? 'Sem adversário: se conseguir, pagas tu. Escolhe outra pessoa para ser um duelo.' : 'Uma pessoa, ou duas para se enfrentarem. Também podes entrar tu.'}</p>}
+          <div className="grid grid-cols-2 gap-2">{pub.players.filter(p => !hip || p.id !== priv.id).map(p => (
             <button key={p.id} type="button" aria-label={`Desafiar ${p.name}`} aria-pressed={existem.includes(p.id)} onClick={() => escolher(p.id)}
               className={`btn justify-start ${existem.includes(p.id) ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.id === priv.id ? 'Eu' : p.name}</span></button>))}</div>
         </fieldset>
-        <fieldset className="space-y-2"><legend className="text-lg font-semibold">Preço da derrota</legend>
+        {!hip && <fieldset className="space-y-2"><legend className="text-lg font-semibold">Preço da derrota</legend>
           <div className="flex flex-wrap gap-2">{(pub.seco ? PRECOS_SECO : PRECOS).map(p => <button key={p} type="button" aria-pressed={preco === p} onClick={() => setPreco(p)} className={`btn ${preco === p ? 'btn-amarelo' : ''}`}>{p}</button>)}</div>
           <input className="campo text-lg" aria-label="Outro preço" maxLength={MAX_PRECO} autoComplete="off" placeholder="Ou escreve outro" value={preco} onChange={e => setPreco(e.target.value)} />
-        </fieldset>
-        <button className="btn btn-amarelo min-h-16 w-full text-xl" disabled={!pronto}>{!texto.trim() ? 'Escreve o desafio' : !existem.length ? 'Escolhe quem desafias' : soEu ? 'Escolhe um adversário' : !preco.trim() ? 'Escolhe o preço' : 'Mandar para a TV'}</button>
+        </fieldset>}
+        <button className="btn btn-amarelo min-h-16 w-full text-xl" disabled={!pronto}>{!texto.trim() ? 'Escreve o desafio' : !existem.length ? 'Escolhe quem desafias' : soEu ? 'Escolhe um adversário' : !hip && !preco.trim() ? 'Escolhe o preço' : 'Mandar para a TV'}</button>
       </form>
     </div>
   )

@@ -39,6 +39,8 @@ function useSons(pub: Pub) {
     if (pub.desafio?.id !== a.desafio?.id) return tocar(pub.desafio ? 'alarme' : 'clique')
     if (pub.desafio && pub.desafio !== a.desafio) {
       if (pub.desafio.fase === a.desafio?.fase) { if (pub.desafio.votaram.length > a.desafio.votaram.length) tocar('clique'); return }
+      if (pub.desafio.fase === 'contagem') return tocar('alarme')
+      if (pub.desafio.hip && pub.desafio.fase === 'fim' && !pub.desafio.paga.length) return tocar('errado')
       if (pub.desafio.fase === 'fim') { tocar('vitoria'); festa(); return }
       return tocar('carta')
     }

@@ -60,7 +60,7 @@ export function useHost() {
         const podeVer = manda(l) && l.peek && existe(l.peek) && !on.includes(l.peek)
         enviar(l, {
           t: 'view', v: VERSAO, n, pub, priv: eu ? privateView(r.state, eu, Date.now()) : null,
-          peek: podeVer ? { ...privateView(r.state, l.peek!, Date.now()), frases: [], ficha: null, missoes: [], enviada: null, missaoNaTv: null, previsoes: [], minhaPrevisao: false } : null, autorizado: l.papel === 'jogador' || manda(l), manda: manda(l), temPasse: !!r.passe,
+          peek: podeVer ? { ...privateView(r.state, l.peek!, Date.now()), frases: [], ficha: null, missoes: [], enviada: null, missaoNaTv: null, meuNumero: null, previsoes: [], minhaPrevisao: false } : null, autorizado: l.papel === 'jogador' || manda(l), manda: manda(l), temPasse: !!r.passe,
         })
       }
     }
@@ -112,7 +112,7 @@ export function useHost() {
       if (manda(l)) return true
       const eu = jogadorDe(l)
       if (!eu) return false
-      if (['duelo.aposta', 'roda.girar', 'missao.nova', 'missao.feita', 'missao.recusar', 'missao.tirar', 'missao.reparei', 'missao.julgar', 'previsao.nova', 'previsao.tirar', 'previsao.votar', 'ficha.responder', 'ficha.trocar', 'frase.nova', 'frase.tirar', 'player.avatar', 'desafio.novo', 'desafio.votar', 'desafio.voto', 'desafio.recusar'].includes(a.type) || a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
+      if (['duelo.aposta', 'roda.girar', 'missao.nova', 'missao.feita', 'missao.recusar', 'missao.tirar', 'missao.reparei', 'missao.julgar', 'previsao.nova', 'previsao.tirar', 'previsao.votar', 'ficha.responder', 'ficha.trocar', 'frase.nova', 'frase.tirar', 'player.avatar', 'desafio.novo', 'desafio.votar', 'desafio.voto', 'desafio.recusar', 'desafio.limite', 'desafio.numero'].includes(a.type) || a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
       const g = r.state.game
       if (g?.kind !== 'palavras' || performer(r.state, g)?.id !== eu) return false
       return a.type === 'word.got' || (a.type === 'next' && g.phase === 'pronto')
@@ -238,6 +238,13 @@ export function useHost() {
     const id = setTimeout(() => api.act({ type: 'reveal' }), 900)
     return () => clearTimeout(id)
   }, [todosJulgaram, api])
+  // hipóteses: um instante de suspense antes de mostrar os dois números
+  const suspense = d?.fase === 'contagem' ? d.id : null
+  useEffect(() => {
+    if (suspense === null) return
+    const id = setTimeout(() => api.act({ type: 'reveal' }), 2500)
+    return () => clearTimeout(id)
+  }, [suspense, api])
   // apostas do duelo e “alguém reparou?”: fecham logo que todos os ligados tenham respondido
   const du = state.duelo
   const ce = state.cena

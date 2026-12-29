@@ -62,8 +62,10 @@ export interface Duelo {
 /** Escrito por alguém no telemóvel: o quê, a quem e o que paga quem perder. */
 export interface Desafio {
   id: number; autor: string; texto: string; quem: string[]; preco: string
-  fase: 'aberto' | 'voto' | 'fim'; votos: Record<string, 0 | 1>
+  fase: 'aberto' | 'voto' | 'limite' | 'numeros' | 'contagem' | 'fim'; votos: Record<string, 0 | 1>
   ganha: string[]; paga: string[]; recusou: boolean
+  /** “Quais são as hipóteses?”: o desafiado escolhe o limite, os dois escolhem um número e, se forem iguais, tem de o fazer. */
+  hip?: { limite: number | null; nums: Record<string, number> }
 }
 /** Aparece na TV por cima do jogo; quem tem de girar é uma só pessoa. */
 export interface Roda { kind: 'roda'; id: number; quem: string; fase: 'espera' | 'gira' | 'fim'; fatia: number; /** escolhe o desafio, se calhar essa fatia */ sorte: number }
@@ -182,7 +184,8 @@ export type Action =
   | { type: 'previsao.nova'; playerId: string; sobre: string; texto: string }
   | { type: 'previsao.tirar'; playerId: string; id: number }
   | { type: 'previsao.votar'; playerId: string; em: string }
-  | { type: 'desafio.novo'; playerId: string; texto: string; quem: string[]; preco: string }
+  | { type: 'desafio.novo'; playerId: string; texto: string; quem: string[]; preco: string; hip?: boolean }
+  | { type: 'desafio.limite' | 'desafio.numero'; playerId: string; n: number }
   | { type: 'frase.nova'; playerId: string; deck: DeckCaixa; texto: string }
   | { type: 'frase.tirar'; playerId: string; id: number }
   | { type: 'desafio.votar'; playerId: string }

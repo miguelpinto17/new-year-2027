@@ -449,7 +449,7 @@ function step(s: State, a: Action, ctx: Ctx): State {
     case 'previsao.tirar': return g?.kind === 'previsoes' && g.phase === 'escrever' ? { ...s, previsoes: s.previsoes.filter(p => p.id !== a.id || p.autor !== a.playerId) } : s
     case 'previsao.votar': return votarPrevisao(s, a)
     case 'cena.sair': case 'roda.girar': case 'missao.reparei': case 'missao.julgar': case 'missao.decidir': case 'duelo.aposta': return s
-    case 'desafio.votar': case 'desafio.voto': case 'desafio.recusar': case 'desafio.decidir': case 'desafio.sair': return s
+    case 'desafio.votar': case 'desafio.voto': case 'desafio.recusar': case 'desafio.decidir': case 'desafio.sair': case 'desafio.limite': case 'desafio.numero': return s
     case 'duelo.sair': case 'duelo.pronto': case 'duelo.valor': return s
     case 'premios': {
       const lista = premiosDaNoite(s)

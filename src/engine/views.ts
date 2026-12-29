@@ -90,7 +90,8 @@ export function publicView(s: State, online: string[] = []): Pub {
     cheios: s.players.map(p => p.id).filter(id => missoes.filter(m => m.alvo === id).length >= MAX_POR_ALVO),
     duelo: duelo && { ...duelo, apostas: duelo.fase === 'apostas' ? {} : duelo.apostas, apostaram: Object.keys(duelo.apostas) },
     cena: cena?.kind === 'missao' ? { ...cena, ...(cena.fase === 'fim' ? {} : { autor: '', texto: '' }), respostas: {}, responderam: Object.keys(cena.respostas), repararam: cena.fase === 'reparou' ? [] : repararam(cena) } : cena,
-    desafio: desafio && { ...desafio, votos: desafio.fase === 'fim' ? desafio.votos : {}, votaram: Object.keys(desafio.votos) },
+    desafio: desafio && { ...desafio, votos: desafio.fase === 'fim' ? desafio.votos : {}, votaram: Object.keys(desafio.hip ? desafio.hip.nums : desafio.votos),
+      ...(desafio.hip ? { hip: { ...desafio.hip, nums: desafio.fase === 'fim' ? desafio.hip.nums : {} } } : {}) },
   }
 }
 
@@ -99,6 +100,8 @@ export interface Priv {
   /** milissegundos até poder lançar outro desafio, e o meu voto no que está a decorrer */
   descanso: number
   votoDesafio: 0 | 1 | null
+  /** o número que escolhi nas hipóteses */
+  meuNumero: number | null
   /** missões que me mandaram e a que eu mandei, só para mim */
   missoes: { id: number; autor: string; texto: string; falta: number; feita: boolean }[]
   enviada: { id: number; alvo: string; texto: string; falta: number; feita: boolean } | null
@@ -132,7 +135,7 @@ export function privateView(s: State, id: string, now = 0): Priv {
     missaoNaTv: c && (c.autor === id || c.alvo === id) ? { texto: c.texto, souAutor: c.autor === id } : null, reparei: c?.respostas[id] ?? null,
     aposta: s.duelo?.apostas[id] ?? null, previsoes: s.previsoes.filter(p => p.autor === id).map(({ autor: _, ...p }) => p),
     minhaPrevisao: g?.kind === 'previsoes' && s.previsoes.some(p => p.id === g.atual && p.autor === id),
-    id, descanso: Math.max(0, (s.descanso[id] ?? 0) - now), votoDesafio: s.desafio?.votos[id] ?? null, frases: s.caixa.filter(f => f.autor === id).map(({ autor: _, ...f }) => f), ficha: null, words: null, current: null, vote: null, impostor: null }
+    id, descanso: Math.max(0, (s.descanso[id] ?? 0) - now), votoDesafio: s.desafio?.votos[id] ?? null, meuNumero: s.desafio?.hip?.nums[id] ?? null, frases: s.caixa.filter(f => f.autor === id).map(({ autor: _, ...f }) => f), ficha: null, words: null, current: null, vote: null, impostor: null }
   if (g?.kind === 'card') priv.vote = g.votes[id] ?? null
   if (g?.kind === 'previsoes') priv.vote = g.votos[id] ?? null
   if (g?.kind === 'conhecer' && g.phase === 'escrever') priv.ficha = g.fichas[id] ?? null

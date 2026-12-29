@@ -10,7 +10,7 @@ export interface Reacao { id: number; emoji: string; nome: string }
  * Sobe sempre que muda o que a TV envia aos telemóveis ou a ordem das perguntas do Quem Me Conhece, que viajam pelo número. Uma TV aberta desde antes de uma publicação
  * fala outra língua: em vez de rebentar, o telemóvel diz qual dos dois tem de ser atualizado.
  */
-export const VERSAO = 3
+export const VERSAO = 4
 
 export type Papel = 'comando' | 'jogador'
 export type ParaTv =
@@ -63,7 +63,8 @@ export function lerAcao(x: unknown): Action | null {
       case 'words.submit': return str(a.playerId) && Array.isArray(a.words) && a.words.length <= 10 && a.words.every(str)
       case 'words.config': return Number.isInteger(a.porPessoa) && Number.isInteger(a.tamanho)
       case 'duelo.valor': return str(a.playerId) && Number.isFinite(a.v)
-      case 'desafio.novo': return str(a.playerId) && str(a.texto) && str(a.preco) && Array.isArray(a.quem) && a.quem.length <= 2 && a.quem.every(str)
+      case 'desafio.novo': return str(a.playerId) && str(a.texto) && str(a.preco) && Array.isArray(a.quem) && a.quem.length <= 2 && a.quem.every(str) && (a.hip === undefined || typeof a.hip === 'boolean')
+      case 'desafio.limite': case 'desafio.numero': return str(a.playerId) && Number.isInteger(a.n)
       case 'frase.nova': return str(a.playerId) && str(a.texto) && (a.deck === 'euNunca' || a.deck === 'maisProvavel')
       case 'frase.tirar': return str(a.playerId) && Number.isInteger(a.id)
       case 'desafio.voto': return str(a.playerId) && (a.v === 0 || a.v === 1)

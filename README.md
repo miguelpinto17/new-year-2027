@@ -57,7 +57,7 @@ No telemóvel, os seis emojis ao fundo do ecrã voam na TV com o nome de quem os
 
 **Duelos surpresa:** de 5 em 5 a 9 em 9 minutos, entre cartas ou rondas, a TV interrompe e chama duas pessoas com telemóvel ligado para um minijogo de segundos. Assim que o duelo aparece, os outros têm 15 segundos para votar em quem vai ganhar; depois a TV mostra quantos votos tem cada um e de quem são. Quem falhar a aposta bebe 1 gole. Quem perder o duelo vai à roda dos castigos (num empate, os dois cumprem um penálti), e o jogo continua onde estava. Desligam-se em Duelos surpresa, no ecrã do grupo.
 
-**Desafia alguém:** botão no telemóvel. Escreve-se o desafio, escolhe-se uma ou duas pessoas e o preço da derrota, e aparece logo na TV (ou na próxima pausa, se houver uma pergunta ou um turno a decorrer). No fim, o grupo vota em quem ganhou. Quem for desafiado pode recusar, mas paga. Se só houver uma pessoa desafiada e ela conseguir, paga quem desafiou. Desliga-se em Desafios e missões.
+**Desafia alguém:** botão no telemóvel. Escreve-se o desafio, escolhe-se uma ou duas pessoas e o preço da derrota, e aparece logo na TV (ou na próxima pausa, se houver uma pergunta ou um turno a decorrer). No fim, o grupo vota em quem ganhou. Quem for desafiado pode recusar, mas paga. Se só houver uma pessoa desafiada e ela conseguir, paga quem desafiou. No modo **Quais são as hipóteses?**, a pessoa desafiada escolhe o limite (de 2 a 100), os dois escolhem um número em segredo e a TV mostra-os ao mesmo tempo: se forem iguais, tem de o fazer. Desliga-se em Desafios e missões.
 
 **Missão secreta:** botão no telemóvel. Escolhe-se uma pessoa e escreve-se o que ela tem de fazer sem ninguém reparar. Só ela a vê e tem 20 minutos. Quando carregar em Já fiz, a TV pergunta na próxima pausa quem reparou. Se ninguém reparou, paga quem mandou. Quem disser que reparou tem de explicar o quê, e quem mandou a missão decide se acertou. Se for descoberta, recusar ou deixar passar o tempo, paga a pessoa que recebeu a missão.
 
@@ -101,4 +101,5 @@ Tudo está em `src/data/`. Depois de editar, corre `npm test` para confirmar que
 | `factoOuTreta.json` | `t` afirmação, `v` verdadeira ou falsa, `e` explicação |
 | `impostor.json` | Palavras por tema |
 | `missoes.json` | Ideias para as missões secretas |
+| `hipoteses.json` | Ideias para o “Quais são as hipóteses de…?” |
 | `desafios.json` | Desafios do modo sem álcool |
