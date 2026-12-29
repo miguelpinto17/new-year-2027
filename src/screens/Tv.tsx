@@ -1,0 +1,234 @@
+import { useEffect, useRef, useState } from 'react'
+import { TODOS } from '../engine/reducer'
+import { factoCartas } from '../engine/decks'
+import type { GameId } from '../engine/types'
+import type { Pub } from '../engine/views'
+import { controlos, jogos } from '../lib/jogos'
+import { acordarSom, setSom, somPronto, tocar } from '../lib/sound'
+import { festa, useEcraLigado, useTick } from '../lib/util'
+import { timeLeft } from '../engine/reducer'
+import { useHost } from '../net/useHost'
+import { Botoes, Grupo, Opcoes, Pontos, Qr, type Act } from '../components/Comuns'
+import { DeMaoEmMao } from '../components/Segredo'
+import { CHEGADA } from '../components/Corrida'
+import { JogoTv } from '../components/JogoTv'
+import { MeiaNoite, RelogioGrande, RelogioPequeno } from '../components/Relogio'
+import { Chao, Focos } from '../components/Pista'
+
+function useSons(pub: Pub) {
+  const antes = useRef(pub)
+  const tique = useRef(0)
+  useEffect(() => { setSom(pub.som) }, [pub.som])
+  useEffect(() => {
+    const a = antes.current
+    antes.current = pub
+    const g = pub.game
+    const h = a.game
+    if (pub.screen !== a.screen || pub.vote !== a.vote) return tocar('clique')
+    if (!g || !h || g === h) return
+    if (g.kind === 'card' && h.kind === 'card') {
+      if (g.index !== h.index || g.deck !== h.deck) return tocar('carta')
+      if (g.revealed && !h.revealed) tocar(g.deck === 'facto' && !factoCartas[g.index].v ? 'errado' : 'certo')
+    } else if (g.kind === 'cavalos' && h.kind === 'cavalos') {
+      if (g.winner !== null && h.winner === null) { tocar('casco'); setTimeout(() => { tocar('vitoria'); festa() }, CHEGADA) }
+      else if (g.phase === 'corrida' && g.pos !== h.pos) tocar(g.back !== null ? 'passa' : 'casco')
+    } else if (g.kind === 'palavras' && h.kind === 'palavras') {
+      if (g.phase !== h.phase) {
+        if (g.phase === 'fimTurno') tocar('errado')
+        else if (g.phase === 'fimRonda' || g.phase === 'fim') { tocar('vitoria'); festa() }
+        else tocar('carta')
+      } else if (g.got > h.got) tocar('certo')
+      else if (g.phase === 'turno') tocar('passa')
+    } else if (g.kind === 'impostor' && h.kind === 'impostor') {
+      if (g.phase === 'revelado' && h.phase !== 'revelado') tocar('vitoria')
+      else if (g.phase !== h.phase || g.at !== h.at) tocar('carta')
+    }
+  }, [pub])
+  useEffect(() => {
+    if (!pub.timer || pub.timer.endsAt === null) return
+    const t = pub.timer
+    const id = setInterval(() => {
+      const s = Math.ceil(timeLeft(t, Date.now()) / 1000)
+      if (s !== tique.current && s > 0 && s <= 5) tocar('tique')
+      tique.current = s
+    }, 100)
+    return () => clearInterval(id)
+  }, [pub.timer])
+}
+
+function Lobby({ pub, act }: { pub: Pub; act: Act }) {
+  return (
+    <div className="grid items-center gap-x-[4vw] gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <RelogioGrande className="mx-auto w-[min(62vh,86vw)] text-[clamp(1rem,min(1.7vw,3vh),2rem)]" />
+      <div className="space-y-[3vh]">
+        <h1 className="titulo text-[clamp(2.6rem,5.2vw,7rem)] leading-none">NYE Party Hub</h1>
+        <div className="painel space-y-[1.8vh] p-[clamp(1.1rem,min(2vw,3vh),2.2rem)]">
+          <Grupo pub={pub} act={act} />
+          <Opcoes pub={pub} act={act} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Menu({ pub, act }: { pub: Pub; act: Act }) {
+  return (
+    <div className="-mx-[clamp(1rem,3.2vw,4.5rem)] flex flex-1 flex-col">
+      <h1 className={pub.vote ? 'frase-m px-[clamp(1rem,3.2vw,4.5rem)] py-[2vh]' : 'sr-only'}>{pub.vote ? 'Braço no ar: qual destes?' : 'Escolher um jogo'}</h1>
+      <ol className="flex flex-1 flex-col">
+        {(pub.vote ?? TODOS).map((id: GameId, i) => {
+          const j = jogos[id]
+          return (
+            <li key={id} className="flex flex-1">
+              <button onClick={() => act({ type: 'start', id })} style={{ background: j.cor }}
+                className="faixa flex min-h-12 w-full items-center gap-[1.6vw] px-[clamp(1rem,3.2vw,4.5rem)] text-left text-ameixa">
+                <span className={`flex shrink-0 grow items-center gap-[1.6vw] whitespace-nowrap font-letreiro leading-none ${pub.vote ? 'text-[clamp(1.8rem,min(6vw,12vh),7rem)]' : 'text-[clamp(1.4rem,min(3.7vw,6vh),4.4rem)]'}`}>
+                  <span className="w-[1em]">{(i + 1) % 10}</span>{j.nome}
+                </span>
+                <span className="hidden text-right text-[clamp(0.9rem,min(1.6vw,2.9vh),1.9rem)] font-semibold leading-tight sm:block">{j.desc}{j.telemoveis && ', com telemóveis'}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+/** Os códigos só aparecem quando alguém os pede ou quando um jogo precisa deles. */
+function Codigos({ room, rede, comando, pub, fechar }: { room: string; rede: string; comando: boolean; pub: Pub; fechar: () => void }) {
+  return (
+    <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-rosa p-6" role="dialog" aria-modal="true" aria-label="Ligar telemóveis">
+      <Focos />
+      <div className="flex w-full max-w-[1500px] flex-col gap-[3vh]">
+        <h2 className="frase-m">Liga o teu telemóvel</h2>
+        <div className="grid gap-[3vw] md:grid-cols-2">
+          <section className="flex flex-wrap items-center gap-6">
+            <Qr room={room} papel="jogador" className="w-[min(40vh,70vw)]" />
+            <div className="min-w-48 flex-1 space-y-3">
+              <h3 className="titulo text-[clamp(1.6rem,2.6vw,3rem)] leading-none">Para jogar</h3>
+              <p className="tv-texto">Todos leem este e escolhem o seu nome.</p>
+              <p className="regra tv-texto" aria-live="polite">{pub.online.length} {pub.online.length === 1 ? 'ligado' : 'ligados'}</p>
+            </div>
+          </section>
+          <section className="flex flex-wrap items-center gap-6">
+            <Qr room={room} papel="comando" className="w-[min(40vh,70vw)]" />
+            <div className="min-w-48 flex-1 space-y-3">
+              <h3 className="titulo text-[clamp(1.6rem,2.6vw,3rem)] leading-none">Para comandar</h3>
+              <p className="tv-texto">Só uma pessoa lê este e passa a mandar na TV.</p>
+              <p className="regra tv-texto" aria-live="polite">{comando ? 'Comando ligado' : 'Sem comando'}</p>
+            </div>
+          </section>
+        </div>
+        {rede !== 'ligada' && <p role="status" className="painel tv-texto px-6 py-3">{rede === 'a ligar' ? 'A gerar o código...' : 'Sem ligação aos telemóveis. A tentar de novo; o PC funciona na mesma.'}</p>}
+        <button className="btn btn-amarelo tv-texto self-start" autoFocus onClick={fechar}>Fechar</button>
+      </div>
+    </div>
+  )
+}
+
+export function Tv() {
+  const { pub, act, ver, room, rede, comando, pedido, autorizar } = useHost()
+  const [emMao, setEmMao] = useState(false)
+  const [quem, setQuem] = useState<string | null>(null)
+  const [codigos, setCodigos] = useState(false)
+  useEcraLigado()
+  useSons(pub)
+  useTick(1000)
+  const g = pub.game
+  const comSegredo = g && ((g.kind === 'palavras' && ['escrever', 'pronto', 'turno'].includes(g.phase)) || (g.kind === 'impostor' && g.phase === 'ver'))
+  const aberto = emMao && !!comSegredo
+
+  useEffect(() => {
+    const f = () => acordarSom()
+    addEventListener('pointerdown', f)
+    addEventListener('keydown', f)
+    return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', f) }
+  }, [])
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.target instanceof HTMLInputElement || (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter'))) return
+      if (pedido) { if (e.key === 'Enter') autorizar(pedido); if (e.key === 'Escape') autorizar(null); return }
+      if (aberto) { if (e.key === 'Escape') { setEmMao(false); setQuem(null) } return }
+      if (codigos) { if (e.key === 'Escape' || e.key.toLowerCase() === 'c') setCodigos(false); return }
+      const k = e.key === 'Enter' ? ' ' : e.key === 'Escape' && pub.screen === 'game' ? 'm' : e.key.toLowerCase()
+      const c = controlos(pub).find(x => x.key === k)
+      if (c) { e.preventDefault(); return act(c.action) }
+      if (pub.screen === 'menu' && /^\d$/.test(k)) {
+        const id = (pub.vote ?? TODOS)[(Number(k) + 9) % 10]
+        if (id) act({ type: 'start', id })
+      }
+      if (k === 'x' && comSegredo) setEmMao(true)
+      if (k === 'c') setCodigos(true)
+    }
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  }, [pub, act, pedido, autorizar, aberto, comSegredo, codigos])
+
+  return (
+    <div className="flex min-h-dvh flex-col overflow-x-clip px-[clamp(1rem,3.2vw,4.5rem)]">
+      <Focos />
+      {pub.screen !== 'lobby' && (
+        <header className="tv-mini flex flex-wrap items-center gap-x-8 gap-y-2 py-[2vh]">
+          {pub.relogio && <span className="rounded-xl bg-ameixa px-4 py-2"><RelogioPequeno /></span>}
+          {g?.kind !== 'palavras' && <div className="rounded-xl bg-ameixa px-4 py-2"><Pontos pub={pub} /></div>}
+          <span className="ml-auto font-semibold">{comando && 'Comando ligado'}</span>
+          <button className="btn min-h-10 px-3 py-1" aria-pressed={pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'set', key: 'som', value: !pub.som }) }}>
+            {pub.som ? (somPronto() ? 'Som ligado' : 'Clica para ouvir o som') : 'Som desligado'}
+          </button>
+        </header>
+      )}
+      <main className={`flex flex-1 flex-col justify-center ${pub.screen === 'menu' ? '' : 'py-[2vh]'}`}>
+        {pub.screen === 'lobby' && <Lobby pub={pub} act={act} />}
+        {pub.screen === 'menu' && <Menu pub={pub} act={act} />}
+        {pub.screen === 'game' && <JogoTv pub={pub} act={act} room={room} />}
+      </main>
+      {pub.regras.length > 0 && pub.screen === 'game' && g?.kind === 'card' && (
+        <RegrasAtivas pub={pub} act={act} />
+      )}
+      <footer className="sticky bottom-0 z-10 -mx-[clamp(1rem,3.2vw,4.5rem)] flex flex-wrap items-center gap-3 px-[clamp(1rem,3.2vw,4.5rem)] py-[3.4vh]">
+        <Chao />
+        <Botoes pub={pub} act={act} tv />
+        {!g && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
+        {comSegredo && <button className="btn tv-mini" onClick={() => setEmMao(true)}>Sem telemóvel <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">X</kbd></button>}
+        {pub.aviso && <p role="alert" className="tv-mini rounded-xl bg-ameixa px-4 py-2 font-semibold text-amarelo">{pub.aviso}</p>}
+      </footer>
+
+      {codigos && <Codigos room={room} rede={rede} comando={comando} pub={pub} fechar={() => setCodigos(false)} />}
+      {aberto && (
+        <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-ameixa p-6" role="dialog" aria-modal="true" aria-label="Jogar sem telemóvel">
+          <div className="w-full max-w-xl space-y-5">
+            <DeMaoEmMao pub={pub} act={act} ver={quem ? ver(quem) : null} escolhido={quem} aoEscolher={setQuem} />
+            <button className="btn w-full" onClick={() => { setEmMao(false); setQuem(null) }}>Voltar ao jogo</button>
+          </div>
+        </div>
+      )}
+      {pedido && (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-ameixa/85 p-6" role="alertdialog" aria-label="Passar o comando">
+          <div className="painel max-w-xl space-y-5 border-4 border-amarelo p-8">
+            <h2 className="text-3xl font-semibold">Passar o comando a outro telemóvel?</h2>
+            <p className="text-suave">O telemóvel que manda agora deixa de controlar a TV.</p>
+            <div className="flex gap-3"><button className="btn btn-amarelo" onClick={() => autorizar(pedido)}>Passar o comando</button><button className="btn" onClick={() => autorizar(null)}>Manter como está</button></div>
+          </div>
+        </div>
+      )}
+      <MeiaNoite aoComecar={() => { if (pub.timer?.endsAt) act({ type: 'pause' }) }} />
+    </div>
+  )
+}
+
+import { caosCartas, penalizar } from '../engine/decks'
+function RegrasAtivas({ pub, act }: { pub: Pub; act: Act }) {
+  return (
+    <section className="mb-[1.6vh] rounded-2xl bg-ameixa px-5 py-[1.2vh]" aria-label="Regras em vigor">
+      <ul className="tv-mini flex flex-wrap gap-x-8 gap-y-1">
+        <li className="font-semibold text-amarelo">Regras em vigor:</li>
+        {pub.regras.map(i => (
+          <li key={i} className="flex items-center gap-2">{penalizar(caosCartas[i].texto, pub.seco)}
+            <button aria-label="Acabar com esta regra" className="min-w-8 text-xl text-suave hover:text-rubi" onClick={() => act({ type: 'regra.remove', index: i })}>×</button></li>
+        ))}
+      </ul>
+    </section>
+  )
+}

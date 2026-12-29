@@ -1,0 +1,128 @@
+import { useState } from 'react'
+import { TODOS } from '../engine/reducer'
+import { caosCartas, euNuncaCartas, factoCartas, istoCartas, penalizar, provavelCartas, triviaCartas } from '../engine/decks'
+import { jogos, naipes } from '../lib/jogos'
+import { ler, guardar, useEcraLigado, vibrar } from '../lib/util'
+import type { Priv, Pub } from '../engine/views'
+import type { Action, CardGame } from '../engine/types'
+import type { Papel } from '../net/protocol'
+import { useClient } from '../net/useClient'
+import { Apostas, Botoes, ConfigPalavras, Grupo, Niveis, Opcoes, Pontos, Temporizador, type Act } from '../components/Comuns'
+import { DeMaoEmMao, Segredo } from '../components/Segredo'
+import { RelogioPequeno } from '../components/Relogio'
+
+function Entrar({ pub, entrar, erro }: { pub: Pub; entrar: (n: string) => void; erro: string | null }) {
+  const [nome, setNome] = useState(() => ler<string>('nye27-nome') ?? '')
+  const ir = (n: string) => { guardar('nye27-nome', n); entrar(n) }
+  const livres = pub.players.filter(p => !pub.online.includes(p.id))
+  return (
+    <div className="space-y-5">
+      <h2 className="text-3xl font-semibold">Quem és tu?</h2>
+      {livres.length > 0 && <div className="grid grid-cols-2 gap-2">
+        {livres.map(p => <button key={p.id} className="btn min-h-14 justify-start" onClick={() => ir(p.name)}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>)}
+      </div>}
+      <form className="space-y-3" onSubmit={e => { e.preventDefault(); ir(nome) }}>
+        <label className="block space-y-1"><span>{livres.length ? 'Não estás na lista? Escreve o teu nome' : 'O teu nome'}</span>
+          <input className="campo text-lg" maxLength={16} autoComplete="off" value={nome} onChange={e => setNome(e.target.value)} /></label>
+        <button className="btn btn-amarelo min-h-14 w-full text-lg" disabled={!nome.trim()}>Entrar</button>
+      </form>
+      {erro && <p role="alert" className="text-rubi">{erro}</p>}
+    </div>
+  )
+}
+
+function Eu({ pub, priv, act, entrar, erro }: { pub: Pub; priv: Priv | null; act: Act; entrar: (n: string) => void; erro: string | null }) {
+  return priv ? <Segredo pub={pub} priv={priv} act={act} /> : <Entrar pub={pub} entrar={entrar} erro={erro} />
+}
+
+function resumo(g: CardGame, seco: boolean) {
+  const i = g.index
+  switch (g.deck) {
+    case 'euNunca': return `Eu nunca ${euNuncaCartas[i].texto}`
+    case 'istoOuAquilo': return istoCartas[i].join(' ou ')
+    case 'maisProvavel': return `Quem é mais provável ${provavelCartas[i]}?`
+    case 'trivia': return triviaCartas[i].p
+    case 'facto': return factoCartas[i].t
+    case 'caos': return (seco && caosCartas[i].seco) || penalizar(caosCartas[i].texto, seco)
+  }
+}
+
+function Comandar({ pub, act, peek, espreitar }: { pub: Pub; act: Act; peek: Priv | null; espreitar: (id: string | null) => void }) {
+  const [quem, setQuem] = useState<string | null>(null)
+  const g = pub.game
+  const escolher = (id: string | null) => { setQuem(id); espreitar(id) }
+  if (pub.screen === 'menu') return (
+    <ul className="space-y-2">
+      {(pub.vote ?? TODOS).map(id => (
+        <li key={id}><button style={{ background: jogos[id].cor }} className="flex min-h-14 w-full items-center justify-between rounded-2xl px-4 text-left font-letreiro text-2xl text-ameixa" onClick={() => act({ type: 'start', id })}>{jogos[id].nome}<span className="font-sans text-sm font-semibold">{jogos[id].tempo}</span></button></li>
+      ))}
+    </ul>
+  )
+  if (!g) return <Grupo pub={pub} act={act} />
+  if (g.kind === 'card') return (
+    <div className="space-y-5">
+      <p className="text-xl font-semibold leading-snug">{resumo(g, pub.seco)}</p>
+      <Temporizador pub={pub} />
+      {g.id === 'euNunca' && <Niveis pub={pub} act={act} />}
+    </div>
+  )
+  if (g.kind === 'cavalos') return g.phase === 'apostas' ? <div className="space-y-3"><p className="flex flex-wrap gap-x-4 font-semibold">{naipes.map(n => <span key={n.nome} style={{ color: n.cor }}>{n.g} {n.cavalo}</span>)}</p><Apostas pub={pub} g={g} act={act} /></div> : <p className="text-lg">{g.phase === 'fim' ? 'A corrida acabou. Vê na TV quem bebe.' : 'A corrida está na TV.'}</p>
+  const passar = (g.kind === 'palavras' && ['escrever', 'pronto', 'turno'].includes(g.phase)) || (g.kind === 'impostor' && g.phase === 'ver')
+  return (
+    <div className="space-y-5">
+      {!quem && <Temporizador pub={pub} />}
+      {!quem && g.kind === 'palavras' && g.phase === 'escrever' && <ConfigPalavras pub={pub} g={g} act={act} />}
+      {passar ? <DeMaoEmMao pub={pub} act={act} ver={peek} escolhido={quem} aoEscolher={escolher} /> : <p className="text-lg">Segue o jogo na TV.</p>}
+    </div>
+  )
+}
+
+export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
+  const { estado, vista, erro, act: enviar, entrar, espreitar } = useClient(room, papel)
+  const [aba, setAba] = useState<'comando' | 'eu' | 'grupo'>('comando')
+  useEcraLigado()
+  const act = (a: Action) => { vibrar(15); enviar(a) }
+
+  const aviso = estado === 'ligado' ? null : {
+    'a ligar': `A ligar à sala ${room}...`,
+    'sala não encontrada': `Não encontrei a sala ${room}. Confirma o código na TV. Vou continuar a tentar.`,
+    'sem ligação': 'A ligação caiu. A voltar a ligar...',
+  }[estado]
+  if (!vista) return <main className="grid min-h-dvh place-items-center p-6 text-center"><div className="space-y-4"><p role="status" className="text-xl">{aviso ?? 'A ligar...'}</p>
+    <p className="text-suave">Se demorar, liga o telemóvel ao mesmo Wi-Fi da TV ou experimenta os dados móveis.</p><a className="btn" href="#/">Escrever outro código</a></div></main>
+  const { pub, priv, peek, autorizado } = vista
+  const eu = pub.players.find(p => p.id === priv?.id)
+  const comando = papel === 'comando'
+  if (!autorizado) return <main className="grid min-h-dvh place-items-center p-6 text-center"><p role="status" className="max-w-sm text-xl">Já há um telemóvel com o comando. Aceita a troca na TV para ficares com ele.</p></main>
+  const chamada = eu && ((pub.game?.kind === 'palavras' && ((pub.game.phase === 'escrever' && !pub.game.submitted.includes(eu.id)) || (['pronto', 'turno'].includes(pub.game.phase) && pub.game.performer?.id === eu.id)))
+    || (pub.game?.kind === 'impostor' && pub.game.phase === 'ver' && !pub.game.seen.includes(eu.id)))
+
+  return (
+    <div className="min-h-dvh bg-ameixa"><div className="mx-auto flex min-h-dvh max-w-xl flex-col">
+      <header className="mb-3 flex items-center justify-between gap-3 bg-rosa px-4 pt-[max(0.9rem,env(safe-area-inset-top))] pb-3 text-lg">
+        <span className="truncate font-bold">{eu ? `${eu.avatar} ${eu.name}` : `Sala ${room}`}</span>
+        {pub.relogio && <span className="rounded-xl bg-ameixa px-3 py-1"><RelogioPequeno /></span>}
+      </header>
+      {aviso && <p role="status" className="bg-rubi px-4 py-2 font-semibold text-ameixa">{aviso}</p>}
+      {comando && (
+        <nav className="grid grid-cols-3 gap-2 px-4 pb-3">
+          {([['comando', 'Comando'], ['eu', 'Eu'], ['grupo', 'Grupo']] as const).map(([id, nome]) => (
+            <button key={id} aria-current={aba === id ? 'page' : undefined} onClick={() => setAba(id)}
+              className={`btn ${aba === id ? 'btn-amarelo' : ''}`}>{nome}{id === 'eu' && chamada && <span className="size-3 rounded-full bg-ciano" role="img" aria-label="precisa de ti" />}</button>
+          ))}
+        </nav>
+      )}
+      <main className="flex-1 px-4 py-3">
+        {!comando || aba === 'eu' ? <Eu pub={pub} priv={priv} act={act} entrar={entrar} erro={erro} />
+          : aba === 'grupo' ? <div className="space-y-7"><Pontos pub={pub} act={act} /><Grupo pub={pub} act={act} /><Opcoes pub={pub} act={act} /></div>
+          : <Comandar pub={pub} act={act} peek={peek} espreitar={espreitar} />}
+      </main>
+      {comando && aba === 'comando' && (
+        <footer className="sticky bottom-0 border-t-4 border-rosa bg-ameixa px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {pub.aviso && <p role="alert" className="pb-2 font-semibold text-rubi">{pub.aviso}</p>}
+          <Botoes pub={pub} act={act} />
+        </footer>
+      )}
+    </div></div>
+  )
+}

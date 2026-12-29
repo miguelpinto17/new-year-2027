@@ -1,0 +1,50 @@
+import { TODOS } from '../engine/reducer'
+import type { Action } from '../engine/types'
+import type { Priv, Pub } from '../engine/views'
+
+export type Papel = 'comando' | 'jogador'
+export type ParaTv =
+  | { t: 'hello'; papel: Papel; token: string }
+  | { t: 'join'; name: string }
+  | { t: 'act'; action: unknown }
+  | { t: 'peek'; id: string | null }
+  | { t: 'ping' }
+export type ParaTelemovel =
+  | { t: 'view'; pub: Pub; priv: Priv | null; peek: Priv | null; autorizado: boolean }
+  | { t: 'erro'; msg: string }
+  | { t: 'pong' }
+
+export const idDaSala = (room: string) => `nye-party-hub-27-${room}`
+const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+export const novaSala = () => Array.from({ length: 4 }, () => LETRAS[Math.floor(Math.random() * LETRAS.length)]).join('')
+
+const str = (x: unknown): x is string => typeof x === 'string' && x.length < 200
+const team = (x: unknown) => x === 0 || x === 1
+
+/** O que chega de um telemóvel não é de confiança: só passam ações bem formadas. */
+export function lerAcao(x: unknown): Action | null {
+  if (typeof x !== 'object' || x === null) return null
+  const a = x as Record<string, unknown>
+  const ok = (() => {
+    switch (a.type) {
+      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'teams.shuffle': case 'groups.shuffle': case 'word.got': case 'word.pass': return true
+      case 'player.add': return str(a.name)
+      case 'player.remove': case 'player.team': return str(a.id)
+      case 'set': return ['seco', 'som', 'relogio'].includes(a.key as string) && typeof a.value === 'boolean'
+      case 'nivel': return ['leve', 'atrevido', 'semFiltro', 'tudo'].includes(a.value as string)
+      case 'go': return a.screen === 'lobby' || a.screen === 'menu'
+      case 'start': return (TODOS as unknown[]).includes(a.id)
+      case 'score': return team(a.team) && (a.delta === 1 || a.delta === -1)
+      case 'regra.remove': return Number.isInteger(a.index)
+      case 'bet': {
+        const b = a.bet as { suit?: unknown; sips?: unknown } | null
+        return str(a.playerId) && (b === null || (typeof b === 'object' && [0, 1, 2, 3].includes(b.suit as number) && Number.isInteger(b.sips)))
+      }
+      case 'words.submit': return str(a.playerId) && Array.isArray(a.words) && a.words.length <= 10 && a.words.every(str)
+      case 'words.config': return Number.isInteger(a.porPessoa) && Number.isInteger(a.tamanho)
+      case 'imp.seen': return str(a.playerId)
+      default: return false
+    }
+  })()
+  return ok ? (x as Action) : null
+}

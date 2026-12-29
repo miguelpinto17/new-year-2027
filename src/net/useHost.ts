@@ -1,0 +1,172 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Peer, { type DataConnection } from 'peerjs'
+import { initial, performer, recuperar, reduce, sameName, timeLeft } from '../engine/reducer'
+import type { Action, State } from '../engine/types'
+import { freezeTimer, privateView, publicView } from '../engine/views'
+import { guardar, ler } from '../lib/util'
+import { idDaSala, lerAcao, novaSala, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
+
+const CHAVE = 'nye27-mesa'
+interface Guardado { room: string; state: State; claims: Record<string, string>; cmd: string | null }
+interface Ligacao { conn: DataConnection; papel: Papel; token: string; peek: string | null; visto: number }
+
+export const haMesaGuardada = () => ler<Guardado>(CHAVE) !== null
+export const apagarMesa = () => { try { localStorage.removeItem(CHAVE) } catch { /* nada a apagar */ } }
+
+/** O PC é a única fonte de verdade: guarda o estado e responde aos telemóveis. */
+export function useHost() {
+  const ref = useRef<Guardado>(null as unknown as Guardado)
+  const guardada = useRef(false)
+  if (!ref.current) {
+    const g = ler<Guardado>(CHAVE)
+    guardada.current = g !== null
+    ref.current = g ? { ...g, state: recuperar(g.state) } : { room: novaSala(), state: initial(), claims: {}, cmd: null }
+  }
+  const ligs = useRef(new Map<DataConnection, Ligacao>())
+  const [state, setState] = useState(ref.current.state)
+  const [room, setRoom] = useState(ref.current.room)
+  const [rede, setRede] = useState<'a ligar' | 'ligada' | 'sem rede'>('a ligar')
+  const [online, setOnline] = useState<string[]>([])
+  const [comando, setComando] = useState(false)
+  const [pedido, setPedido] = useState<string | null>(null)
+
+  const api = useMemo(() => {
+    const r = ref.current
+    const vivas = () => [...ligs.current.values()]
+    const existe = (id: string | undefined) => r.state.players.some(p => p.id === id)
+    const jogadorDe = (l: Ligacao) => (existe(r.claims[l.token]) ? r.claims[l.token] : null)
+    const ligados = () => [...new Set(vivas().map(jogadorDe).filter(x => x !== null))]
+    const manda = (l: Ligacao) => l.papel === 'comando' && l.token === r.cmd
+    const enviar = (l: Ligacao, m: ParaTelemovel) => { if (l.conn.open) try { void l.conn.send(m) } catch { /* fechou entretanto */ } }
+
+    const difundir = () => {
+      const on = ligados()
+      const pub = freezeTimer(publicView(r.state, on), Date.now())
+      for (const l of vivas()) {
+        const eu = jogadorDe(l)
+        const podeVer = manda(l) && l.peek && existe(l.peek) && !on.includes(l.peek)
+        enviar(l, {
+          t: 'view', pub, priv: eu ? privateView(r.state, eu) : null,
+          peek: podeVer ? privateView(r.state, l.peek!) : null, autorizado: l.papel === 'jogador' || manda(l),
+        })
+      }
+      setOnline(on)
+      setComando(vivas().some(manda))
+    }
+    const act = (a: Action) => {
+      const antes = r.state
+      r.state = reduce(antes, a, { now: Date.now(), rand: Math.random })
+      if (r.state === antes) return
+      guardar(CHAVE, r)
+      setState(r.state)
+      difundir()
+    }
+    const autorizar = (token: string | null) => {
+      if (token) { r.cmd = token; guardar(CHAVE, r) }
+      setPedido(null)
+      difundir()
+    }
+    const entrar = (l: Ligacao, nome: string) => {
+      const acha = () => r.state.players.find(p => sameName(p.name, nome))
+      let p = acha()
+      if (p && vivas().some(o => o.token !== l.token && jogadorDe(o) === p!.id))
+        return enviar(l, { t: 'erro', msg: `${p.name} já está noutro telemóvel. Escolhe outro nome.` })
+      if (!p) { act({ type: 'player.add', name: nome }); p = acha() }
+      if (!p) return enviar(l, { t: 'erro', msg: r.state.aviso ?? 'Escreve um nome para entrar.' })
+      for (const [t, id] of Object.entries(r.claims)) if (id === p.id) delete r.claims[t]
+      r.claims[l.token] = p.id
+      guardar(CHAVE, r)
+      difundir()
+    }
+    const permitido = (l: Ligacao, a: Action) => {
+      if (manda(l)) return true
+      const eu = jogadorDe(l)
+      if (!eu) return false
+      if (a.type === 'words.submit' || a.type === 'imp.seen') return a.playerId === eu
+      const g = r.state.game
+      if (g?.kind !== 'palavras' || performer(r.state, g)?.id !== eu) return false
+      return a.type === 'word.got' || a.type === 'word.pass' || (a.type === 'next' && g.phase === 'pronto')
+    }
+    const receber = (conn: DataConnection, raw: unknown) => {
+      if (typeof raw !== 'object' || raw === null) return
+      const m = raw as ParaTv
+      const l = ligs.current.get(conn)
+      if (m.t === 'hello') {
+        if (typeof m.token !== 'string' || (m.papel !== 'comando' && m.papel !== 'jogador')) return
+        const nova: Ligacao = { conn, papel: m.papel, token: m.token, peek: null, visto: Date.now() }
+        ligs.current.set(conn, nova)
+        if (m.papel === 'comando' && r.cmd !== m.token) {
+          // depois de haver comando, só a TV o pode entregar a outro aparelho
+          if (r.cmd) setPedido(m.token)
+          else return autorizar(m.token)
+        }
+        return difundir()
+      }
+      if (!l) return
+      l.visto = Date.now()
+      if (m.t === 'ping') enviar(l, { t: 'pong' })
+      else if (m.t === 'join' && typeof m.name === 'string') entrar(l, m.name)
+      else if (m.t === 'peek') { l.peek = typeof m.id === 'string' ? m.id : null; difundir() }
+      else if (m.t === 'act') { const a = lerAcao(m.action); if (a && permitido(l, a)) act(a) }
+    }
+    const largar = (conn: DataConnection) => { if (ligs.current.delete(conn)) difundir() }
+    return { act, autorizar, receber, largar, difundir, vivas }
+  }, [])
+
+  useEffect(() => {
+    let peer: Peer | null = null
+    let fim = false
+    let ocupada = 0
+    let espera: ReturnType<typeof setTimeout>
+    const depois = (f: () => void, ms: number) => { clearTimeout(espera); espera = setTimeout(() => { if (!fim) f() }, ms) }
+    const abrir = () => {
+      peer?.destroy()
+      const p = (peer = new Peer(idDaSala(ref.current.room)))
+      p.on('open', () => { ocupada = 0; guardar(CHAVE, ref.current); setRede('ligada') })
+      p.on('connection', conn => {
+        if (ligs.current.size >= 40) return conn.close()
+        conn.on('data', d => api.receber(conn, d))
+        conn.on('close', () => api.largar(conn))
+        conn.on('error', () => api.largar(conn))
+      })
+      p.on('disconnected', () => { if (!fim && !p.destroyed) { setRede('sem rede'); depois(() => { if (peer === p && !p.destroyed) p.reconnect() }, 2000) } })
+      p.on('error', e => {
+        if (fim || peer !== p) return
+        if (e.type === 'unavailable-id') {
+          // depois de um refresh, o servidor demora uns segundos a libertar o código
+          if (guardada.current && ++ocupada < 8) return depois(abrir, 2500)
+          ocupada = 0
+          ref.current.room = novaSala()
+          setRoom(ref.current.room)
+          return depois(abrir, 100)
+        }
+        if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { setRede('sem rede'); depois(abrir, 4000) }
+      })
+    }
+    abrir()
+    const vigia = setInterval(() => {
+      for (const l of api.vivas()) if (Date.now() - l.visto > 15000) { l.conn.close(); api.largar(l.conn) }
+    }, 3000)
+    const fechar = () => peer?.destroy()
+    addEventListener('pagehide', fechar)
+    return () => { fim = true; clearTimeout(espera); clearInterval(vigia); removeEventListener('pagehide', fechar); fechar() }
+  }, [api])
+
+  // relógio dos jogos
+  useEffect(() => {
+    const t = state.timer
+    if (!t || t.endsAt === null) return
+    const id = setTimeout(() => api.act({ type: 'timeout' }), timeLeft(t, Date.now()) + 20)
+    return () => clearTimeout(id)
+  }, [state.timer, api])
+  const aCorrer = state.game?.kind === 'cavalos' && state.game.phase === 'corrida'
+  useEffect(() => {
+    if (!aCorrer) return
+    const id = setInterval(() => api.act({ type: 'race.step' }), 1100)
+    return () => clearInterval(id)
+  }, [aCorrer, api])
+
+  const pub = useMemo(() => publicView(state, online), [state, online])
+  const ver = useCallback((id: string) => privateView(state, id), [state])
+  return { pub, act: api.act, ver, room, rede, comando, pedido, autorizar: api.autorizar }
+}

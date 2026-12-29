@@ -1,0 +1,76 @@
+export type Team = 0 | 1
+export type Suit = 0 | 1 | 2 | 3
+export type Nivel = 'leve' | 'atrevido' | 'semFiltro'
+export type CardDeck = 'euNunca' | 'istoOuAquilo' | 'maisProvavel' | 'trivia' | 'facto' | 'caos'
+export type DeckId = CardDeck | 'impostor'
+export type GameId = CardDeck | 'cavalos' | 'palavras' | 'impostor' | 'surpresa'
+
+export interface Player { id: string; name: string; avatar: string; team: Team }
+/** endsAt está na hora do PC; quando em pausa é null e conta "left". */
+export interface Timer { total: number; endsAt: number | null; left: number }
+
+export interface CardGame {
+  kind: 'card'; id: CardDeck | 'surpresa'; deck: CardDeck; index: number
+  revealed: boolean; n: number; turn: number
+}
+export interface Bet { suit: Suit; sips: number }
+export interface RaceGame {
+  kind: 'cavalos'; phase: 'apostas' | 'corrida' | 'fim'; bets: Record<string, Bet>
+  pos: number[]; deck: Suit[]; last: Suit | null; side: Suit[]; flipped: number; back: Suit | null; winner: Suit | null
+}
+/** ids está pela ordem em que cada um explica. */
+export interface Grupo { ids: string[]; turn: number; round: number; total: number }
+export interface WordsGame {
+  kind: 'palavras'; phase: 'escrever' | 'grupos' | 'pronto' | 'turno' | 'fimTurno' | 'fimRonda' | 'fim'
+  words: Record<string, string[]>; round: number; porPessoa: number; tamanho: number
+  groups: Grupo[]; at: number
+  queue: string[]; got: string[]
+}
+export interface ImpostorGame {
+  kind: 'impostor'; phase: 'ver' | 'pistas' | 'discussao' | 'apontar' | 'revelado'
+  index: number; impostors: string[]; seen: string[]; order: string[]; at: number
+}
+export type Game = CardGame | RaceGame | WordsGame | ImpostorGame
+
+export interface State {
+  screen: 'lobby' | 'menu' | 'game'
+  players: Player[]
+  score: [number, number]
+  seco: boolean
+  som: boolean
+  relogio: boolean
+  nivel: Nivel | 'tudo'
+  used: Partial<Record<DeckId, number[]>>
+  regras: number[]
+  vote: GameId[] | null
+  timer: Timer | null
+  game: Game | null
+  /** Última recusa, para mostrar a quem tentou. */
+  aviso: string | null
+}
+
+export type Action =
+  | { type: 'player.add'; name: string }
+  | { type: 'player.remove'; id: string }
+  | { type: 'player.team'; id: string }
+  | { type: 'teams.shuffle' }
+  | { type: 'set'; key: 'seco' | 'som' | 'relogio'; value: boolean }
+  | { type: 'nivel'; value: Nivel | 'tudo' }
+  | { type: 'go'; screen: 'lobby' | 'menu' }
+  | { type: 'vote' }
+  | { type: 'start'; id: GameId }
+  | { type: 'next' }
+  | { type: 'skip' }
+  | { type: 'reveal' }
+  | { type: 'pause' }
+  | { type: 'timeout' }
+  | { type: 'score'; team: Team; delta: number }
+  | { type: 'regra.remove'; index: number }
+  | { type: 'bet'; playerId: string; bet: Bet | null }
+  | { type: 'race.step' }
+  | { type: 'words.submit'; playerId: string; words: string[] }
+  | { type: 'words.config'; porPessoa: number; tamanho: number }
+  | { type: 'groups.shuffle' }
+  | { type: 'word.got' }
+  | { type: 'word.pass' }
+  | { type: 'imp.seen'; playerId: string }

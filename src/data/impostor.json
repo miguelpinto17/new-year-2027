@@ -1,0 +1,8 @@
+{
+  "Comida e bebida": ["Francesinha", "Sushi", "Pastel de nata", "Champanhe", "Bacalhau", "Gelado", "Caracóis", "Piza", "Café", "Bolo-rei", "Passas", "Sangria"],
+  "Sítios": ["Praia", "Aeroporto", "Discoteca", "Hospital", "Ginásio", "Cemitério", "Elevador", "Supermercado", "Igreja", "Estádio", "Prisão", "Casino"],
+  "Objetos": ["Guarda-chuva", "Escova de dentes", "Comando da televisão", "Almofada", "Espelho", "Microfone", "Saca-rolhas", "Mala de viagem", "Frigorífico", "Óculos de sol", "Fogo de artifício", "Aspirador"],
+  "Animais": ["Pinguim", "Girafa", "Tubarão", "Gaivota", "Gato", "Elefante", "Mosquito", "Cavalo", "Polvo", "Papagaio", "Coelho", "Crocodilo"],
+  "Profissões": ["Bombeiro", "Dentista", "Cabeleireiro", "Piloto", "Mágico", "Professor", "Padre", "Taxista", "Cozinheiro", "Polícia", "DJ", "Coveiro"],
+  "Festas e vida": ["Casamento", "Ressaca", "Primeiro encontro", "Divórcio", "Karaoke", "Aniversário", "Exame", "Lua de mel", "Mudanças", "Passagem de Ano", "Festival de música", "Entrevista de emprego"]
+}
