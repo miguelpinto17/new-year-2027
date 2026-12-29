@@ -7,8 +7,8 @@ import { jogos as nomes } from '../lib/jogos'
 import { Qr, Temporizador, type Act } from './Comuns'
 
 const jogos: Record<DeckCaixa, { nome: string; inicio: string; exemplo: string }> = {
-  euNunca: { nome: 'Eu Nunca', inicio: 'Eu nunca', exemplo: 'fingi que não vi uma mensagem' },
-  maisProvavel: { nome: 'Mais Provável', inicio: 'Quem é mais provável', exemplo: 'adormecer antes da meia-noite' },
+  euNunca: { nome: 'Eu Nunca', inicio: 'Eu nunca', exemplo: 'fiz sexo num elevador' },
+  maisProvavel: { nome: 'Mais Provável', inicio: 'Quem é mais provável', exemplo: 'acabar a noite sem roupa' },
 }
 /** Fica fora do componente para não se perder quando o ecrã muda a meio da frase. */
 let rascunho: { deck: DeckCaixa; texto: string } = { deck: 'euNunca', texto: '' }

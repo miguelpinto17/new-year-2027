@@ -9,7 +9,7 @@ import type { CardGame, DeckId, Nivel } from './types'
 
 export const NIVEIS: Nivel[] = ['leve', 'atrevido', 'semFiltro']
 export const nivelNome: Record<Nivel | 'tudo', string> = {
-  leve: 'Leve', atrevido: 'Atrevido', semFiltro: 'Sem Filtro', tudo: 'Tudo misturado',
+  leve: 'Picante', atrevido: 'Porco', semFiltro: 'Sem filtro', tudo: 'Tudo misturado',
 }
 
 export const euNuncaCartas = NIVEIS.flatMap(nivel => euNunca[nivel].map(texto => ({ nivel, texto })))
