@@ -5,9 +5,21 @@ import type { Player } from '../engine/types'
 import type { Pub } from '../engine/views'
 import type { Act } from './Comuns'
 
-/** O emoji de cada pessoa, no topo do telemóvel. Tocar abre a escolha; os que já têm dono ficam bloqueados. */
-export function MeuEmoji({ pub, eu, act, pedir }: { pub: Pub; eu: Player; act: Act; pedir: { comandar: (p: string) => void; erro: string | null } | null }) {
+interface Pedir { comandar: (p: string) => void; erro: string | null }
+
+export function FormPasse({ comandar, erro }: Pedir) {
   const [passe, setPasse] = useState('')
+  return (
+    <form className="space-y-2" onSubmit={e => { e.preventDefault(); comandar(passe); setPasse('') }}>
+      <div className="flex gap-2"><input className="campo min-w-0 text-lg" type="password" aria-label="Passe do comando" placeholder="Passe" autoComplete="off" maxLength={MAX_PASSE} value={passe} onChange={e => setPasse(e.target.value)} />
+        <button className="btn btn-amarelo" disabled={!passe.trim()}>Comandar</button></div>
+      {erro && <p role="alert" className="font-semibold text-rubi">{erro}</p>}
+    </form>
+  )
+}
+
+/** O emoji de cada pessoa, no topo do telemóvel. Tocar abre a escolha; os que já têm dono ficam bloqueados. */
+export function MeuEmoji({ pub, eu, act, pedir }: { pub: Pub; eu: Player; act: Act; pedir: Pedir | null }) {
   const [aberto, setAberto] = useState(false)
   const dono = (x: string) => pub.players.find(p => p.avatar === x && p.id !== eu.id)
   return (
@@ -25,13 +37,11 @@ export function MeuEmoji({ pub, eu, act, pedir }: { pub: Pub; eu: Player; act: A
               <button key={x} aria-label={dono(x) ? `${x}, é de ${dono(x)!.name}` : `Ficar com ${x}`} aria-pressed={eu.avatar === x} disabled={!!dono(x)}
                 onClick={() => { act({ type: 'player.avatar', playerId: eu.id, avatar: x }); setAberto(false) }}
                 className={`grid min-h-14 place-items-center rounded-2xl text-3xl disabled:opacity-25 ${eu.avatar === x ? 'bg-amarelo' : 'bg-botao'}`}>{x}</button>))}</div>
-            {pedir && <form className="space-y-2 pt-3" onSubmit={e => { e.preventDefault(); pedir.comandar(passe); setPasse('') }}>
+            {pedir && <div className="space-y-2 pt-3">
               <h2 className="font-letreiro text-2xl leading-tight text-amarelo">Comandar a TV</h2>
               <p className="text-base text-suave">Continuas a jogar e passas também a escolher os jogos.</p>
-              <div className="flex gap-2"><input className="campo min-w-0 text-lg" type="password" aria-label="Passe do comando" placeholder="Passe" autoComplete="off" maxLength={MAX_PASSE} value={passe} onChange={e => setPasse(e.target.value)} />
-                <button className="btn btn-amarelo" disabled={!passe.trim()}>Comandar</button></div>
-              {pedir.erro && <p role="alert" className="font-semibold text-rubi">{pedir.erro}</p>}
-            </form>}
+              <FormPasse {...pedir} />
+            </div>}
           </div>
         </div>
       )}

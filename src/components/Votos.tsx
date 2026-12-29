@@ -1,10 +1,9 @@
-import { factoCartas, goles, istoCartas, provavelCartas } from '../engine/decks'
+import { factoCartas, goles, istoCartas, textoProvavel } from '../engine/decks'
 import type { Player } from '../engine/types'
 import { apanhados } from '../engine/premios'
 import type { Pub, PubCard, PubImpostor, Priv } from '../engine/views'
 import { vibrar } from '../lib/util'
 import { Temporizador, type Act } from './Comuns'
-import { Parado } from './Parado'
 
 export const juntar = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs.at(-1)}`)
 const castigo = (n: number, plural: boolean, seco: boolean) =>
@@ -79,7 +78,7 @@ export function ProvavelTv({ pub, g }: { pub: Pub; g: PubCard }) {
   const topo = linhas.filter(l => l.de.length === max).map(l => l.p.name)
   return (
     <>
-      <p className={mostra ? 'frase-m max-w-none!' : 'frase'}>Quem é mais provável {provavelCartas[g.index]}?</p>
+      <p className={`${mostra ? ((g.texto?.length ?? 0) > 60 ? 'titulo text-[clamp(1.3rem,min(2.7vw,4.8vh),3.4rem)] leading-tight' : 'frase-m max-w-none!') : (g.texto?.length ?? 0) > 60 ? 'frase-m' : 'frase'} [overflow-wrap:anywhere]`}>{textoProvavel(g)}</p>
       {mostra ? <>
         <Contagem linhas={linhas} />
         {pub.timer ? <Temporizador pub={pub} className="tv-texto w-full" />
@@ -144,7 +143,6 @@ export function VotarImpostor({ pub, g, priv, act }: { pub: Pub; g: PubImpostor;
       <div className="space-y-5">
         <h2 role="status" className="font-letreiro text-3xl leading-tight text-amarelo">{
           !votaram ? 'Olha para a TV' : sou ? (escapei ? 'Escapaste! Que cara de pau.' : 'Apanharam-te em flagrante') : !g.votes[priv.id] ? 'Não votaste' : certos ? 'Tens faro de detetive' : 'Acusaste gente inocente'}</h2>
-        <Parado pub={pub} id={priv.id} />
       </div>
     )
   }
@@ -181,13 +179,12 @@ export function Votar({ pub, g, priv, act }: { pub: Pub; g: PubCard; priv: Priv;
             : <><h2 className="font-letreiro text-3xl leading-tight text-amarelo">{contra.length ? `${contra.length === 1 ? '1 voto' : `${contra.length} votos`} em ti` : 'Desta escapaste'}</h2>
                 {contra.length > 0 && <p className="text-lg">Culpa de {juntar(contra.map(p => p.name))}. Defende-te.</p>}</>}
         </div>
-        <Parado pub={pub} id={priv.id} />
       </div>
     )
   }
   return (
     <div className="space-y-4">
-      <h2 className="text-2xl font-semibold leading-snug">{facto ? factoCartas[g.index].t : isto ? 'O que preferes?' : `Quem é mais provável ${provavelCartas[g.index]}?`}</h2>
+      <h2 className="text-2xl font-semibold leading-snug [overflow-wrap:anywhere]">{facto ? factoCartas[g.index].t : isto ? 'O que preferes?' : textoProvavel(g)}</h2>
       {isto
         ? <div className="grid gap-3">{opcoes.map((o, i) => (
             <button key={o} aria-label={`Escolher ${o}`} aria-pressed={priv.vote === String(i)} onClick={() => votar(String(i))}

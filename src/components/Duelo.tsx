@@ -4,7 +4,6 @@ import type { Duelo, TipoDuelo } from '../engine/types'
 import type { Pub } from '../engine/views'
 import { useTick, vibrar } from '../lib/util'
 import { Temporizador, type Act } from './Comuns'
-import { Parado } from './Parado'
 
 const jogos: Record<TipoDuelo, { nome: string; regra: string; tv: string }> = {
   toques: { nome: 'Dedo furioso', regra: 'Quem tocar mais vezes no ecrã em 10 segundos ganha.', tv: 'Toquem! Toquem! Toquem!' },
@@ -117,7 +116,6 @@ export function DueloTelemovel({ pub, d, id, act, toques }: { pub: Pub; d: Duelo
     <div className="space-y-5">
       <h2 className="font-letreiro text-3xl leading-tight text-amarelo">{d.fase === 'fim' ? (d.vencedor ? `Ganhou ${nomes[d.quem.indexOf(d.vencedor)]}` : 'Empate') : `Duelo! ${nomes.join(' contra ')}`}</h2>
       {d.fase !== 'fim' && <p className="text-lg">Desta vez safaste-te. Faz barulho.</p>}
-      <Parado pub={pub} id={id} />
     </div>
   )
   if (d.fase === 'anuncio') {

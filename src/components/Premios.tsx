@@ -1,5 +1,4 @@
 import type { Priv, Pub, PubPremios } from '../engine/views'
-import { Parado } from './Parado'
 import { juntar } from './Votos'
 
 const cores = ['#ffe600', '#00d9ff', '#b6f500', '#ff9a1f', '#b98aff', '#ff5fae', '#6cb4ff', '#ffbf1f']
@@ -52,7 +51,6 @@ export function PremiosTelemovel({ pub, g, priv }: { pub: Pub; g: PubPremios; pr
   return (
     <div className="space-y-5">
       <h2 className="text-2xl font-semibold">{g.n > g.total ? (meus.length ? `Levas para casa: ${juntar(meus.map(p => p.nome))}` : 'Desta vez não levas nada. Talvez em 2027.') : 'Os prémios estão na TV'}</h2>
-      <Parado pub={pub} id={priv.id} />
     </div>
   )
 }

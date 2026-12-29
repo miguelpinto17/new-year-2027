@@ -4,7 +4,6 @@ import { MAX_DESAFIO, MAX_PRECO } from '../engine/desafio'
 import type { Priv, Pub, PubDesafio } from '../engine/views'
 import { useTick, vibrar } from '../lib/util'
 import type { Act } from './Comuns'
-import { Parado } from './Parado'
 import { juntar } from './Votos'
 
 const nomeDe = (pub: Pub) => (id: string) => pub.players.find(p => p.id === id)?.name ?? ''
@@ -59,7 +58,6 @@ export function DesafioTelemovel({ pub, d, priv, act }: { pub: Pub; d: PubDesafi
         <h2 className="font-letreiro text-3xl leading-tight">{desfecho(pub, d)}</h2>
         <p className="text-xl font-bold [overflow-wrap:anywhere]">{d.paga.includes(priv.id) ? 'Pagas tu' : `${d.paga.length > 1 ? 'Pagam' : 'Paga'} ${juntar(d.paga.map(nome))}`}: {d.preco}</p>
       </div>
-      <Parado pub={pub} id={priv.id} />
     </div>
   )
   if (d.fase === 'voto') return (

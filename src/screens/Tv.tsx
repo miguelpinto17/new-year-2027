@@ -124,7 +124,7 @@ function Passe({ tem, mudar }: { tem: boolean; mudar: (p: string) => boolean }) 
   const guardar = (p: string) => { const ok = mudar(p); setMsg(!ok ? `Precisa de pelo menos ${MIN_PASSE} letras ou números.` : p ? 'Passe guardada.' : 'Passe apagada.'); if (ok) setPasse('') }
   return (
     <form className="painel tv-mini flex flex-wrap items-center gap-x-5 gap-y-2 px-6 py-4" onSubmit={e => { e.preventDefault(); guardar(passe) }}>
-      <label htmlFor="passe" className="min-w-64 flex-1"><strong>Jogar e comandar no mesmo telemóvel.</strong> {tem ? 'Já há uma passe: no telemóvel, toca no teu emoji e escreve-a.' : 'Escolhe uma passe. Evita o teu nome, é a primeira que vão tentar.'}</label>
+      <label htmlFor="passe" className="min-w-64 flex-1"><strong>Jogar e comandar no mesmo telemóvel.</strong> {tem ? 'Já há uma passe: no telemóvel, toca no teu emoji e escreve-a. Mudá-la tira o comando a quem o tem.' : 'Escolhe uma passe. Evita o teu nome, é a primeira que vão tentar.'}</label>
       <input id="passe" type="password" className="campo w-56!" autoComplete="new-password" maxLength={MAX_PASSE} placeholder={tem ? 'Nova passe' : 'Passe'} value={passe} onChange={e => { setPasse(e.target.value); setMsg('') }} />
       <button className="btn" disabled={!passe.trim()}>Guardar</button>
       {tem && <button type="button" className="btn" onClick={() => guardar('')}>Apagar</button>}
@@ -153,7 +153,7 @@ function Codigos({ room, rede, comando, pub, fechar, temPasse, mudarPasse }: { t
             <Qr room={room} papel="comando" className="w-[min(40vh,70vw)]" />
             <div className="min-w-48 flex-1 space-y-3">
               <h3 className="titulo text-[clamp(1.6rem,2.6vw,3rem)] leading-none">Para comandar</h3>
-              <p className="tv-texto">Só uma pessoa lê este e passa a mandar na TV.</p>
+              <p className="tv-texto">{temPasse ? 'Lê este código e escreve a passe no telemóvel.' : 'Sem passe, o primeiro a ler este código fica a mandar na TV.'}</p>
               <p className="regra tv-texto" aria-live="polite">{comando ? 'Comando ligado' : 'Sem comando'}</p>
             </div>
           </section>

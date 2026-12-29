@@ -57,7 +57,7 @@ export function useHost() {
         const podeVer = manda(l) && l.peek && existe(l.peek) && !on.includes(l.peek)
         enviar(l, {
           t: 'view', n, pub, priv: eu ? privateView(r.state, eu, Date.now()) : null,
-          peek: podeVer ? privateView(r.state, l.peek!, Date.now()) : null, autorizado: l.papel === 'jogador' || manda(l), manda: manda(l), temPasse: !!r.passe,
+          peek: podeVer ? { ...privateView(r.state, l.peek!, Date.now()), frases: [] } : null, autorizado: l.papel === 'jogador' || manda(l), manda: manda(l), temPasse: !!r.passe,
         })
       }
     }
@@ -90,6 +90,8 @@ export function useHost() {
       if (p && p.length < MIN_PASSE) return false
       r.passe = p || null
       falhas.clear()
+      // passe nova: quem comandava tem de a escrever
+      if (p) { r.cmd = null; setPedido(null) }
       guardar(CHAVE, r)
       setTemPasse(!!p)
       difundir()
@@ -111,7 +113,7 @@ export function useHost() {
       if (manda(l)) return true
       const eu = jogadorDe(l)
       if (!eu) return false
-      if (['player.avatar', 'desafio.novo', 'desafio.votar', 'desafio.voto', 'desafio.recusar'].includes(a.type) || a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
+      if (['frase.nova', 'frase.tirar', 'player.avatar', 'desafio.novo', 'desafio.votar', 'desafio.voto', 'desafio.recusar'].includes(a.type) || a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
       const g = r.state.game
       if (g?.kind !== 'palavras' || performer(r.state, g)?.id !== eu) return false
       return a.type === 'word.got' || (a.type === 'next' && g.phase === 'pronto')
@@ -125,9 +127,9 @@ export function useHost() {
         if (typeof m.token !== 'string' || (m.papel !== 'comando' && m.papel !== 'jogador')) return
         const nova: Ligacao = { conn, papel: m.papel, token: m.token, peek: null, visto: Date.now() }
         ligs.current.set(conn, nova)
-        if (m.papel === 'comando' && r.cmd !== m.token) {
-          // depois de haver comando ou passe, só a TV o pode entregar a outro aparelho
-          if (r.cmd || r.passe) setPedido(m.token)
+        // com passe, o próprio telemóvel pede-a; sem passe, só a TV pode tirar o comando a quem já o tem
+        if (m.papel === 'comando' && r.cmd !== m.token && !r.passe) {
+          if (r.cmd) setPedido(m.token)
           else return autorizar(m.token)
         }
         mostrar([nova])
@@ -155,9 +157,8 @@ export function useHost() {
       }
       else if (m.t === 'join' && typeof m.name === 'string') entrar(l, m.name)
       else if (m.t === 'comandar') {
-        const eu = jogadorDe(l)
-        if (!eu) return
-        const x = conferir(r.passe ?? null, m.passe, falhas, eu)
+        // quem ainda não tem nome partilha as mesmas tentativas, para não as renovar a cada ligação
+        const x = conferir(r.passe ?? null, m.passe, falhas, jogadorDe(l) ?? 'sem nome')
         if (x.ok) autorizar(l.token)
         else enviar(l, { t: 'passe', msg: x.msg })
       }

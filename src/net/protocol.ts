@@ -56,6 +56,8 @@ export function lerAcao(x: unknown): Action | null {
       case 'words.config': return Number.isInteger(a.porPessoa) && Number.isInteger(a.tamanho)
       case 'duelo.valor': return str(a.playerId) && Number.isFinite(a.v)
       case 'desafio.novo': return str(a.playerId) && str(a.texto) && str(a.preco) && Array.isArray(a.quem) && a.quem.length <= 2 && a.quem.every(str)
+      case 'frase.nova': return str(a.playerId) && str(a.texto) && (a.deck === 'euNunca' || a.deck === 'maisProvavel')
+      case 'frase.tirar': return str(a.playerId) && Number.isInteger(a.id)
       case 'desafio.voto': return str(a.playerId) && (a.v === 0 || a.v === 1)
       case 'desafio.decidir': return a.v === 0 || a.v === 1
       case 'desafio.votar': case 'desafio.recusar': case 'duelo.pronto': case 'imp.seen': return str(a.playerId)

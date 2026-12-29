@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { TODOS } from '../engine/reducer'
-import { euNuncaCartas, factoCartas, istoCartas, provavelCartas } from '../engine/decks'
+import { factoCartas, istoCartas, textoEuNunca, textoProvavel } from '../engine/decks'
 import { jogos, naipes } from '../lib/jogos'
 import { ler, guardar, useEcraLigado, vibrar } from '../lib/util'
 import type { Priv, Pub } from '../engine/views'
@@ -11,7 +11,7 @@ import { Apostas, Botoes, ConfigPalavras, Grupo, Niveis, Opcoes, Temporizador, t
 import { DeMaoEmMao, Segredo } from '../components/Segredo'
 import { DueloTelemovel } from '../components/Duelo'
 import { Desafiar, DesafioTelemovel } from '../components/Desafio'
-import { MeuEmoji } from '../components/Emoji'
+import { FormPasse, MeuEmoji } from '../components/Emoji'
 import { Reagir } from '../components/Reacoes'
 import { RelogioPequeno } from '../components/Relogio'
 
@@ -42,9 +42,9 @@ function Eu({ pub, priv, act, entrar, erro }: { pub: Pub; priv: Priv | null; act
 function resumo(g: CardGame) {
   const i = g.index
   switch (g.deck) {
-    case 'euNunca': return `Eu nunca ${euNuncaCartas[i].texto}`
+    case 'euNunca': return textoEuNunca(g)
     case 'istoOuAquilo': return istoCartas[i].join(' ou ')
-    case 'maisProvavel': return `Quem é mais provável ${provavelCartas[i]}?`
+    case 'maisProvavel': return textoProvavel(g)
     case 'facto': return factoCartas[i].t
   }
 }
@@ -66,7 +66,7 @@ function Comandar({ pub, act, priv, peek, espreitar }: { pub: Pub; act: Act; pri
   if (g.kind === 'quiz') return <div className="space-y-4"><p className="text-lg">O quiz está na TV. Para também responderes, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
   if (g.kind === 'card') return (
     <div className="space-y-5">
-      <p className="text-xl font-semibold leading-snug">{resumo(g)}</p>
+      <p className="text-xl font-semibold leading-snug [overflow-wrap:anywhere]">{resumo(g)}</p>
       <Temporizador pub={pub} />
       {g.id === 'euNunca' && <Niveis pub={pub} act={act} />}
     </div>
@@ -99,6 +99,7 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
   const eu = pub.players.find(p => p.id === priv?.id)
   // quem joga e deu a passe tem os mesmos separadores de quem leu o código do comando
   const comando = papel === 'comando' || manda
+  if (!autorizado && temPasse) return <main className="mx-auto grid min-h-dvh max-w-xl content-center gap-4 p-6"><h1 className="font-letreiro text-3xl text-amarelo">Comandar a TV</h1><p className="text-lg">Escreve a passe que foi escolhida no PC.</p><FormPasse comandar={comandar} erro={errPasse} /><a className="btn" href={`?room=${room}#/jogador`}>Quero só jogar</a></main>
   if (!autorizado) return <main className="grid min-h-dvh place-items-center p-6 text-center"><p role="status" className="max-w-sm text-xl">Já há um telemóvel com o comando. Aceita a troca na TV para ficares com ele.</p></main>
   const chamada = eu && ((pub.game?.kind === 'palavras' && ((pub.game.phase === 'escrever' && !pub.game.submitted.includes(eu.id)) || (['pronto', 'turno'].includes(pub.game.phase) && pub.game.performer?.id === eu.id)))
     || (pub.game?.kind === 'cavalos' && pub.game.phase === 'apostas' && !pub.game.bets[eu.id])

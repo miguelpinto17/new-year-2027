@@ -5,7 +5,7 @@ import quiz from '../data/quiz.json'
 import facto from '../data/factoOuTreta.json'
 import desafios from '../data/desafios.json'
 import impostor from '../data/impostor.json'
-import type { DeckId, Nivel } from './types'
+import type { CardGame, DeckId, Nivel } from './types'
 
 export const NIVEIS: Nivel[] = ['leve', 'atrevido', 'semFiltro']
 export const nivelNome: Record<Nivel | 'tudo', string> = {
@@ -26,6 +26,10 @@ export const deckSize: Record<DeckId, number> = {
   euNunca: euNuncaCartas.length, istoOuAquilo: istoCartas.length, maisProvavel: provavelCartas.length,
   quiz: quizCartas.length, facto: factoCartas.length, impostor: impostorCartas.length,
 }
+
+/** O texto da carta, venha do baralho ou da caixa de frases. */
+export const textoEuNunca = (g: CardGame) => `Eu nunca ${g.texto ?? euNuncaCartas[g.index].texto}`
+export const textoProvavel = (g: CardGame) => `Quem é mais provável ${g.texto ?? provavelCartas[g.index]}?`
 
 const goles = (n: number) => `${n} ${n === 1 ? 'gole' : 'goles'}`
 

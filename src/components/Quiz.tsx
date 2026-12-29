@@ -3,7 +3,6 @@ import { valorDe } from '../engine/reducer'
 import type { Pub, PubQuiz, Priv } from '../engine/views'
 import { vibrar } from '../lib/util'
 import { Qr, Temporizador, type Act } from './Comuns'
-import { Parado } from './Parado'
 import { juntar } from './Votos'
 
 export const CORES = ['#ffe600', '#00d9ff', '#ff9a1f', '#b6f500']
@@ -105,7 +104,6 @@ export function QuizTelemovel({ pub, g, priv, act }: { pub: Pub; g: PubQuiz; pri
     <div className="space-y-5">
       <h2 className="text-2xl font-semibold">Vem aí o quiz</h2>
       <p className="text-lg">Responde depressa e bem. Errar tira pontos, ficar calado não.</p>
-      <Parado pub={pub} id={priv.id} />
     </div>
   )
   if (g.phase === 'ler') return (
@@ -137,7 +135,6 @@ export function QuizTelemovel({ pub, g, priv, act }: { pub: Pub; g: PubQuiz; pri
     <div className="space-y-5">
       <h2 className="font-letreiro text-4xl leading-tight text-amarelo">{eu?.lugar === 1 ? 'Ganhaste!' : `Ficaste em ${eu?.lugar}.º lugar`}</h2>
       <p className="text-lg">Fizeste {pontos(eu?.v ?? 0)} pontos.</p>
-      <Parado pub={pub} id={priv.id} />
     </div>
   )
   const ganho = g.ganhos[priv.id]

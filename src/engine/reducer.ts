@@ -1,6 +1,7 @@
 import { AVATARES } from './avatares'
 import { anotar, premiosDaNoite } from './premios'
 import { novoDuelo, passoDuelo, surpresa } from './duelo'
+import { daCaixa, novaFrase } from './caixa'
 import { chamar, novoDesafio, passoDesafio } from './desafio'
 import { deckSize, euNuncaCartas, quizCartas } from './decks'
 import type {
@@ -29,7 +30,7 @@ const SURPRESA: CardDeck[] = ['euNunca', 'maisProvavel', 'istoOuAquilo', 'facto'
 
 export const initial = (): State => ({
   screen: 'lobby', players: [], seco: false, som: true, relogio: true, nivel: 'tudo',
-  used: {}, vote: null, timer: null, game: null, contas: {}, duelo: null, desafio: null, fila: [], desafiar: true, descanso: {}, duelos: true, proxDuelo: 0, duelados: {}, ultimoDuelo: null, aviso: null,
+  used: {}, vote: null, timer: null, game: null, contas: {}, duelo: null, desafio: null, fila: [], desafiar: true, caixa: [], descanso: {}, duelos: true, proxDuelo: 0, duelados: {}, ultimoDuelo: null, aviso: null,
 })
 
 export function shuffle<T>(xs: readonly T[], rand: () => number): T[] {
@@ -61,8 +62,15 @@ function draw(s: State, deck: DeckId, rand: () => number, serve?: (i: number) =>
   return [{ ...s, used: { ...s.used, [deck]: [...used, index] } }, index]
 }
 
-function drawCard(s: State, id: CardGame['id'], n: number, { rand }: Ctx): State {
+function drawCard(s: State, id: CardGame['id'], n: number, ctx: Ctx): State {
+  const { rand } = ctx
   const deck = id === 'surpresa' ? pick(SURPRESA, rand) : id
+  const caixa = daCaixa(s, deck, ctx)
+  if (caixa) return {
+    ...caixa[0], screen: 'game', timer: null,
+    // o número só serve para distinguir as cartas; não diz nada sobre quem a escreveu
+    game: { kind: 'card', id, deck, index: 1000 + Math.floor(rand() * 1e6), texto: caixa[1].texto, revealed: false, n, votes: {} },
+  }
   const [next, index] = draw(s, deck, rand)
   return {
     ...next, screen: 'game',
@@ -272,8 +280,10 @@ function timeout(s: State, ctx: Ctx): State {
 export const paused = (s: { timer: Timer | null }) => s.timer !== null && s.timer.endsAt === null
 
 function step(s: State, a: Action, ctx: Ctx): State {
+  if (a.type === 'frase.nova') return novaFrase(s, a)
+  if (a.type === 'frase.tirar') return s.caixa.some(f => f.id === a.id && f.autor === a.playerId) ? { ...s, caixa: s.caixa.filter(f => f.id !== a.id || f.autor !== a.playerId) } : s
   if (a.type === 'desafio.novo') return novoDesafio(s, a, ctx)
-  if (a.type === 'player.remove') s = { ...s, fila: s.fila.filter(d => d.autor !== a.id && !d.quem.includes(a.id)) }
+  if (a.type === 'player.remove') s = { ...s, caixa: s.caixa.filter(f => f.autor !== a.id), fila: s.fila.filter(d => d.autor !== a.id && !d.quem.includes(a.id)) }
   if (s.desafio) {
     const d = passoDesafio(s, s.desafio, a)
     if (d) return d

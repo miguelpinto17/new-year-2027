@@ -1,6 +1,6 @@
 import type { Pub, PubCard, PubGame } from '../engine/views'
 import {
-  desafioCartas, euNuncaCartas, goles, nivelNome,
+  desafioCartas, euNuncaCartas, goles, nivelNome, textoEuNunca,
 } from '../engine/decks'
 import { jogos, regra, rondas } from '../lib/jogos'
 import { Cavalos } from './Corrida'
@@ -17,9 +17,8 @@ function Carta({ pub, g, act }: { pub: Pub; g: PubCard; act: Act }) {
   let corpo: React.ReactNode
   let titulo = jogos[g.deck].nome
   if (g.deck === 'euNunca') {
-    const c = euNuncaCartas[i]
-    titulo += `, ${nivelNome[c.nivel].toLowerCase()}`
-    corpo = <p className="frase">Eu nunca {c.texto}</p>
+    if (!g.texto) titulo += `, ${nivelNome[euNuncaCartas[i].nivel].toLowerCase()}`
+    corpo = <p className={`${(g.texto?.length ?? 0) > 60 ? 'frase-m' : 'frase'} [overflow-wrap:anywhere]`}>{textoEuNunca(g)}</p>
   } else if (g.deck === 'istoOuAquilo') corpo = <IstoTv pub={pub} g={g} />
   else if (g.deck === 'maisProvavel') corpo = <ProvavelTv pub={pub} g={g} />
   else corpo = <FactoTv pub={pub} g={g} />
@@ -28,7 +27,7 @@ function Carta({ pub, g, act }: { pub: Pub; g: PubCard; act: Act }) {
   const mostraRegra = g.deck === 'facto' ? revealed && !comVotos : !comVotos
   return (
     <div className="space-y-[3.2vh]">
-      <p className="tv-texto font-semibold">{titulo}</p>
+      <p className="tv-texto flex flex-wrap items-center gap-x-[0.8em] gap-y-2 font-semibold">{titulo}{g.texto && <span className="bloco bg-ciano px-[0.6em] py-[0.15em]">Escrita por alguém desta sala</span>}</p>
       <div key={`${g.deck}-${g.n}-${i}`} className="vira space-y-[3.2vh]">{corpo}</div>
       {mostraRegra && <p className="regra tv-texto max-w-[60ch]">{texto}</p>}
       {pub.seco && (g.deck !== 'istoOuAquilo' || comVotos) && <p className="tv-texto text-amarelo">Desafio: {desafioCartas[(i * 7 + g.n) % desafioCartas.length]}</p>}

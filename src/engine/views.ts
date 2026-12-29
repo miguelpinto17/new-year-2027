@@ -1,6 +1,6 @@
 import { impostorCartas } from './decks'
 import { performer, timeLeft } from './reducer'
-import type { CardGame, Desafio, ImpostorGame, Player, PremiosGame, QuizGame, RaceGame, State, WordsGame } from './types'
+import type { CardGame, Desafio, Frase, ImpostorGame, Player, PremiosGame, QuizGame, RaceGame, State, WordsGame } from './types'
 
 export type PubWords = Omit<WordsGame, 'words' | 'queue' | 'got'> & {
   submitted: string[]; escritas: number; left: number; got: number; gotWords: string[]; performer: Player | null
@@ -18,11 +18,11 @@ export type PubPremios = PremiosGame & { total: number }
 export type PubGame = PubCard | PubQuiz | Omit<RaceGame, 'deck' | 'side'> & { side: RaceGame['side'] } | PubWords | PubImpostor | PubPremios
 /** Os votos só se sabem no fim. */
 export type PubDesafio = Desafio & { votaram: string[] }
-export type Pub = Omit<State, 'game' | 'used' | 'contas' | 'proxDuelo' | 'duelados' | 'ultimoDuelo' | 'desafio' | 'fila' | 'descanso'> & { game: PubGame | null; online: string[]; desafio: PubDesafio | null; /** quem tem um desafio à espera */ fila: string[] }
+export type Pub = Omit<State, 'game' | 'used' | 'contas' | 'proxDuelo' | 'duelados' | 'ultimoDuelo' | 'desafio' | 'fila' | 'descanso' | 'caixa'> & { game: PubGame | null; online: string[]; desafio: PubDesafio | null; /** quem tem um desafio à espera */ fila: string[] }
 
 /** O que pode aparecer na TV e em qualquer telemóvel: sem palavras nem impostores. */
 export function publicView(s: State, online: string[] = []): Pub {
-  const { used: _u, contas: _c, proxDuelo: _p, duelados: _d, ultimoDuelo: _ud, descanso: _de, desafio, fila, game: g, ...rest } = s
+  const { used: _u, contas: _c, proxDuelo: _p, duelados: _d, ultimoDuelo: _ud, descanso: _de, caixa: _cx, desafio, fila, game: g, ...rest } = s
   let game: PubGame | null
   if (!g) game = null
   else if (g.kind === 'card') game = { ...g, votes: g.revealed ? g.votes : {}, voted: Object.keys(g.votes) }
@@ -61,6 +61,8 @@ export interface Priv {
   /** milissegundos até poder lançar outro desafio, e o meu voto no que está a decorrer */
   descanso: number
   votoDesafio: 0 | 1 | null
+  /** as minhas frases que ainda não saíram */
+  frases: Omit<Frase, 'autor'>[]
   words: string[] | null
   current: string | null
   /** o meu voto ou a minha resposta, enquanto ainda é segredo */
@@ -71,7 +73,7 @@ export interface Priv {
 /** O que só uma pessoa pode ver. Ao impostor nunca se envia a palavra. */
 export function privateView(s: State, id: string, now = 0): Priv {
   const g = s.game
-  const priv: Priv = { id, descanso: Math.max(0, (s.descanso[id] ?? 0) - now), votoDesafio: s.desafio?.votos[id] ?? null, words: null, current: null, vote: null, impostor: null }
+  const priv: Priv = { id, descanso: Math.max(0, (s.descanso[id] ?? 0) - now), votoDesafio: s.desafio?.votos[id] ?? null, frases: s.caixa.filter(f => f.autor === id).map(({ autor: _, ...f }) => f), words: null, current: null, vote: null, impostor: null }
   if (g?.kind === 'card') priv.vote = g.votes[id] ?? null
   if (g?.kind === 'quiz' && g.answers[id]) priv.vote = String(g.answers[id].o)
   if (g?.kind === 'palavras') {

@@ -13,7 +13,12 @@ export interface CardGame {
   revealed: boolean; n: number
   /** Quem votou em quê: '0' ou '1' no Isto ou Aquilo, '1' (verdade) ou '0' (treta) no Facto, o id de uma pessoa no Mais Provável. */
   votes: Record<string, string>
+  /** escrita por alguém do grupo, em vez de vir do baralho */
+  texto?: string
 }
+export type DeckCaixa = 'euNunca' | 'maisProvavel'
+/** Uma frase escrita no telemóvel, à espera de sair. */
+export interface Frase { id: number; autor: string; deck: DeckCaixa; texto: string }
 /** left é o tempo que faltava quando a pessoa respondeu. */
 export interface Resposta { o: number; left: number }
 export interface QuizGame {
@@ -78,6 +83,7 @@ export interface State {
   /** desafios à espera de uma pausa */
   fila: Desafio[]
   desafiar: boolean
+  caixa: Frase[]
   /** a partir de quando cada pessoa pode voltar a desafiar */
   descanso: Record<string, number>
   /** duelos surpresa ligados, e a hora a partir da qual pode sair o próximo */
@@ -117,6 +123,8 @@ export type Action =
   | { type: 'premios' }
   | { type: 'duelo' }
   | { type: 'desafio.novo'; playerId: string; texto: string; quem: string[]; preco: string }
+  | { type: 'frase.nova'; playerId: string; deck: DeckCaixa; texto: string }
+  | { type: 'frase.tirar'; playerId: string; id: number }
   | { type: 'desafio.votar'; playerId: string }
   | { type: 'desafio.voto'; playerId: string; v: 0 | 1 }
   | { type: 'desafio.recusar'; playerId: string }
