@@ -72,5 +72,4 @@ export type Action =
   | { type: 'words.config'; porPessoa: number; tamanho: number }
   | { type: 'groups.shuffle' }
   | { type: 'word.got' }
-  | { type: 'word.pass' }
   | { type: 'imp.seen'; playerId: string }

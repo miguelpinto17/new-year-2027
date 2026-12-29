@@ -85,7 +85,7 @@ export function useHost() {
       if (a.type === 'words.submit' || a.type === 'imp.seen') return a.playerId === eu
       const g = r.state.game
       if (g?.kind !== 'palavras' || performer(r.state, g)?.id !== eu) return false
-      return a.type === 'word.got' || a.type === 'word.pass' || (a.type === 'next' && g.phase === 'pronto')
+      return a.type === 'word.got' || (a.type === 'next' && g.phase === 'pronto')
     }
     const receber = (conn: DataConnection, raw: unknown) => {
       if (typeof raw !== 'object' || raw === null) return

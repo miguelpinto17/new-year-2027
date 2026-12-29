@@ -6,7 +6,7 @@ import type {
 export interface Ctx { now: number; rand: () => number }
 
 export const PISTA = 7
-export const TURNO_S = 45
+export const TURNO_S = 60
 export const MAX_NOME = 16
 export const MAX_PALAVRA = 30
 export const MAX_POR_PESSOA = 10
@@ -312,10 +312,6 @@ function step(s: State, a: Action, ctx: Ctx): State {
       const game = { ...g, queue, got: [...g.got, w], groups }
       const scored = { ...s, game }
       return queue.length ? scored : endTurn(scored, game, ctx)
-    }
-    case 'word.pass': {
-      if (g?.kind !== 'palavras' || g.phase !== 'turno' || paused(s) || g.queue.length < 2) return s
-      return { ...s, game: { ...g, queue: [...g.queue.slice(1), g.queue[0]] } }
     }
     case 'imp.seen': {
       if (g?.kind !== 'impostor' || g.seen.includes(a.playerId) || !g.order.includes(a.playerId)) return s

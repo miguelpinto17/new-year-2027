@@ -27,7 +27,7 @@ export function lerAcao(x: unknown): Action | null {
   const a = x as Record<string, unknown>
   const ok = (() => {
     switch (a.type) {
-      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'teams.shuffle': case 'groups.shuffle': case 'word.got': case 'word.pass': return true
+      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'teams.shuffle': case 'groups.shuffle': case 'word.got': return true
       case 'player.add': return str(a.name)
       case 'player.remove': case 'player.team': return str(a.id)
       case 'set': return ['seco', 'som', 'relogio'].includes(a.key as string) && typeof a.value === 'boolean'

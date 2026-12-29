@@ -86,7 +86,6 @@ export function Segredo({ pub, priv, act }: { pub: Pub; priv: Priv; act: Act }) 
         <Temporizador pub={pub} />
         <p className="grid flex-1 place-items-center rounded-3xl bg-ciano p-4 text-center text-4xl font-bold text-ameixa [overflow-wrap:anywhere]">{priv.current}</p>
         <button className="btn btn-amarelo min-h-28 text-2xl" onClick={() => { vibrar(40); act({ type: 'word.got' }) }}>Acertaram</button>
-        <button className="btn min-h-16 text-xl" disabled={g.left < 2} onClick={() => act({ type: 'word.pass' })}>Passar</button>
       </div>
     )
     const aJogar = (g.phase === 'pronto' || g.phase === 'turno') && g.performer

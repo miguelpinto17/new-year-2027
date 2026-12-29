@@ -43,7 +43,7 @@ O site fica em `https://miguelpinto17.github.io/new-year-2027/`. A partir daí, 
 | C | Mostrar os códigos para ligar telemóveis (no início e no menu) |
 | X | Jogar sem telemóvel, passando o PC (Palavras e Impostor) |
 
-**Jogo das Palavras:** cada pessoa lê o QR code, escreve o nome e as suas palavras. No ecrã ou no comando escolhes quantas palavras cada um escreve (1 a 10) e o tamanho dos grupos (2, 3 ou 4). O site sorteia os grupos e a ordem de quem explica. As três rondas usam as mesmas palavras: descrever, mímica e uma só palavra.
+**Jogo das Palavras:** cada pessoa lê o QR code, escreve o nome e as suas palavras. No ecrã ou no comando escolhes quantas palavras cada um escreve (1 a 10) e o tamanho dos grupos (2, 3 ou 4). O site sorteia os grupos e a ordem de quem explica. As três rondas usam as mesmas palavras: descrever, mímica e uma só palavra. Cada turno dura 1 minuto. Não há opção de passar: a palavra fica até o grupo acertar ou acabar o tempo, e nesse caso volta ao monte.
 
 Deixa o separador da TV aberto. Se o fechares sem querer, volta a abrir o site e carrega em **Continuar a noite**.
 

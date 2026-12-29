@@ -124,8 +124,15 @@ describe('jogo das palavras', () => {
         const gr = g().groups[g().at]
         expect(performer(m.s, g())!.id).toBe(gr.ids[Math.floor(turnos / k) % gr.ids.length])
         m.go({ type: 'next' }); turnos++
-        for (let i = 0; i < 4 && g().phase === 'turno'; i++) { ditas.push(g().queue[0]); m.go({ type: 'word.got' }); m.go({ type: 'word.pass' }) }
-        if (g().phase === 'turno') { m.espera(45000); m.go({ type: 'timeout' }) }
+        for (let i = 0; i < 4 && g().phase === 'turno'; i++) { ditas.push(g().queue[0]); m.go({ type: 'word.got' }); }
+        if (g().phase === 'turno') {
+          // sem passar: a palavra por acertar fica até acabar o minuto e volta ao monte
+          const presa = g().queue[0]
+          m.espera(59000); m.go({ type: 'timeout' })
+          expect(g()).toMatchObject({ phase: 'turno' }); expect(g().queue[0]).toBe(presa)
+          m.espera(1000); m.go({ type: 'timeout' })
+          expect(g().phase).toBe('fimTurno'); expect(g().queue).toContain(presa)
+        }
         if (g().phase === 'fimTurno') m.go({ type: 'next' })
       }
       expect(new Set(ditas).size).toBe(total)
