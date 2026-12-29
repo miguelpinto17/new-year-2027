@@ -7,10 +7,10 @@ export const REACOES = ['😂', '🔥', '😱', '👏', '🍻', '🤡'] as const
 export interface Reacao { id: number; emoji: string; nome: string }
 
 /**
- * Sobe sempre que muda o que a TV envia aos telemóveis. Uma TV aberta desde antes de uma publicação
+ * Sobe sempre que muda o que a TV envia aos telemóveis ou a ordem das perguntas do Quem Me Conhece, que viajam pelo número. Uma TV aberta desde antes de uma publicação
  * fala outra língua: em vez de rebentar, o telemóvel diz qual dos dois tem de ser atualizado.
  */
-export const VERSAO = 2
+export const VERSAO = 3
 
 export type Papel = 'comando' | 'jogador'
 export type ParaTv =

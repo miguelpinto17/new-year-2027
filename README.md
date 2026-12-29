@@ -53,7 +53,7 @@ No telemóvel, os seis emojis ao fundo do ecrã voam na TV com o nome de quem os
 
 **Jogo das Palavras:** cada pessoa lê o QR code, escreve o nome e as suas palavras. No ecrã ou no comando escolhes quantas palavras cada um escreve (1 a 10) e o tamanho dos grupos (2, 3 ou 4). O site sorteia os grupos e a ordem de quem explica. As três rondas usam as mesmas palavras: descrição, mímica e uma só palavra. Cada turno dura 1 minuto. Não há opção de passar: a palavra fica até o grupo acertar ou acabar o tempo, e nesse caso volta ao monte.
 
-**Quem Me Conhece:** cada pessoa responde no telemóvel a 8 perguntas sobre si (4 normais e 4 picantes), escolhendo uma opção ou escrevendo outra. Pode trocar uma pergunta de que não goste. Depois a TV faz um quiz sobre cada pessoa: a resposta verdadeira e três erradas da mesma lista. Quem respondeu a menos de 3 não tem ronda. Cada resposta certa vale 100 pontos, mais até 50 pela rapidez (os primeiros 2 segundos valem o mesmo para todos); cada errada tira 50; não responder vale 0. Assim, responder ao calhas dá zero em média. Nas perguntas sobre si, cada um recebe a média que faz nas outras. Pode acabar-se depois de qualquer pessoa.
+**Quem Me Conhece:** cada pessoa responde no telemóvel a 8 perguntas sobre si (6 gerais, 1 sobre ex, traições e copos e 1 sobre sexo), escolhendo uma opção ou escrevendo outra. Até 15 pessoas, ninguém recebe uma pergunta que já saiu a outra. Pode trocar uma pergunta de que não goste. Depois a TV faz um quiz sobre cada pessoa: a resposta verdadeira e três erradas da mesma lista. Quem respondeu a menos de 3 não tem ronda. Cada resposta certa vale 100 pontos, mais até 50 pela rapidez (os primeiros 2 segundos valem o mesmo para todos); cada errada tira 50; não responder vale 0. Assim, responder ao calhas dá zero em média. Nas perguntas sobre si, cada um recebe a média que faz nas outras. Pode acabar-se depois de qualquer pessoa.
 
 **Duelos surpresa:** de 5 em 5 a 9 em 9 minutos, entre cartas ou rondas, a TV interrompe e chama duas pessoas com telemóvel ligado para um minijogo de segundos. Assim que o duelo aparece, os outros têm 15 segundos para votar em quem vai ganhar; depois a TV mostra quantos votos tem cada um e de quem são. Quem falhar a aposta bebe 1 gole. Quem perder o duelo vai à roda dos castigos (num empate, os dois cumprem um penálti), e o jogo continua onde estava. Desligam-se em Duelos surpresa, no ecrã do grupo.
 
@@ -96,7 +96,7 @@ Tudo está em `src/data/`. Depois de editar, corre `npm test` para confirmar que
 | `euNunca.json` | Frases por nível; completam "Eu nunca..." |
 | `istoOuAquilo.json` | `["opção A", "opção B"]` |
 | `maisProvavel.json` | Completam "Quem tem mais probabilidade de...?" |
-| `conhecer.json` | `p` pergunta feita à própria pessoa, `o` 8 opções, `q: 1` se for picante |
+| `conhecer.json` | `p` pergunta feita à própria pessoa, `o` 8 opções, `q: 1` se for sobre sexo, `q: 2` se for sobre ex, traições e copos. Depois de mudar a lista, sobe `VERSAO` em `src/net/protocol.ts` |
 | `quiz.json` | `d` dificuldade (0 a 2), `p` pergunta, `o` 4 opções, `c` posição da certa (0 a 3) |
 | `factoOuTreta.json` | `t` afirmação, `v` verdadeira ou falsa, `e` explicação |
 | `impostor.json` | Palavras por tema |
