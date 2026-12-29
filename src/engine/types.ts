@@ -11,7 +11,7 @@ export interface Timer { total: number; endsAt: number | null; left: number }
 export interface CardGame {
   kind: 'card'; id: CardDeck | 'surpresa'; deck: CardDeck; index: number
   revealed: boolean; n: number
-  /** Quem votou em quê: '0' ou '1' no Isto ou Aquilo, o id de uma pessoa no Mais Provável. */
+  /** Quem votou em quê: '0' ou '1' no Isto ou Aquilo, '1' (verdade) ou '0' (treta) no Facto, o id de uma pessoa no Mais Provável. */
   votes: Record<string, string>
 }
 /** left é o tempo que faltava quando a pessoa respondeu. */
@@ -37,8 +37,15 @@ export interface WordsGame {
 export interface ImpostorGame {
   kind: 'impostor'; phase: 'ver' | 'pistas' | 'discussao' | 'apontar' | 'revelado'
   index: number; impostors: string[]; seen: string[]; order: string[]; at: number
+  /** Cada pessoa escolhe tantos suspeitos quantos os impostores. */
+  votes: Record<string, string[]>
 }
-export type Game = CardGame | QuizGame | RaceGame | WordsGame | ImpostorGame
+/** O que se vai contando de cada pessoa ao longo da noite. */
+export interface Conta { alvo: number; quiz: number; cavalos: number; treta: number; minoria: number; escapou: number; faro: number }
+export interface Premio { nome: string; quem: string[]; porque: string }
+/** n é o número de prémios já entregues; um a mais mostra a lista toda. */
+export interface PremiosGame { kind: 'premios'; lista: Premio[]; n: number }
+export type Game = CardGame | QuizGame | RaceGame | WordsGame | ImpostorGame | PremiosGame
 
 export interface State {
   screen: 'lobby' | 'menu' | 'game'
@@ -51,6 +58,7 @@ export interface State {
   vote: GameId[] | null
   timer: Timer | null
   game: Game | null
+  contas: Record<string, Conta>
   /** Última recusa, para mostrar a quem tentou. */
   aviso: string | null
 }
@@ -78,3 +86,5 @@ export type Action =
   | { type: 'groups.shuffle' }
   | { type: 'word.got' }
   | { type: 'imp.seen'; playerId: string }
+  | { type: 'imp.vote'; playerId: string; to: string }
+  | { type: 'premios' }

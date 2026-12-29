@@ -1,6 +1,7 @@
-import { goles, istoCartas, provavelCartas } from '../engine/decks'
+import { factoCartas, goles, istoCartas, provavelCartas } from '../engine/decks'
 import type { Player } from '../engine/types'
-import type { Pub, PubCard, Priv } from '../engine/views'
+import { apanhados } from '../engine/premios'
+import type { Pub, PubCard, PubImpostor, Priv } from '../engine/views'
 import { vibrar } from '../lib/util'
 import { Temporizador, type Act } from './Comuns'
 import { Parado } from './Parado'
@@ -9,9 +10,9 @@ export const juntar = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.sli
 const castigo = (n: number, plural: boolean, seco: boolean) =>
   seco ? (plural ? 'fazem um desafio' : 'faz um desafio') : `${plural ? 'bebem' : 'bebe'} ${goles(n)}`
 
-export function JaVotaram({ pub, g }: { pub: Pub; g: PubCard }) {
+export function JaVotaram({ pub, g }: { pub: Pub; g: { voted: string[]; order?: string[] } }) {
   if (!g.voted.length) return null
-  const faltam = pub.players.filter(p => pub.online.includes(p.id) && !g.voted.includes(p.id))
+  const faltam = pub.players.filter(p => pub.online.includes(p.id) && !g.voted.includes(p.id) && (!g.order || g.order.includes(p.id)))
   return <p className="tv-texto"><strong className="text-amarelo">{g.voted.length === 1 ? '1 pessoa já votou.' : `${g.voted.length} pessoas já votaram.`}</strong>
     {faltam.length > 0 && ` Faltam: ${juntar(faltam.map(p => p.name))}`}</p>
 }
@@ -46,13 +47,33 @@ export function IstoTv({ pub, g }: { pub: Pub; g: PubCard }) {
 }
 const JaVotaramSe = ({ mostra, ...p }: { mostra: boolean; pub: Pub; g: PubCard }) => (mostra ? <JaVotaram {...p} /> : null)
 
-function contagem(pub: Pub, g: PubCard) {
-  return pub.players.map(p => ({ p, de: pub.players.filter(x => g.votes[x.id] === p.id) }))
+type Linha = { p: Player; de: Player[] }
+function contagem(pub: Pub, votou: (de: string, em: string) => boolean): Linha[] {
+  return pub.players.map(p => ({ p, de: pub.players.filter(x => votou(x.id, p.id)) }))
     .filter(x => x.de.length).sort((a, b) => b.de.length - a.de.length)
 }
 
+function Contagem({ linhas, marca }: { linhas: Linha[]; marca?: string[] }) {
+  const max = linhas[0]?.de.length ?? 1
+  return (
+    <>
+      <ol className="painel tv-texto w-full space-y-[0.8vh] px-[1.6vw] py-[1.8vh]">
+        {linhas.slice(0, 5).map(({ p, de }) => (
+          <li key={p.id} className="flex items-center gap-[1.2vw]">
+            <span className="w-[11.5em] shrink-0 truncate font-bold">{p.avatar} {p.name}</span>
+            <span className="w-[20%] shrink-0"><span className={`block h-[1.1em] rounded-md ${(marca ? marca.includes(p.id) : de.length === max) ? 'bg-amarelo' : 'bg-roxo'}`} style={{ width: `${(100 * de.length) / max}%` }} /></span>
+            <span className="w-[1.4em] shrink-0 text-right text-[1.3em] font-bold leading-none tabular-nums">{de.length}</span>
+            <span className="min-w-0 flex-1 truncate text-[0.8em] text-suave">{juntar(de.map(x => x.name))}</span>
+          </li>
+        ))}
+      </ol>
+      {linhas.length > 5 && <p className="tv-mini text-suave">Também com votos: {juntar(linhas.slice(5).map(l => l.p.name))}</p>}
+    </>
+  )
+}
+
 export function ProvavelTv({ pub, g }: { pub: Pub; g: PubCard }) {
-  const linhas = contagem(pub, g)
+  const linhas = contagem(pub, (de, em) => g.votes[de] === em)
   const mostra = g.revealed && linhas.length > 0
   const max = linhas[0]?.de.length ?? 0
   const topo = linhas.filter(l => l.de.length === max).map(l => l.p.name)
@@ -60,17 +81,7 @@ export function ProvavelTv({ pub, g }: { pub: Pub; g: PubCard }) {
     <>
       <p className={mostra ? 'frase-m max-w-none!' : 'frase'}>Quem é mais provável {provavelCartas[g.index]}?</p>
       {mostra ? <>
-        <ol className="painel tv-texto w-full space-y-[0.8vh] px-[1.6vw] py-[1.8vh]">
-          {linhas.slice(0, 5).map(({ p, de }) => (
-            <li key={p.id} className="flex items-center gap-[1.2vw]">
-              <span className="w-[11.5em] shrink-0 truncate font-bold">{p.avatar} {p.name}</span>
-              <span className="w-[20%] shrink-0"><span className={`block h-[1.1em] rounded-md ${de.length === max ? 'bg-amarelo' : 'bg-roxo'}`} style={{ width: `${(100 * de.length) / max}%` }} /></span>
-              <span className="w-[1.4em] shrink-0 text-right text-[1.3em] font-bold leading-none tabular-nums">{de.length}</span>
-              <span className="min-w-0 flex-1 truncate text-[0.8em] text-suave">{juntar(de.map(x => x.name))}</span>
-            </li>
-          ))}
-        </ol>
-        {linhas.length > 5 && <p className="tv-mini text-suave">Também com votos: {juntar(linhas.slice(5).map(l => l.p.name))}</p>}
+        <Contagem linhas={linhas} />
         {pub.timer ? <Temporizador pub={pub} className="tv-texto w-full" />
           : <p className="regra tv-texto">{juntar(topo)} {castigo(2, topo.length > 1, pub.seco)}. {topo.length > 1 ? 'Defendam-se.' : 'Defende-te, se tiveres coragem.'}</p>}
       </> : <>
@@ -82,11 +93,79 @@ export function ProvavelTv({ pub, g }: { pub: Pub; g: PubCard }) {
   )
 }
 
+export function FactoTv({ pub, g }: { pub: Pub; g: PubCard }) {
+  const c = factoCartas[g.index]
+  const votaram = pub.players.filter(p => g.votes[p.id] !== undefined)
+  const errou = votaram.filter(p => (g.votes[p.id] === '1') !== c.v)
+  return (
+    <>
+      <p className={g.revealed ? 'frase-m' : 'frase'}>{c.t}</p>
+      {g.revealed ? <>
+        <div className="space-y-2">
+          <p className={`bloco w-fit px-[0.35em] py-[0.12em] font-letreiro text-[clamp(2.2rem,min(6vw,10vh),6rem)] leading-tight ${c.v ? 'bg-lima' : 'bg-laranja'}`}>{c.v ? 'Verdade' : 'Treta'}</p>
+          <p className="tv-texto max-w-[60ch]">{c.e}</p>
+        </div>
+        {votaram.length > 0 && <p className="regra tv-texto">{
+          !errou.length ? 'Ninguém caiu. Que grupo tão esperto.'
+            : errou.length === votaram.length && errou.length > 1 ? `Caíram todos! Todos ${castigo(1, true, pub.seco)}.`
+              : `${errou.length === 1 ? 'Caiu' : 'Caíram'} ${juntar(errou.map(p => p.name))}: ${castigo(1, errou.length > 1, pub.seco)}.`}</p>}
+      </> : g.voted.length ? <JaVotaram pub={pub} g={g} /> : <p className="tv-texto">Verdade ou treta? Vota no telemóvel, ou com o polegar para cima ou para baixo.</p>}
+    </>
+  )
+}
+
+/** Resultado do Impostor quando se votou nos telemóveis. */
+export function ImpostorVotos({ pub, g }: { pub: Pub; g: PubImpostor }) {
+  const maus = g.reveal?.impostors ?? []
+  const presos = apanhados(g.votes, g.count)
+  const nome = (id: string) => pub.players.find(p => p.id === id)?.name ?? ''
+  const caiu = maus.filter(id => presos.includes(id)).map(nome)
+  const fugiu = maus.filter(id => !presos.includes(id)).map(nome)
+  return (
+    <>
+      <Contagem linhas={contagem(pub, (de, em) => !!g.votes[de]?.includes(em))} marca={maus} />
+      <p className="regra tv-texto">
+        {caiu.length > 0 && `${juntar(caiu)} não ${caiu.length > 1 ? 'enganaram' : 'enganou'} ninguém e ${castigo(3, caiu.length > 1, pub.seco)}. `}
+        {fugiu.length > 0 && `${juntar(fugiu)} ${fugiu.length > 1 ? 'escaparam' : 'escapou'}: o resto do grupo ${castigo(1, false, pub.seco)}.`}
+      </p>
+    </>
+  )
+}
+
+export function VotarImpostor({ pub, g, priv, act }: { pub: Pub; g: PubImpostor; priv: Priv; act: Act }) {
+  const meus = priv.impostor!.suspeitos
+  const sou = priv.impostor!.souImpostor
+  if (g.phase === 'revelado') {
+    const maus = g.reveal?.impostors ?? []
+    const certos = (g.votes[priv.id] ?? []).filter(id => maus.includes(id)).length
+    const votaram = Object.keys(g.votes).length > 0
+    const escapei = !apanhados(g.votes, g.count).includes(priv.id)
+    return (
+      <div className="space-y-5">
+        <h2 role="status" className="font-letreiro text-3xl leading-tight text-amarelo">{
+          !votaram ? 'Olha para a TV' : sou ? (escapei ? 'Escapaste! Que cara de pau.' : 'Apanharam-te em flagrante') : !g.votes[priv.id] ? 'Não votaste' : certos ? 'Tens faro de detetive' : 'Acusaste gente inocente'}</h2>
+        <Parado pub={pub} id={priv.id} />
+      </div>
+    )
+  }
+  const faltam = g.count - meus.length
+  return (
+    <div className="space-y-4">
+      <h2 className="text-2xl font-semibold leading-snug">{g.count > 1 ? `Quem são os ${g.count} impostores?` : 'Quem é o impostor?'}</h2>
+      <div className="grid grid-cols-2 gap-2">{pub.players.filter(p => p.id !== priv.id && g.order.includes(p.id)).map(p => (
+        <button key={p.id} aria-label={`Votar em ${p.name}`} aria-pressed={meus.includes(p.id)} onClick={() => { vibrar(30); act({ type: 'imp.vote', playerId: priv.id, to: p.id }) }}
+          className={`btn min-h-14 justify-start ${meus.includes(p.id) ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>))}</div>
+      <p className="text-suave" role="status">{faltam > 0 ? `Escolhe ${meus.length ? 'mais ' : ''}${faltam}. Ninguém vê o teu voto até todos votarem.` : 'Voto feito. Podes mudar até aparecer na TV.'}</p>
+    </div>
+  )
+}
+
 /** No telemóvel: votar e, depois, ver no que deu. */
 export function Votar({ pub, g, priv, act }: { pub: Pub; g: PubCard; priv: Priv; act: Act }) {
   const votar = (to: string) => { vibrar(30); act({ type: 'card.vote', playerId: priv.id, to }) }
-  const isto = g.deck === 'istoOuAquilo'
-  const opcoes = istoCartas[g.index]
+  const facto = g.deck === 'facto'
+  const isto = g.deck === 'istoOuAquilo' || facto
+  const opcoes = facto ? ['Treta', 'Verdade'] : istoCartas[g.index]
   const nome = (x: string) => pub.players.find(p => p.id === x)?.name ?? ''
   if (g.revealed) {
     const contra = pub.players.filter((p: Player) => g.votes[p.id] === priv.id)
@@ -94,7 +173,9 @@ export function Votar({ pub, g, priv, act }: { pub: Pub; g: PubCard; priv: Priv;
     return (
       <div className="space-y-5">
         <div role="status" className="space-y-2">
-          {isto
+          {facto
+            ? <h2 className="font-letreiro text-3xl leading-tight text-amarelo">{priv.vote === null ? 'Não votaste' : (priv.vote === '1') === factoCartas[g.index].v ? 'Acertaste' : 'Caíste que nem um pato'}</h2>
+            : isto
             ? <><h2 className="font-letreiro text-3xl leading-tight text-amarelo">{priv.vote === null ? 'Não escolheste' : opcoes[+priv.vote]}</h2>
                 {priv.vote !== null && <p className="text-lg">{iguais.length ? `Pensam como tu: ${juntar(iguais.map(p => p.name))}.` : 'Mais ninguém escolheu isto. Boa sorte a explicar.'}</p>}</>
             : <><h2 className="font-letreiro text-3xl leading-tight text-amarelo">{contra.length ? `${contra.length === 1 ? '1 voto' : `${contra.length} votos`} em ti` : 'Desta escapaste'}</h2>
@@ -106,11 +187,11 @@ export function Votar({ pub, g, priv, act }: { pub: Pub; g: PubCard; priv: Priv;
   }
   return (
     <div className="space-y-4">
-      <h2 className="text-2xl font-semibold leading-snug">{isto ? 'O que preferes?' : `Quem é mais provável ${provavelCartas[g.index]}?`}</h2>
+      <h2 className="text-2xl font-semibold leading-snug">{facto ? factoCartas[g.index].t : isto ? 'O que preferes?' : `Quem é mais provável ${provavelCartas[g.index]}?`}</h2>
       {isto
         ? <div className="grid gap-3">{opcoes.map((o, i) => (
             <button key={o} aria-label={`Escolher ${o}`} aria-pressed={priv.vote === String(i)} onClick={() => votar(String(i))}
-              className={`min-h-36 rounded-3xl border-4 p-4 font-letreiro text-3xl leading-tight text-ameixa ${i ? 'bg-ciano' : 'bg-amarelo'} ${priv.vote === String(i) ? 'border-claro' : 'border-transparent'} ${priv.vote !== null && priv.vote !== String(i) ? 'opacity-50' : ''}`}>{o}</button>))}</div>
+              className={`min-h-36 rounded-3xl border-4 p-4 font-letreiro text-3xl leading-tight text-ameixa ${facto ? (i ? 'bg-lima' : 'bg-laranja') : i ? 'bg-ciano' : 'bg-amarelo'} ${priv.vote === String(i) ? 'border-claro' : 'border-transparent'} ${priv.vote !== null && priv.vote !== String(i) ? 'opacity-50' : ''}`}>{o}</button>))}</div>
         : <div className="grid grid-cols-2 gap-2">{pub.players.map(p => (
             <button key={p.id} aria-label={`Votar em ${p.name}`} aria-pressed={priv.vote === p.id} onClick={() => votar(p.id)}
               className={`btn min-h-14 justify-start ${priv.vote === p.id ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.id === priv.id ? 'Eu' : p.name}</span></button>))}</div>}

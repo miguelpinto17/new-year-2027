@@ -6,7 +6,8 @@ import { Temporizador, type Act } from './Comuns'
 import { MinhaAposta } from './Corrida'
 import { Parado } from './Parado'
 import { QuizTelemovel } from './Quiz'
-import { Votar } from './Votos'
+import { PremiosTelemovel } from './Premios'
+import { Votar, VotarImpostor } from './Votos'
 
 const EXEMPLOS = ['Cristiano Ronaldo', 'Aspirador', 'Titanic', 'Sogra', 'Francesinha', 'Dentista', 'Karaoke', 'Pinguim', 'Lua de mel', 'Elevador']
 
@@ -104,11 +105,12 @@ export function Segredo({ pub, priv, act }: { pub: Pub; priv: Priv; act: Act }) 
   }
   if (g?.kind === 'impostor') {
     if (!priv.impostor) return <p className="text-lg">Entras na próxima palavra.</p>
-    if (g.phase === 'revelado') return <h2 className="text-2xl font-semibold">Olha para a TV</h2>
+    if (g.phase === 'apontar' || g.phase === 'revelado') return <VotarImpostor pub={pub} g={g} priv={priv} act={act} />
     return <VerPapel key={`${priv.id}-${g.order.join()}`} priv={priv} act={act} />
   }
   if (g?.kind === 'quiz') return <QuizTelemovel pub={pub} g={g} priv={priv} act={act} />
-  if (g?.kind === 'card' && (g.deck === 'istoOuAquilo' || g.deck === 'maisProvavel')) return <Votar pub={pub} g={g} priv={priv} act={act} />
+  if (g?.kind === 'card' && g.deck !== 'euNunca') return <Votar pub={pub} g={g} priv={priv} act={act} />
+  if (g?.kind === 'premios') return <PremiosTelemovel pub={pub} g={g} priv={priv} />
   if (g?.kind === 'cavalos') return <MinhaAposta pub={pub} g={g} id={priv.id} act={act} />
   return (
     <div className="space-y-5">

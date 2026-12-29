@@ -1,11 +1,12 @@
 import type { Pub, PubCard, PubGame } from '../engine/views'
 import {
-  desafioCartas, euNuncaCartas, factoCartas, goles, nivelNome,
+  desafioCartas, euNuncaCartas, goles, nivelNome,
 } from '../engine/decks'
 import { jogos, regra, rondas } from '../lib/jogos'
 import { Cavalos } from './Corrida'
 import { QuizTv } from './Quiz'
-import { IstoTv, ProvavelTv } from './Votos'
+import { PremiosTv } from './Premios'
+import { FactoTv, ImpostorVotos, IstoTv, JaVotaram, ProvavelTv } from './Votos'
 import { ConfigPalavras, Niveis, Qr, Temporizador, type Act } from './Comuns'
 
 type G<K> = Extract<PubGame, { kind: K }>
@@ -21,19 +22,10 @@ function Carta({ pub, g, act }: { pub: Pub; g: PubCard; act: Act }) {
     corpo = <p className="frase">Eu nunca {c.texto}</p>
   } else if (g.deck === 'istoOuAquilo') corpo = <IstoTv pub={pub} g={g} />
   else if (g.deck === 'maisProvavel') corpo = <ProvavelTv pub={pub} g={g} />
-  else {
-    const c = factoCartas[i]
-    corpo = <>
-      <p className={revealed ? 'frase-m' : 'frase'}>{c.t}</p>
-      {revealed && <div className="space-y-2">
-        <p className={`bloco w-fit px-[0.35em] py-[0.12em] font-letreiro text-[clamp(2.5rem,6.5vw,6rem)] leading-tight ${c.v ? 'bg-lima' : 'bg-laranja'}`}>{c.v ? 'Verdade' : 'Treta'}</p>
-        <p className="tv-texto max-w-[60ch]">{c.e}</p>
-      </div>}
-    </>
-  }
+  else corpo = <FactoTv pub={pub} g={g} />
   const texto = regra(g.deck, pub.seco)
   const comVotos = g.revealed && g.voted.length > 0
-  const mostraRegra = g.deck === 'facto' ? revealed : !comVotos
+  const mostraRegra = g.deck === 'facto' ? revealed && !comVotos : !comVotos
   return (
     <div className="space-y-[3.2vh]">
       <p className="tv-texto font-semibold">{titulo}</p>
@@ -171,7 +163,14 @@ function Impostor({ pub, g, room }: { pub: Pub; g: G<'impostor'>; room: string }
       <Temporizador pub={pub} className="w-full text-[clamp(1.4rem,2.8vw,3rem)]" />
     </Centro>
   )
-  if (g.phase === 'apontar') return <Centro><h2 className="frase">3, 2, 1, apontem para quem é impostor!</h2><p className="tv-texto">{g.count > 1 ? 'São apanhados os dois mais apontados.' : 'É apanhado o mais apontado.'}</p></Centro>
+  if (g.phase === 'apontar') return <Centro><h2 className="frase">{g.count > 1 ? 'Quem são os impostores?' : 'Quem é o impostor?'}</h2><p className="tv-texto">{g.count > 1 ? 'Escolham dois suspeitos no telemóvel. São apanhados os dois mais votados.' : 'Votem no telemóvel. É apanhado o mais votado.'} Um empate salva os empatados.</p><JaVotaram pub={pub} g={g} /></Centro>
+  if (Object.keys(g.votes).length) return (
+    <Centro>
+      <p className="frase-m max-w-none!">A palavra era <span className="text-amarelo">{g.reveal?.palavra}</span></p>
+      <p className="tv-texto font-semibold">{g.count > 1 ? 'Impostores: ' : 'Impostor: '}{g.reveal?.impostors.map(id => { const n = Object.values(g.votes).filter(v => v.includes(id)).length; return `${nome(id)} (${n === 1 ? '1 voto' : `${n} votos`})` }).join(' e ')}</p>
+      <ImpostorVotos pub={pub} g={g} />
+    </Centro>
+  )
   return (
     <Centro>
       <p className="tv-texto">A palavra era</p>
@@ -189,5 +188,6 @@ export function JogoTv({ pub, act, room }: { pub: Pub; act: Act; room: string })
   if (g.kind === 'quiz') return <QuizTv pub={pub} g={g} room={room} />
   if (g.kind === 'cavalos') return <Cavalos pub={pub} g={g} act={act} />
   if (g.kind === 'palavras') return <Palavras pub={pub} g={g} room={room} act={act} />
+  if (g.kind === 'premios') return <PremiosTv pub={pub} g={g} />
   return <Impostor pub={pub} g={g} room={room} />
 }

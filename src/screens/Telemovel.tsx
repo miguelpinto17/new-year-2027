@@ -9,6 +9,7 @@ import type { Papel } from '../net/protocol'
 import { useClient } from '../net/useClient'
 import { Apostas, Botoes, ConfigPalavras, Grupo, Niveis, Opcoes, Temporizador, type Act } from '../components/Comuns'
 import { DeMaoEmMao, Segredo } from '../components/Segredo'
+import { Reagir } from '../components/Reacoes'
 import { RelogioPequeno } from '../components/Relogio'
 
 function Entrar({ pub, entrar, erro }: { pub: Pub; entrar: (n: string) => void; erro: string | null }) {
@@ -58,7 +59,7 @@ function Comandar({ pub, act, priv, peek, espreitar }: { pub: Pub; act: Act; pri
   )
   if (!g) return <Grupo pub={pub} act={act} />
   // quem comanda também joga: vota e responde aqui mesmo, sem trocar de separador
-  if (priv && (g.kind === 'quiz' || (g.kind === 'card' && (g.deck === 'istoOuAquilo' || g.deck === 'maisProvavel')))) return <Segredo pub={pub} priv={priv} act={act} />
+  if (priv && (g.kind === 'quiz' || (g.kind === 'card' && g.deck !== 'euNunca') || g.kind === 'premios' || (g.kind === 'impostor' && (g.phase === 'apontar' || g.phase === 'revelado')))) return <Segredo pub={pub} priv={priv} act={act} />
   if (g.kind === 'quiz') return <div className="space-y-4"><p className="text-lg">O quiz está na TV. Para também responderes, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
   if (g.kind === 'card') return (
     <div className="space-y-5">
@@ -79,7 +80,7 @@ function Comandar({ pub, act, priv, peek, espreitar }: { pub: Pub; act: Act; pri
 }
 
 export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
-  const { estado, vista, erro, act: enviar, entrar, espreitar } = useClient(room, papel)
+  const { estado, vista, erro, act: enviar, entrar, espreitar, reagir } = useClient(room, papel)
   const [aba, setAba] = useState<'comando' | 'eu' | 'grupo'>('comando')
   useEcraLigado()
   const act = (a: Action) => { vibrar(15); enviar(a) }
@@ -97,7 +98,12 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
   if (!autorizado) return <main className="grid min-h-dvh place-items-center p-6 text-center"><p role="status" className="max-w-sm text-xl">Já há um telemóvel com o comando. Aceita a troca na TV para ficares com ele.</p></main>
   const chamada = eu && ((pub.game?.kind === 'palavras' && ((pub.game.phase === 'escrever' && !pub.game.submitted.includes(eu.id)) || (['pronto', 'turno'].includes(pub.game.phase) && pub.game.performer?.id === eu.id)))
     || (pub.game?.kind === 'cavalos' && pub.game.phase === 'apostas' && !pub.game.bets[eu.id])
+    || (pub.game?.kind === 'impostor' && pub.game.phase === 'apontar' && pub.game.order.includes(eu.id) && !pub.game.voted.includes(eu.id))
     || (pub.game?.kind === 'impostor' && pub.game.phase === 'ver' && !pub.game.seen.includes(eu.id)))
+
+  // sem reações enquanto há palavras para escrever, segredos à vista ou uma pergunta a contar
+  const g = pub.game
+  const ocupado = (g?.kind === 'palavras' && (g.phase === 'escrever' || g.performer?.id === eu?.id)) || (g?.kind === 'impostor' && g.phase === 'ver') || (g?.kind === 'quiz' && g.phase === 'pergunta')
 
   return (
     <div className="min-h-dvh bg-ameixa"><div className="mx-auto flex min-h-dvh max-w-xl flex-col">
@@ -119,6 +125,7 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
           : aba === 'grupo' ? <div className="space-y-7"><Grupo pub={pub} act={act} /><Opcoes pub={pub} act={act} /></div>
           : <Comandar pub={pub} act={act} priv={priv} peek={peek} espreitar={espreitar} />}
       </main>
+      {eu && !ocupado && (!comando || aba === 'eu') && <Reagir reagir={reagir} />}
       {comando && aba === 'comando' && (
         <footer className="sticky bottom-0 border-t-4 border-rosa bg-ameixa px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {pub.aviso && <p role="alert" className="pb-2 font-semibold text-rubi">{pub.aviso}</p>}

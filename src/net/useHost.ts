@@ -5,11 +5,11 @@ import type { Action, State } from '../engine/types'
 import { freezeTimer, privateView, publicView } from '../engine/views'
 import { guardar, ler } from '../lib/util'
 import { releDisponivel, releTv, type Canal } from './rele'
-import { idDaSala, lerAcao, novaSala, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
+import { idDaSala, lerAcao, novaSala, REACOES, type Reacao, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
 
 const CHAVE = 'nye27-mesa'
 interface Guardado { room: string; state: State; claims: Record<string, string>; cmd: string | null }
-interface Ligacao { conn: Canal; papel: Papel; token: string; peek: string | null; visto: number }
+interface Ligacao { conn: Canal; papel: Papel; token: string; peek: string | null; visto: number; reagiu?: number }
 
 export const haMesaGuardada = () => ler<Guardado>(CHAVE) !== null
 export const apagarMesa = () => { try { localStorage.removeItem(CHAVE) } catch { /* nada a apagar */ } }
@@ -95,7 +95,7 @@ export function useHost() {
       if (manda(l)) return true
       const eu = jogadorDe(l)
       if (!eu) return false
-      if (a.type === 'words.submit' || a.type === 'imp.seen' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return a.playerId === eu
+      if (a.type === 'words.submit' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return a.playerId === eu
       const g = r.state.game
       if (g?.kind !== 'palavras' || performer(r.state, g)?.id !== eu) return false
       return a.type === 'word.got' || (a.type === 'next' && g.phase === 'pronto')
@@ -125,6 +125,13 @@ export function useHost() {
         // se a última vista se perdeu pelo caminho, vai outra vez
         if (typeof m.n === 'number' && m.n !== n) mostrar([l])
         else enviar(l, { t: 'pong' })
+      }
+      else if (m.t === 'reagir') {
+        const p = r.state.players.find(x => x.id === jogadorDe(l))
+        const emoji = REACOES[m.e]
+        if (!p || !emoji || Date.now() - (l.reagiu ?? 0) < 400) return
+        l.reagiu = Date.now()
+        dispatchEvent(new CustomEvent<Reacao>('nye-reacao', { detail: { id: l.reagiu + Math.random(), emoji, nome: p.name } }))
       }
       else if (m.t === 'join' && typeof m.name === 'string') entrar(l, m.name)
       else if (m.t === 'peek') { l.peek = typeof m.id === 'string' ? m.id : null; difundir() }
@@ -189,8 +196,11 @@ export function useHost() {
   }, [state.timer, api])
   // quando já toda a gente respondeu no telemóvel, revela sem ser preciso carregar em nada
   const jogo = state.game
-  const feitos = jogo?.kind === 'card' && !jogo.revealed ? jogo.votes : jogo?.kind === 'quiz' && jogo.phase === 'pergunta' ? jogo.answers : null
-  const todosFeitos = !!feitos && online.length >= 2 && online.length * 2 >= state.players.length && online.every(id => feitos[id])
+  const feitos = jogo?.kind === 'card' && !jogo.revealed ? jogo.votes : jogo?.kind === 'quiz' && jogo.phase === 'pergunta' ? jogo.answers
+    : jogo?.kind === 'impostor' && jogo.phase === 'apontar' ? Object.fromEntries(Object.entries(jogo.votes).filter(([, v]) => v.length === jogo.impostors.length)) : null
+  // quem entrou a meio de uma ronda do Impostor não vota nela
+  const votantes = jogo?.kind === 'impostor' ? online.filter(id => jogo.order.includes(id)) : online
+  const todosFeitos = !!feitos && votantes.length >= 2 && votantes.length * 2 >= state.players.length && votantes.every(id => feitos[id])
   useEffect(() => {
     if (!todosFeitos) return
     const id = setTimeout(() => api.act({ type: 'reveal' }), 900)

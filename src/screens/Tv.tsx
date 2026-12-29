@@ -13,6 +13,7 @@ import { DeMaoEmMao } from '../components/Segredo'
 import { CHEGADA } from '../components/Corrida'
 import { JogoTv } from '../components/JogoTv'
 import { MeiaNoite, RelogioGrande, RelogioPequeno } from '../components/Relogio'
+import { ReacoesTv } from '../components/Reacoes'
 import { Chao, Focos } from '../components/Pista'
 
 function useSons(pub: Pub) {
@@ -45,9 +46,10 @@ function useSons(pub: Pub) {
       } else if (g.got > h.got) tocar('certo')
       else if (g.phase === 'turno') tocar('passa')
     } else if (g.kind === 'impostor' && h.kind === 'impostor') {
+      if (g.voted.length > h.voted.length) tocar('clique')
       if (g.phase === 'revelado' && h.phase !== 'revelado') tocar('vitoria')
       else if (g.phase !== h.phase || g.at !== h.at) tocar('carta')
-    }
+    } else if (g.kind === 'premios' && h.kind === 'premios' && g.n > h.n) { tocar('vitoria'); festa() }
   }, [pub])
   useEffect(() => {
     if (!pub.timer || pub.timer.endsAt === null) return
@@ -196,6 +198,7 @@ export function Tv() {
         {pub.aviso && <p role="alert" className="tv-mini rounded-xl bg-ameixa px-4 py-2 font-semibold text-amarelo">{pub.aviso}</p>}
       </footer>
 
+      <ReacoesTv />
       {codigos && <Codigos room={room} rede={rede} comando={comando} pub={pub} fechar={() => setCodigos(false)} />}
       {aberto && (
         <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-ameixa p-6" role="dialog" aria-modal="true" aria-label="Jogar sem telemóvel">

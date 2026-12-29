@@ -34,6 +34,8 @@ O site fica em `https://miguelpinto17.github.io/new-year-2027/`. A partir daí, 
 2. Junta os nomes e escolhe um jogo. Não é preciso ler nenhum código para começar.
 3. Quando quiserem usar telemóveis, carrega em **Ligar telemóveis** (tecla C). Aparecem dois códigos: um para cada pessoa jogar no seu telemóvel e outro para quem vai comandar a TV. O Jogo das Palavras e o Impostor mostram o código sozinhos.
 
+No telemóvel, os seis emojis ao fundo do ecrã voam na TV com o nome de quem os mandou.
+
 | Tecla no PC | O que faz |
 |---|---|
 | Espaço | Ação principal |
@@ -42,6 +44,7 @@ O site fica em `https://miguelpinto17.github.io/new-year-2027/`. A partir daí, 
 | D | Dar 30 segundos de defesa ao mais votado (Mais Provável) |
 | M ou Esc | Voltar ao menu |
 | C | Mostrar os códigos para ligar telemóveis (no início e no menu) |
+| P | No menu: prémios da noite, contados a partir dos votos, do quiz e das apostas. Na última hora do ano o botão fica amarelo |
 | X | Jogar sem telemóvel, passando o PC (Palavras e Impostor) |
 
 **Jogo das Palavras:** cada pessoa lê o QR code, escreve o nome e as suas palavras. No ecrã ou no comando escolhes quantas palavras cada um escreve (1 a 10) e o tamanho dos grupos (2, 3 ou 4). O site sorteia os grupos e a ordem de quem explica. As três rondas usam as mesmas palavras: descrever, mímica e uma só palavra. Cada turno dura 1 minuto. Não há opção de passar: a palavra fica até o grupo acertar ou acabar o tempo, e nesse caso volta ao monte.

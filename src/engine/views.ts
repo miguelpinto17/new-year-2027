@@ -1,22 +1,26 @@
 import { impostorCartas } from './decks'
 import { performer, timeLeft } from './reducer'
-import type { CardGame, ImpostorGame, Player, QuizGame, RaceGame, State, WordsGame } from './types'
+import type { CardGame, ImpostorGame, Player, PremiosGame, QuizGame, RaceGame, State, WordsGame } from './types'
 
 export type PubWords = Omit<WordsGame, 'words' | 'queue' | 'got'> & {
   submitted: string[]; escritas: number; left: number; got: number; gotWords: string[]; performer: Player | null
 }
 export type PubImpostor = Omit<ImpostorGame, 'impostors' | 'index'> & {
+  /** quem já escolheu todos os suspeitos */
+  voted: string[]
   tema: string; count: number; reveal: { palavra: string; impostors: string[] } | null
 }
 /** Antes de revelar, só se sabe quem já votou ou respondeu, nunca em quê. */
 export type PubCard = CardGame & { voted: string[] }
 export type PubQuiz = Omit<QuizGame, 'ordem'> & { index: number; total: number; answered: string[] }
-export type PubGame = PubCard | PubQuiz | Omit<RaceGame, 'deck' | 'side'> & { side: RaceGame['side'] } | PubWords | PubImpostor
-export type Pub = Omit<State, 'game' | 'used'> & { game: PubGame | null; online: string[] }
+/** Os prémios por entregar não saem do PC. */
+export type PubPremios = PremiosGame & { total: number }
+export type PubGame = PubCard | PubQuiz | Omit<RaceGame, 'deck' | 'side'> & { side: RaceGame['side'] } | PubWords | PubImpostor | PubPremios
+export type Pub = Omit<State, 'game' | 'used' | 'contas'> & { game: PubGame | null; online: string[] }
 
 /** O que pode aparecer na TV e em qualquer telemóvel: sem palavras nem impostores. */
 export function publicView(s: State, online: string[] = []): Pub {
-  const { used: _u, game: g, ...rest } = s
+  const { used: _u, contas: _c, game: g, ...rest } = s
   let game: PubGame | null
   if (!g) game = null
   else if (g.kind === 'card') game = { ...g, votes: g.revealed ? g.votes : {}, voted: Object.keys(g.votes) }
@@ -35,10 +39,12 @@ export function publicView(s: State, online: string[] = []): Pub {
       escritas: Object.values(words).reduce((n, w) => n + Math.min(w.length, g.porPessoa), 0), left: queue.length, got: got.length,
       gotWords: acabou ? got : [], performer: performer(s, g) ?? null,
     }
-  } else {
+  } else if (g.kind === 'premios') game = { ...g, lista: g.lista.slice(0, g.n), total: g.lista.length }
+  else {
     const { impostors, index, ...pub } = g
     game = {
       ...pub, tema: impostorCartas[index].tema, count: impostors.length,
+      votes: g.phase === 'revelado' ? g.votes : {}, voted: Object.keys(g.votes).filter(id => g.votes[id].length === impostors.length),
       reveal: g.phase === 'revelado' ? { palavra: impostorCartas[index].palavra, impostors } : null,
     }
   }
@@ -51,7 +57,7 @@ export interface Priv {
   current: string | null
   /** o meu voto ou a minha resposta, enquanto ainda é segredo */
   vote: string | null
-  impostor: { souImpostor: boolean; palavra: string | null; tema: string } | null
+  impostor: { souImpostor: boolean; palavra: string | null; tema: string; suspeitos: string[] } | null
 }
 
 /** O que só uma pessoa pode ver. Ao impostor nunca se envia a palavra. */
@@ -67,7 +73,7 @@ export function privateView(s: State, id: string): Priv {
   if (g?.kind === 'impostor' && g.order.includes(id)) {
     const sou = g.impostors.includes(id)
     const { tema, palavra } = impostorCartas[g.index]
-    priv.impostor = { souImpostor: sou, palavra: sou ? null : palavra, tema }
+    priv.impostor = { souImpostor: sou, palavra: sou ? null : palavra, tema, suspeitos: g.votes[id] ?? [] }
   }
   return priv
 }

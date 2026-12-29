@@ -1,3 +1,4 @@
+import { anotar, premiosDaNoite } from './premios'
 import { deckSize, euNuncaCartas, quizCartas } from './decks'
 import type {
   Action, CardDeck, CardGame, DeckId, GameId, Grupo, ImpostorGame, Player, QuizGame, RaceGame, State, Suit, Timer, WordsGame,
@@ -25,7 +26,7 @@ const AVATARES = ['🦊', '🐙', '🦩', '🐸', '🦁', '🐼', '🦄', '🐧'
 
 export const initial = (): State => ({
   screen: 'lobby', players: [], seco: false, som: true, relogio: true, nivel: 'tudo',
-  used: {}, vote: null, timer: null, game: null, aviso: null,
+  used: {}, vote: null, timer: null, game: null, contas: {}, aviso: null,
 })
 
 export function shuffle<T>(xs: readonly T[], rand: () => number): T[] {
@@ -130,7 +131,7 @@ function newImpostor(s: State, { rand }: Ctx): State {
   return {
     ...next, screen: 'game', timer: null,
     game: {
-      kind: 'impostor', phase: 'ver', index, seen: [], at: 0, order: shuffle(ids, rand),
+      kind: 'impostor', phase: 'ver', index, seen: [], at: 0, votes: {}, order: shuffle(ids, rand),
       impostors: shuffle(ids, rand).slice(0, numImpostores(ids.length)),
     },
   }
@@ -248,6 +249,9 @@ function next(s: State, ctx: Ctx): State {
         case 'apontar': return { ...s, game: { ...g, phase: 'revelado' } }
         case 'revelado': return start(s, 'impostor', ctx)
       }
+      break
+    case 'premios':
+      return g.n <= g.lista.length ? { ...s, game: { ...g, n: g.n + 1 } } : { ...s, screen: 'menu', game: null }
   }
   return s
 }
@@ -318,13 +322,14 @@ function step(s: State, a: Action, ctx: Ctx): State {
     case 'reveal':
       if (paused(s)) return s
       if (g?.kind === 'quiz') return g.phase === 'pergunta' ? next(s, ctx) : s
+      if (g?.kind === 'impostor') return g.phase === 'apontar' ? next(s, ctx) : s
       return g?.kind === 'card' && !g.revealed && g.deck !== 'euNunca' ? { ...s, timer: null, game: { ...g, revealed: true } } : s
     case 'defend':
       return g?.kind === 'card' && g.deck === 'maisProvavel' && g.revealed ? { ...s, timer: startTimer(30, ctx.now) } : s
     case 'card.vote': {
       const existe = (id: string) => s.players.some(p => p.id === id)
       if (g?.kind !== 'card' || g.revealed || !existe(a.playerId)) return s
-      const vale = g.deck === 'istoOuAquilo' ? a.to === '0' || a.to === '1' : g.deck === 'maisProvavel' && existe(a.to)
+      const vale = g.deck === 'istoOuAquilo' || g.deck === 'facto' ? a.to === '0' || a.to === '1' : g.deck === 'maisProvavel' && existe(a.to)
       return vale ? { ...s, game: { ...g, votes: { ...g.votes, [a.playerId]: a.to } } } : s
     }
     case 'quiz.answer': {
@@ -370,6 +375,19 @@ function step(s: State, a: Action, ctx: Ctx): State {
       if (g?.kind !== 'impostor' || g.seen.includes(a.playerId) || !g.order.includes(a.playerId)) return s
       return { ...s, game: { ...g, seen: [...g.seen, a.playerId] } satisfies ImpostorGame }
     }
+    case 'imp.vote': {
+      if (g?.kind !== 'impostor' || g.phase !== 'apontar' || a.to === a.playerId || !g.order.includes(a.playerId) || !g.order.includes(a.to)) return s
+      const meus = g.votes[a.playerId] ?? []
+      // tocar outra vez tira o voto; tocar numa pessoa a mais troca pelo voto mais antigo
+      const novos = meus.includes(a.to) ? meus.filter(x => x !== a.to) : [...meus, a.to].slice(-g.impostors.length)
+      const { [a.playerId]: _, ...votes } = g.votes
+      return { ...s, game: { ...g, votes: novos.length ? { ...votes, [a.playerId]: novos } : votes } }
+    }
+    case 'premios': {
+      const lista = premiosDaNoite(s)
+      if (!lista.length) return { ...s, aviso: 'Ainda não há prémios para dar. Joguem primeiro com os telemóveis.' }
+      return { ...s, screen: 'game', vote: null, timer: null, game: { kind: 'premios', lista, n: 0 } }
+    }
   }
 }
 
@@ -377,12 +395,13 @@ function step(s: State, a: Action, ctx: Ctx): State {
 export function recuperar(s: State): State {
   const g = s.game
   const velho = (g?.kind === 'palavras' && !Array.isArray(g.groups)) || (g?.kind === 'cavalos' && g.side.length !== PISTA - 1)
+    || (g?.kind === 'impostor' && !g.votes)
     || (g?.kind === 'card' && (!g.votes || !SURPRESA.includes(g.deck)))
   return { ...initial(), ...s, vote: s.vote?.every(x => TODOS.includes(x)) ? s.vote : null, ...(velho ? { game: null, timer: null, screen: 'menu' as const } : {}) }
 }
 
 export function reduce(s: State, a: Action, ctx: Ctx): State {
-  const out = step(s.aviso ? { ...s, aviso: null } : s, a, ctx)
+  const out = anotar(s, step(s.aviso ? { ...s, aviso: null } : s, a, ctx))
   // um timeout prematuro não deve apagar o aviso nem provocar novo envio
   return a.type === 'timeout' && out.game === s.game && out.timer === s.timer ? s : out
 }

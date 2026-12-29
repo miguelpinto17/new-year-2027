@@ -2,6 +2,10 @@ import { TODOS } from '../engine/reducer'
 import type { Action } from '../engine/types'
 import type { Priv, Pub } from '../engine/views'
 
+/** Reações que voam na TV. Viajam como número: nenhum telemóvel escreve texto no ecrã. */
+export const REACOES = ['😂', '🔥', '😱', '👏', '🍻', '🤡'] as const
+export interface Reacao { id: number; emoji: string; nome: string }
+
 export type Papel = 'comando' | 'jogador'
 export type ParaTv =
   | { t: 'hello'; papel: Papel; token: string }
@@ -9,6 +13,7 @@ export type ParaTv =
   | { t: 'act'; action: unknown }
   | { t: 'peek'; id: string | null }
   | { t: 'ping'; n?: number }
+  | { t: 'reagir'; e: number }
   /** o telemóvel ficou com outro canal; este já não é preciso */
   | { t: 'tchau' }
 export type ParaTelemovel =
@@ -28,14 +33,14 @@ export function lerAcao(x: unknown): Action | null {
   const a = x as Record<string, unknown>
   const ok = (() => {
     switch (a.type) {
-      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'word.got': case 'defend': return true
+      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'word.got': case 'defend': case 'premios': return true
       case 'player.add': return str(a.name)
       case 'player.remove': return str(a.id)
       case 'set': return ['seco', 'som', 'relogio'].includes(a.key as string) && typeof a.value === 'boolean'
       case 'nivel': return ['leve', 'atrevido', 'semFiltro', 'tudo'].includes(a.value as string)
       case 'go': return a.screen === 'lobby' || a.screen === 'menu'
       case 'start': return (TODOS as unknown[]).includes(a.id)
-      case 'card.vote': return str(a.playerId) && str(a.to)
+      case 'card.vote': case 'imp.vote': return str(a.playerId) && str(a.to)
       case 'quiz.answer': return str(a.playerId) && Number.isInteger(a.o)
       case 'bet': {
         const b = a.bet as { suit?: unknown; sips?: unknown } | null

@@ -2,6 +2,7 @@ import { goles } from '../engine/decks'
 import { paused } from '../engine/reducer'
 import type { Action, CardDeck, GameId } from '../engine/types'
 import type { Pub } from '../engine/views'
+import { faltaParaMeiaNoite } from './util'
 
 export const jogos: Record<GameId, { nome: string; desc: string; tempo: string; cor: string; telemoveis?: boolean }> = {
   euNunca: { nome: 'Eu Nunca', desc: 'Quem já fez, bebe', tempo: 'à vontade', cor: '#ff5fae' },
@@ -9,7 +10,7 @@ export const jogos: Record<GameId, { nome: string; desc: string; tempo: string; 
   istoOuAquilo: { nome: 'Isto ou Aquilo', desc: 'Escolhe um lado. A minoria bebe', tempo: 'à vontade', cor: '#ff9a1f', telemoveis: true },
   maisProvavel: { nome: 'Mais Provável', desc: 'Vota em quem merece', tempo: 'à vontade', cor: '#ffbf1f', telemoveis: true },
   quiz: { nome: 'Quem Sabe, Sabe', desc: 'Dez perguntas, a contar pontos', tempo: '8 min', cor: '#ffe600', telemoveis: true },
-  facto: { nome: 'Facto ou Treta?', desc: 'Polegar para cima ou para baixo', tempo: '10 min', cor: '#b6f500' },
+  facto: { nome: 'Facto ou Treta?', desc: 'Vota verdade ou treta', tempo: '10 min', cor: '#b6f500', telemoveis: true },
   palavras: { nome: 'Jogo das Palavras', desc: 'Descrever, mímica e uma só palavra', tempo: '30 min', cor: '#00d9ff', telemoveis: true },
   impostor: { nome: 'Impostor', desc: 'Alguém não sabe a palavra', tempo: '5 min', cor: '#6cb4ff', telemoveis: true },
   surpresa: { nome: 'Surpresa', desc: 'Cartas de vários jogos, sem escolher', tempo: 'à vontade', cor: '#b98aff' },
@@ -33,7 +34,7 @@ export function regra(deck: CardDeck, seco: boolean): string {
     case 'euNunca': return `Quem já fez ${p(1, seco)}.`
     case 'istoOuAquilo': return `Escolhe no telemóvel, ou vai para um lado da sala. A minoria ${p(1, seco)}.`
     case 'maisProvavel': return `Vota no telemóvel, ou apontem todos ao mesmo tempo. O mais votado ${p(2, seco)} e pode defender-se.`
-    case 'facto': return `Quem errar ${p(1, seco)}.`
+    case 'facto': return `Quem errou ${p(1, seco)}.`
   }
 }
 
@@ -48,6 +49,8 @@ export function controlos(s: Pub): Controlo[] {
     c(s.vote ? 'Outros três' : 'Votação', { type: 'vote' }, 'v'),
     ...(s.vote ? [c('Ver todos', { type: 'go', screen: 'menu' } as Action, 't')] : []),
     c('Grupo', { type: 'go', screen: 'lobby' }, 'g'),
+    // na última hora do ano, o botão salta à vista
+    c('Prémios da noite', { type: 'premios' }, 'p', 'P', faltaParaMeiaNoite() < 3600_000 ? 'principal' : undefined),
   ]
   const g = s.game
   const menu = c('Menu', { type: 'go', screen: 'menu' }, 'm')
@@ -80,9 +83,10 @@ export function controlos(s: Pub): Controlo[] {
     }[g.phase]
     return [seguinte(label), ...(g.phase === 'grupos' ? [c('Sortear outra vez', { type: 'groups.shuffle' }, 'r')] : []), menu]
   }
+  if (g.kind === 'premios') return [seguinte(g.n === 0 ? 'Primeiro prémio' : g.n < g.total ? 'Próximo prémio' : g.n === g.total ? 'Ver todos' : 'Voltar aos jogos'), menu]
   const label = {
     ver: 'Todos viram, começar', pistas: g.at + 1 < g.order.length ? 'Próxima pessoa' : 'Discutir', discussao: 'Votar já',
-    apontar: 'Revelar impostores', revelado: 'Outra palavra',
+    apontar: g.voted.length ? 'Mostrar os votos' : 'Revelar impostores', revelado: 'Outra palavra',
   }[g.phase]
   return [...(paused(s) ? [] : [seguinte(label)]), ...pausa, ...(g.phase === 'ver' ? [c('Trocar palavra', { type: 'skip' }, 's')] : []), menu]
 }
