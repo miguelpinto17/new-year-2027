@@ -80,8 +80,8 @@ export function DesafioTelemovel({ pub, d, priv, act }: { pub: Pub; d: PubDesafi
   )
 }
 
-const PRECOS = ['1 gole', '2 goles', '3 goles']
-const PRECOS_SECO = ['10 agachamentos', 'Cantar um refrão', 'Servir a mesa']
+const PRECOS = ['2 goles', '3 goles', 'Tirar uma peça de roupa', 'Confessar uma fantasia']
+const PRECOS_SECO = ['Tirar uma peça de roupa', 'Confessar uma fantasia', 'Fingir um orgasmo']
 
 /** O formulário fica montado mesmo quando está escondido, para não se perder o que já se escreveu. */
 export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: Act; pode: boolean }) {

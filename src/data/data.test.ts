@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest'
 import * as d from '../engine/decks'
+import { MAX_DESAFIO } from '../engine/desafio'
+import { PENALTIS } from '../engine/duelo'
+import ideias from './ideias.json'
 
 const unicos = (xs: string[]) => expect(new Set(xs.map(x => x.toLocaleLowerCase('pt'))).size).toBe(xs.length)
 
@@ -16,6 +19,10 @@ it('sem repetidos', () => {
   unicos(d.euNuncaCartas.map(c => c.texto)); unicos(d.istoCartas.map(c => c.join('|'))); unicos(d.provavelCartas)
   unicos(d.quizCartas.map(c => c.p)); unicos(d.factoCartas.map(c => c.t));
   unicos(d.impostorCartas.map(c => c.palavra))
+})
+it('desafios cabem no formulário e não se repetem', () => {
+  for (const l of [ideias, d.desafioCartas, PENALTIS]) { unicos(l); expect(l.length).toBeGreaterThanOrEqual(16) }
+  for (const t of ideias) expect(t.length, t).toBeLessThanOrEqual(MAX_DESAFIO)
 })
 it('formato', () => {
   for (const c of d.istoCartas) expect(c).toHaveLength(2)
