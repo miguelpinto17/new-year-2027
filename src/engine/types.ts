@@ -1,17 +1,25 @@
-export type Team = 0 | 1
 export type Suit = 0 | 1 | 2 | 3
 export type Nivel = 'leve' | 'atrevido' | 'semFiltro'
-export type CardDeck = 'euNunca' | 'istoOuAquilo' | 'maisProvavel' | 'trivia' | 'facto' | 'caos'
-export type DeckId = CardDeck | 'impostor'
-export type GameId = CardDeck | 'cavalos' | 'palavras' | 'impostor' | 'surpresa'
+export type CardDeck = 'euNunca' | 'istoOuAquilo' | 'maisProvavel' | 'facto'
+export type DeckId = CardDeck | 'impostor' | 'quiz'
+export type GameId = CardDeck | 'cavalos' | 'quiz' | 'palavras' | 'impostor' | 'surpresa'
 
-export interface Player { id: string; name: string; avatar: string; team: Team }
+export interface Player { id: string; name: string; avatar: string }
 /** endsAt está na hora do PC; quando em pausa é null e conta "left". */
 export interface Timer { total: number; endsAt: number | null; left: number }
 
 export interface CardGame {
   kind: 'card'; id: CardDeck | 'surpresa'; deck: CardDeck; index: number
-  revealed: boolean; n: number; turn: number
+  revealed: boolean; n: number
+  /** Quem votou em quê: '0' ou '1' no Isto ou Aquilo, o id de uma pessoa no Mais Provável. */
+  votes: Record<string, string>
+}
+/** left é o tempo que faltava quando a pessoa respondeu. */
+export interface Resposta { o: number; left: number }
+export interface QuizGame {
+  kind: 'quiz'; phase: 'pronto' | 'ler' | 'pergunta' | 'resposta' | 'fim'
+  ordem: number[]; n: number
+  answers: Record<string, Resposta>; pontos: Record<string, number>; ganhos: Record<string, number>
 }
 export interface Bet { suit: Suit; sips: number }
 export interface RaceGame {
@@ -30,18 +38,16 @@ export interface ImpostorGame {
   kind: 'impostor'; phase: 'ver' | 'pistas' | 'discussao' | 'apontar' | 'revelado'
   index: number; impostors: string[]; seen: string[]; order: string[]; at: number
 }
-export type Game = CardGame | RaceGame | WordsGame | ImpostorGame
+export type Game = CardGame | QuizGame | RaceGame | WordsGame | ImpostorGame
 
 export interface State {
   screen: 'lobby' | 'menu' | 'game'
   players: Player[]
-  score: [number, number]
   seco: boolean
   som: boolean
   relogio: boolean
   nivel: Nivel | 'tudo'
   used: Partial<Record<DeckId, number[]>>
-  regras: number[]
   vote: GameId[] | null
   timer: Timer | null
   game: Game | null
@@ -52,8 +58,6 @@ export interface State {
 export type Action =
   | { type: 'player.add'; name: string }
   | { type: 'player.remove'; id: string }
-  | { type: 'player.team'; id: string }
-  | { type: 'teams.shuffle' }
   | { type: 'set'; key: 'seco' | 'som' | 'relogio'; value: boolean }
   | { type: 'nivel'; value: Nivel | 'tudo' }
   | { type: 'go'; screen: 'lobby' | 'menu' }
@@ -64,8 +68,9 @@ export type Action =
   | { type: 'reveal' }
   | { type: 'pause' }
   | { type: 'timeout' }
-  | { type: 'score'; team: Team; delta: number }
-  | { type: 'regra.remove'; index: number }
+  | { type: 'defend' }
+  | { type: 'card.vote'; playerId: string; to: string }
+  | { type: 'quiz.answer'; playerId: string; o: number }
   | { type: 'bet'; playerId: string; bet: Bet | null }
   | { type: 'race.step' }
   | { type: 'words.submit'; playerId: string; words: string[] }

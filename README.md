@@ -1,6 +1,6 @@
 # NYE Party Hub
 
-Dez jogos para a Passagem de Ano 2026/2027. O PC ligado à TV mostra tudo e um telemóvel serve de comando. Os outros telemóveis só são precisos no Jogo das Palavras e no Impostor.
+Nove jogos para a Passagem de Ano 2026/2027. O PC ligado à TV mostra tudo e um telemóvel serve de comando. Cada pessoa usa o seu telemóvel para votar, apostar, responder ao quiz e ver palavras secretas. Só o quiz (Quem Sabe, Sabe) precisa mesmo dos telemóveis; nos outros há sempre alternativa na TV ou em voz alta.
 
 ## Experimentar no PC
 
@@ -37,13 +37,18 @@ O site fica em `https://miguelpinto17.github.io/new-year-2027/`. A partir daí, 
 | Tecla no PC | O que faz |
 |---|---|
 | Espaço | Ação principal |
-| 1 a 0 | Escolher jogo no menu |
+| 1 a 9 | Escolher jogo no menu |
 | P / S | Pausa / Saltar |
+| D | Dar 30 segundos de defesa ao mais votado (Mais Provável) |
 | M ou Esc | Voltar ao menu |
 | C | Mostrar os códigos para ligar telemóveis (no início e no menu) |
 | X | Jogar sem telemóvel, passando o PC (Palavras e Impostor) |
 
 **Jogo das Palavras:** cada pessoa lê o QR code, escreve o nome e as suas palavras. No ecrã ou no comando escolhes quantas palavras cada um escreve (1 a 10) e o tamanho dos grupos (2, 3 ou 4). O site sorteia os grupos e a ordem de quem explica. As três rondas usam as mesmas palavras: descrever, mímica e uma só palavra. Cada turno dura 1 minuto. Não há opção de passar: a palavra fica até o grupo acertar ou acabar o tempo, e nesse caso volta ao monte.
+
+**Isto ou Aquilo e Mais Provável:** cada um vota no seu telemóvel. Os votos só aparecem quando todos os telemóveis ligados votarem, ou quando alguém carregar em Mostrar.
+
+**Quem Sabe, Sabe:** dez perguntas, das fáceis (100 pontos) às difíceis (300). Uma resposta certa vale entre metade e o valor inteiro, conforme a rapidez. Uma errada tira metade do valor. Não responder não tira nada.
 
 Deixa o separador da TV aberto. Se o fechares sem querer, volta a abrir o site e carrega em **Continuar a noite**.
 
@@ -60,8 +65,8 @@ Tudo está em `src/data/`. Depois de editar, corre `npm test` para confirmar que
 | `euNunca.json` | Frases por nível; completam "Eu nunca..." |
 | `istoOuAquilo.json` | `["opção A", "opção B"]` |
 | `maisProvavel.json` | Completam "Quem é mais provável...?" |
-| `trivia.json` | `p` pergunta, `o` 4 opções, `c` posição da certa (0 a 3) |
+| `quiz.json` | `d` dificuldade (0 a 2), `p` pergunta, `o` 4 opções, `c` posição da certa (0 a 3) |
+| `parado.json` | Mensagens do telemóvel à espera; `{x}` é o nome de alguém do grupo |
 | `factoOuTreta.json` | `t` afirmação, `v` verdadeira ou falsa, `e` explicação |
-| `cartasCaos.json` | `{bebe 2}` passa a "bebe 2 goles" ou, sem álcool, "faz um desafio" |
 | `impostor.json` | Palavras por tema |
 | `desafios.json` | Desafios do modo sem álcool |

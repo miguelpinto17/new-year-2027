@@ -8,7 +8,7 @@ import { acordarSom, setSom, somPronto, tocar } from '../lib/sound'
 import { festa, useEcraLigado, useTick } from '../lib/util'
 import { timeLeft } from '../engine/reducer'
 import { useHost } from '../net/useHost'
-import { Botoes, Grupo, Opcoes, Pontos, Qr, type Act } from '../components/Comuns'
+import { Botoes, Grupo, Opcoes, Qr, type Act } from '../components/Comuns'
 import { DeMaoEmMao } from '../components/Segredo'
 import { CHEGADA } from '../components/Corrida'
 import { JogoTv } from '../components/JogoTv'
@@ -28,7 +28,12 @@ function useSons(pub: Pub) {
     if (!g || !h || g === h) return
     if (g.kind === 'card' && h.kind === 'card') {
       if (g.index !== h.index || g.deck !== h.deck) return tocar('carta')
+      if (g.voted.length > h.voted.length) tocar('clique')
       if (g.revealed && !h.revealed) tocar(g.deck === 'facto' && !factoCartas[g.index].v ? 'errado' : 'certo')
+    } else if (g.kind === 'quiz' && h.kind === 'quiz') {
+      if (g.phase === h.phase) { if (g.answered.length > h.answered.length) tocar('clique') }
+      else if (g.phase === 'fim') { tocar('vitoria'); festa() }
+      else tocar(g.phase === 'resposta' ? 'certo' : 'carta')
     } else if (g.kind === 'cavalos' && h.kind === 'cavalos') {
       if (g.winner !== null && h.winner === null) { tocar('casco'); setTimeout(() => { tocar('vitoria'); festa() }, CHEGADA) }
       else if (g.phase === 'corrida' && g.pos !== h.pos) tocar(g.back !== null ? 'passa' : 'casco')
@@ -172,7 +177,6 @@ export function Tv() {
       {pub.screen !== 'lobby' && (
         <header className="tv-mini flex flex-wrap items-center gap-x-8 gap-y-2 py-[2vh]">
           {pub.relogio && <span className="rounded-xl bg-ameixa px-4 py-2"><RelogioPequeno /></span>}
-          {g?.kind !== 'palavras' && <div className="rounded-xl bg-ameixa px-4 py-2"><Pontos pub={pub} /></div>}
           <span className="ml-auto font-semibold">{comando && 'Comando ligado'}</span>
           <button className="btn min-h-10 px-3 py-1" aria-pressed={pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'set', key: 'som', value: !pub.som }) }}>
             {pub.som ? (somPronto() ? 'Som ligado' : 'Clica para ouvir o som') : 'Som desligado'}
@@ -184,13 +188,10 @@ export function Tv() {
         {pub.screen === 'menu' && <Menu pub={pub} act={act} />}
         {pub.screen === 'game' && <JogoTv pub={pub} act={act} room={room} />}
       </main>
-      {pub.regras.length > 0 && pub.screen === 'game' && g?.kind === 'card' && (
-        <RegrasAtivas pub={pub} act={act} />
-      )}
       <footer className="sticky bottom-0 z-10 -mx-[clamp(1rem,3.2vw,4.5rem)] flex flex-wrap items-center gap-3 px-[clamp(1rem,3.2vw,4.5rem)] py-[3.4vh]">
         <Chao />
         <Botoes pub={pub} act={act} tv />
-        {!g && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
+        {(!g || g.kind === 'card' || (g.kind === 'cavalos' && g.phase === 'apostas')) && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
         {comSegredo && <button className="btn tv-mini" onClick={() => setEmMao(true)}>Sem telemóvel <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">X</kbd></button>}
         {pub.aviso && <p role="alert" className="tv-mini rounded-xl bg-ameixa px-4 py-2 font-semibold text-amarelo">{pub.aviso}</p>}
       </footer>
@@ -218,17 +219,3 @@ export function Tv() {
   )
 }
 
-import { caosCartas, penalizar } from '../engine/decks'
-function RegrasAtivas({ pub, act }: { pub: Pub; act: Act }) {
-  return (
-    <section className="mb-[1.6vh] rounded-2xl bg-ameixa px-5 py-[1.2vh]" aria-label="Regras em vigor">
-      <ul className="tv-mini flex flex-wrap gap-x-8 gap-y-1">
-        <li className="font-semibold text-amarelo">Regras em vigor:</li>
-        {pub.regras.map(i => (
-          <li key={i} className="flex items-center gap-2">{penalizar(caosCartas[i].texto, pub.seco)}
-            <button aria-label="Acabar com esta regra" className="min-w-8 text-xl text-suave hover:text-rubi" onClick={() => act({ type: 'regra.remove', index: i })}>×</button></li>
-        ))}
-      </ul>
-    </section>
-  )
-}

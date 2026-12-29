@@ -1,24 +1,31 @@
-import { deckSize, caosCartas, euNuncaCartas } from './decks'
+import { deckSize, euNuncaCartas, quizCartas } from './decks'
 import type {
-  Action, CardDeck, CardGame, DeckId, GameId, Grupo, ImpostorGame, Player, RaceGame, State, Suit, Team, Timer, WordsGame,
+  Action, CardDeck, CardGame, DeckId, GameId, Grupo, ImpostorGame, Player, QuizGame, RaceGame, State, Suit, Timer, WordsGame,
 } from './types'
 
 export interface Ctx { now: number; rand: () => number }
 
-export const PISTA = 7
+export const PISTA = 14
+/** Cartas de cada naipe no baralho. Chegam sempre para haver um vencedor. */
+const POR_NAIPE = 24
+const CORRIDA_MS = 49000
 export const TURNO_S = 60
+export const LER_S = 4
+export const RESPONDER_S = 20
+/** Dificuldade de cada pergunta do quiz, por ordem. */
+export const ESCADA = [0, 0, 0, 1, 1, 1, 1, 2, 2, 2] as const
 export const MAX_NOME = 16
 export const MAX_PALAVRA = 30
 export const MAX_POR_PESSOA = 10
 export const TODOS: GameId[] = [
-  'euNunca', 'cavalos', 'istoOuAquilo', 'maisProvavel', 'trivia', 'facto', 'caos', 'palavras', 'impostor', 'surpresa',
+  'euNunca', 'cavalos', 'istoOuAquilo', 'maisProvavel', 'quiz', 'facto', 'palavras', 'impostor', 'surpresa',
 ]
-const SURPRESA: CardDeck[] = ['euNunca', 'maisProvavel', 'istoOuAquilo', 'caos', 'facto']
+const SURPRESA: CardDeck[] = ['euNunca', 'maisProvavel', 'istoOuAquilo', 'facto']
 const AVATARES = ['🦊', '🐙', '🦩', '🐸', '🦁', '🐼', '🦄', '🐧', '🦉', '🐝', '🐳', '🦖', '🐨', '🦜', '🐢', '🦔', '🐯', '🐷', '🦋', '🐺']
 
 export const initial = (): State => ({
-  screen: 'lobby', players: [], score: [0, 0], seco: false, som: true, relogio: true, nivel: 'tudo',
-  used: {}, regras: [], vote: null, timer: null, game: null, aviso: null,
+  screen: 'lobby', players: [], seco: false, som: true, relogio: true, nivel: 'tudo',
+  used: {}, vote: null, timer: null, game: null, aviso: null,
 })
 
 export function shuffle<T>(xs: readonly T[], rand: () => number): T[] {
@@ -32,14 +39,14 @@ export function shuffle<T>(xs: readonly T[], rand: () => number): T[] {
 const pick = <T,>(xs: readonly T[], rand: () => number) => xs[Math.floor(rand() * xs.length)]
 const startTimer = (s: number, now: number): Timer => ({ total: s * 1000, endsAt: now + s * 1000, left: s * 1000 })
 export const timeLeft = (t: Timer, now: number) => Math.max(0, t.endsAt === null ? t.left : t.endsAt - now)
-export const members = (s: State, team: Team) => s.players.filter(p => p.team === team)
 export const normalize = (n: string) => n.trim().replace(/\s+/g, ' ').slice(0, MAX_NOME)
 export const sameName = (a: string, b: string) => normalize(a).toLocaleLowerCase('pt') === normalize(b).toLocaleLowerCase('pt')
 
 /** Tira uma carta ainda não usada; quando o baralho acaba, recomeça. */
-function draw(s: State, deck: DeckId, rand: () => number): [State, number] {
+function draw(s: State, deck: DeckId, rand: () => number, serve?: (i: number) => boolean): [State, number] {
   let pool = Array.from({ length: deckSize[deck] }, (_, i) => i)
   if (deck === 'euNunca' && s.nivel !== 'tudo') pool = pool.filter(i => euNuncaCartas[i].nivel === s.nivel)
+  if (serve) pool = pool.filter(serve)
   let used = s.used[deck] ?? []
   let free = pool.filter(i => !used.includes(i))
   if (!free.length) {
@@ -50,21 +57,19 @@ function draw(s: State, deck: DeckId, rand: () => number): [State, number] {
   return [{ ...s, used: { ...s.used, [deck]: [...used, index] } }, index]
 }
 
-function drawCard(s: State, id: CardGame['id'], n: number, turn: number, { now, rand }: Ctx): State {
+function drawCard(s: State, id: CardGame['id'], n: number, { rand }: Ctx): State {
   const deck = id === 'surpresa' ? pick(SURPRESA, rand) : id
   const [next, index] = draw(s, deck, rand)
-  const novaRegra = deck === 'caos' && caosCartas[index].tipo === 'regra'
   return {
     ...next, screen: 'game',
-    game: { kind: 'card', id, deck, index, revealed: false, n, turn },
-    regras: novaRegra ? [...s.regras.filter(r => r !== index), index].slice(-4) : s.regras,
-    timer: deck === 'trivia' ? startTimer(15, now) : null,
+    game: { kind: 'card', id, deck, index, revealed: false, n, votes: {} },
+    timer: null,
   }
 }
 
 function newRace(rand: () => number): RaceGame {
-  // 48 cartas sem ases: 6 ficam ao lado da pista, viradas para baixo
-  const cards = shuffle(([0, 1, 2, 3] as Suit[]).flatMap(x => Array<Suit>(12).fill(x)), rand)
+  // PISTA - 1 cartas ficam ao lado da pista, viradas para baixo: fazem recuar um cavalo
+  const cards = shuffle(([0, 1, 2, 3] as Suit[]).flatMap(x => Array<Suit>(POR_NAIPE).fill(x)), rand)
   return {
     kind: 'cavalos', phase: 'apostas', bets: {}, pos: [0, 0, 0, 0], side: cards.slice(0, PISTA - 1),
     deck: cards.slice(PISTA - 1), last: null, flipped: 0, back: null, winner: null,
@@ -84,6 +89,37 @@ function raceStep(g: RaceGame): RaceGame {
     pos[back] = Math.max(0, pos[back] - 1)
   }
   return { ...g, deck, pos, last: card, flipped, back }
+}
+
+/** Tempo entre cartas para a corrida durar sempre uns 50 segundos, saia o baralho que sair. */
+export function ritmo(g: RaceGame): number {
+  let passos = POR_NAIPE * 4 - (PISTA - 1) - g.deck.length
+  for (let x = g; x.phase === 'corrida' && x.deck.length; x = raceStep(x)) passos++
+  return Math.round(Math.min(1700, Math.max(700, CORRIDA_MS / passos)))
+}
+
+function newQuiz(s: State, { rand }: Ctx): State {
+  const ordem: number[] = []
+  for (const d of ESCADA) {
+    const [nova, i] = draw(s, 'quiz', rand, x => quizCartas[x].d === d && !ordem.includes(x))
+    s = nova
+    ordem.push(i)
+  }
+  return { ...s, screen: 'game', timer: null, game: { kind: 'quiz', phase: 'pronto', ordem, n: 0, answers: {}, pontos: {}, ganhos: {} } }
+}
+
+export const valorDe = (d: number) => 100 * (d + 1)
+/** Certa: de metade ao valor inteiro, conforme a rapidez. Errada: perde metade. */
+export function pontosDe(d: number, certa: boolean, left: number): number {
+  const v = valorDe(d)
+  return certa ? Math.round((v * (0.5 + 0.5 * Math.min(1, left / (RESPONDER_S * 1000)))) / 10) * 10 : -v / 2
+}
+function fecharPergunta(s: State, g: QuizGame): State {
+  const { d, c } = quizCartas[g.ordem[g.n]]
+  const ganhos = Object.fromEntries(Object.entries(g.answers).map(([id, r]) => [id, pontosDe(d, r.o === c, r.left)]))
+  const pontos = { ...g.pontos }
+  for (const [id, x] of Object.entries(ganhos)) pontos[id] = (pontos[id] ?? 0) + x
+  return { ...s, timer: null, game: { ...g, phase: 'resposta', ganhos, pontos } }
 }
 
 export const numImpostores = (n: number) => (n >= 9 ? 2 : 1)
@@ -143,11 +179,12 @@ function start(s: State, id: GameId, ctx: Ctx): State {
     if (s.players.length < 4) return { ...s, aviso: 'O Impostor precisa de pelo menos 4 pessoas no grupo.' }
     return newImpostor(clean, ctx)
   }
+  if (id === 'quiz') return newQuiz(clean, ctx)
   if (id === 'palavras') {
     const antes = s.game?.kind === 'palavras' ? s.game : null
     return { ...clean, screen: 'game', game: novasPalavras(antes?.porPessoa, antes?.tamanho) }
   }
-  return drawCard(clean, id, 1, Math.floor(ctx.rand() * Math.max(1, s.players.length)), ctx)
+  return drawCard(clean, id, 1, ctx)
 }
 
 function next(s: State, ctx: Ctx): State {
@@ -155,12 +192,24 @@ function next(s: State, ctx: Ctx): State {
   if (!g) return s
   switch (g.kind) {
     case 'card': {
-      if (g.deck === 'maisProvavel' && !g.revealed)
-        return s.timer ? s : { ...s, timer: startTimer(3, ctx.now) }
-      if ((g.deck === 'trivia' || g.deck === 'facto') && !g.revealed)
-        return { ...s, timer: null, game: { ...g, revealed: true } }
-      return drawCard(s, g.id, g.n + 1, g.turn + 1, ctx)
+      const votou = Object.keys(g.votes).length > 0
+      if (!g.revealed && (g.deck === 'facto' || votou)) return { ...s, timer: null, game: { ...g, revealed: true } }
+      // sem votos nos telemóveis, aponta-se à moda antiga
+      if (g.deck === 'maisProvavel' && !g.revealed) return s.timer ? s : { ...s, timer: startTimer(3, ctx.now) }
+      return drawCard(s, g.id, g.n + 1, ctx)
     }
+    case 'quiz':
+      switch (g.phase) {
+        case 'pronto': return { ...s, timer: startTimer(LER_S, ctx.now), game: { ...g, phase: 'ler' } }
+        case 'ler': return { ...s, timer: startTimer(RESPONDER_S, ctx.now), game: { ...g, phase: 'pergunta' } }
+        case 'pergunta': return fecharPergunta(s, g)
+        case 'resposta':
+          return g.n + 1 < g.ordem.length
+            ? { ...s, timer: startTimer(LER_S, ctx.now), game: { ...g, phase: 'ler', n: g.n + 1, answers: {}, ganhos: {} } }
+            : { ...s, game: { ...g, phase: 'fim' } }
+        case 'fim': return start(s, 'quiz', ctx)
+      }
+      break
     case 'cavalos':
       if (g.phase === 'apostas') return { ...s, game: { ...g, phase: 'corrida' } }
       return g.phase === 'fim' ? { ...s, game: { ...newRace(ctx.rand) } } : s
@@ -207,6 +256,7 @@ function timeout(s: State, ctx: Ctx): State {
   const { game: g, timer } = s
   if (!g || !timer || timer.endsAt === null || ctx.now < timer.endsAt) return s
   if (g.kind === 'card') return { ...s, timer: null, game: { ...g, revealed: true } }
+  if (g.kind === 'quiz') return next(s, ctx)
   if (g.kind === 'palavras' && g.phase === 'turno') return endTurn(s, g, ctx)
   if (g.kind === 'impostor' && g.phase === 'discussao') return next(s, ctx)
   return { ...s, timer: null }
@@ -224,9 +274,8 @@ function step(s: State, a: Action, ctx: Ctx): State {
       if (s.players.length >= 20) return { ...s, aviso: 'O grupo está cheio (20 pessoas).' }
       const usados = s.players.map(p => p.avatar)
       const avatar = pick(AVATARES.filter(x => !usados.includes(x)), ctx.rand)
-      const team: Team = members(s, 0).length <= members(s, 1).length ? 0 : 1
       const id = `p${ctx.now.toString(36)}${Math.floor(ctx.rand() * 1e6).toString(36)}`
-      const com = { ...s, players: [...s.players, { id, name, avatar, team }] }
+      const com = { ...s, players: [...s.players, { id, name, avatar }] }
       if (g?.kind !== 'palavras' || !g.groups.length) return com
       // quem chega a meio entra no grupo mais pequeno
       const menor = g.groups.reduce((m, x, i) => (x.ids.length < g.groups[m].ids.length ? i : m), 0)
@@ -251,13 +300,9 @@ function step(s: State, a: Action, ctx: Ctx): State {
         const { [a.id]: _, ...bets } = g.bets
         return { ...rest, game: { ...g, bets } }
       }
+      if (g?.kind === 'card')
+        return { ...rest, game: { ...g, votes: Object.fromEntries(Object.entries(g.votes).filter(([de, em]) => de !== a.id && em !== a.id)) } }
       return rest
-    }
-    case 'player.team':
-      return { ...s, players: s.players.map(p => (p.id === a.id ? { ...p, team: p.team === 0 ? 1 : 0 } : p)) }
-    case 'teams.shuffle': {
-      const order = shuffle(s.players.map(p => p.id), ctx.rand)
-      return { ...s, players: s.players.map(p => ({ ...p, team: (order.indexOf(p.id) % 2) as Team })) }
     }
     case 'set': return { ...s, [a.key]: a.value }
     case 'nivel': return { ...s, nivel: a.value }
@@ -268,23 +313,31 @@ function step(s: State, a: Action, ctx: Ctx): State {
     case 'skip': {
       if (g?.kind === 'impostor') return start(s, 'impostor', ctx)
       if (g?.kind !== 'card') return s
-      const regras = g.deck === 'caos' ? s.regras.filter(r => r !== g.index) : s.regras
-      return drawCard({ ...s, regras }, g.id, g.n, g.turn, ctx)
+      return drawCard(s, g.id, g.n, ctx)
     }
     case 'reveal':
-      return g?.kind === 'card' && !g.revealed && (g.deck === 'trivia' || g.deck === 'facto') ? next({ ...s, timer: null }, ctx) : s
+      if (paused(s)) return s
+      if (g?.kind === 'quiz') return g.phase === 'pergunta' ? next(s, ctx) : s
+      return g?.kind === 'card' && !g.revealed && g.deck !== 'euNunca' ? { ...s, timer: null, game: { ...g, revealed: true } } : s
+    case 'defend':
+      return g?.kind === 'card' && g.deck === 'maisProvavel' && g.revealed ? { ...s, timer: startTimer(30, ctx.now) } : s
+    case 'card.vote': {
+      const existe = (id: string) => s.players.some(p => p.id === id)
+      if (g?.kind !== 'card' || g.revealed || !existe(a.playerId)) return s
+      const vale = g.deck === 'istoOuAquilo' ? a.to === '0' || a.to === '1' : g.deck === 'maisProvavel' && existe(a.to)
+      return vale ? { ...s, game: { ...g, votes: { ...g.votes, [a.playerId]: a.to } } } : s
+    }
+    case 'quiz.answer': {
+      if (g?.kind !== 'quiz' || g.phase !== 'pergunta' || !s.timer || paused(s) || g.answers[a.playerId]) return s
+      if (!s.players.some(p => p.id === a.playerId) || ![0, 1, 2, 3].includes(a.o)) return s
+      return { ...s, game: { ...g, answers: { ...g.answers, [a.playerId]: { o: a.o, left: timeLeft(s.timer, ctx.now) } } } }
+    }
     case 'pause': {
       const t = s.timer
       if (!t) return s
       return { ...s, timer: t.endsAt === null ? { ...t, endsAt: ctx.now + t.left } : { ...t, endsAt: null, left: timeLeft(t, ctx.now) } }
     }
     case 'timeout': return timeout(s, ctx)
-    case 'score': {
-      const score: [number, number] = [...s.score]
-      score[a.team] = Math.max(0, score[a.team] + a.delta)
-      return { ...s, score }
-    }
-    case 'regra.remove': return { ...s, regras: s.regras.filter(r => r !== a.index) }
     case 'bet': {
       if (g?.kind !== 'cavalos' || g.phase !== 'apostas' || !s.players.some(p => p.id === a.playerId)) return s
       const bets = { ...g.bets }
@@ -322,8 +375,10 @@ function step(s: State, a: Action, ctx: Ctx): State {
 
 /** Descarta jogos guardados por uma versão anterior do site. */
 export function recuperar(s: State): State {
-  const velho = s.game?.kind === 'palavras' && !Array.isArray(s.game.groups)
-  return { ...initial(), ...s, ...(velho ? { game: null, timer: null, screen: 'menu' as const } : {}) }
+  const g = s.game
+  const velho = (g?.kind === 'palavras' && !Array.isArray(g.groups)) || (g?.kind === 'cavalos' && g.side.length !== PISTA - 1)
+    || (g?.kind === 'card' && (!g.votes || !SURPRESA.includes(g.deck)))
+  return { ...initial(), ...s, vote: s.vote?.every(x => TODOS.includes(x)) ? s.vote : null, ...(velho ? { game: null, timer: null, screen: 'menu' as const } : {}) }
 }
 
 export function reduce(s: State, a: Action, ctx: Ctx): State {

@@ -21,7 +21,6 @@ const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const novaSala = () => Array.from({ length: 4 }, () => LETRAS[Math.floor(Math.random() * LETRAS.length)]).join('')
 
 const str = (x: unknown): x is string => typeof x === 'string' && x.length < 200
-const team = (x: unknown) => x === 0 || x === 1
 
 /** O que chega de um telemóvel não é de confiança: só passam ações bem formadas. */
 export function lerAcao(x: unknown): Action | null {
@@ -29,15 +28,15 @@ export function lerAcao(x: unknown): Action | null {
   const a = x as Record<string, unknown>
   const ok = (() => {
     switch (a.type) {
-      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'teams.shuffle': case 'groups.shuffle': case 'word.got': return true
+      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'word.got': case 'defend': return true
       case 'player.add': return str(a.name)
-      case 'player.remove': case 'player.team': return str(a.id)
+      case 'player.remove': return str(a.id)
       case 'set': return ['seco', 'som', 'relogio'].includes(a.key as string) && typeof a.value === 'boolean'
       case 'nivel': return ['leve', 'atrevido', 'semFiltro', 'tudo'].includes(a.value as string)
       case 'go': return a.screen === 'lobby' || a.screen === 'menu'
       case 'start': return (TODOS as unknown[]).includes(a.id)
-      case 'score': return team(a.team) && (a.delta === 1 || a.delta === -1)
-      case 'regra.remove': return Number.isInteger(a.index)
+      case 'card.vote': return str(a.playerId) && str(a.to)
+      case 'quiz.answer': return str(a.playerId) && Number.isInteger(a.o)
       case 'bet': {
         const b = a.bet as { suit?: unknown; sips?: unknown } | null
         return str(a.playerId) && (b === null || (typeof b === 'object' && [0, 1, 2, 3].includes(b.suit as number) && Number.isInteger(b.sips)))

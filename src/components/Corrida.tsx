@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Pub, PubGame } from '../engine/views'
+import type { Suit } from '../engine/types'
 import { goles } from '../engine/decks'
 import { PISTA } from '../engine/reducer'
 import { naipes } from '../lib/jogos'
@@ -8,21 +9,42 @@ import { Apostas, type Act } from './Comuns'
 
 type Jogo = Extract<PubGame, { kind: 'cavalos' }>
 
+export function useChegada(fase: Jogo['phase']) {
+  // O motor decide o vencedor na última carta; o ecrã só o diz quando ele cruza a meta.
+  const [chegou, setChegou] = useState(fase === 'fim')
+  useEffect(() => {
+    if (fase !== 'fim') return setChegou(false)
+    const id = setTimeout(() => setChegou(true), CHEGADA)
+    return () => clearTimeout(id)
+  }, [fase])
+  return chegou
+}
+
 /** Tempo que o vencedor leva a cruzar a meta depois da última carta. */
 export const CHEGADA = 1100
 
+/** O que o locutor diz quando um cavalo avança. */
+function relato(pos: number[], s: number) {
+  const nome = naipes[s].cavalo
+  const melhorDosOutros = Math.max(...pos.filter((_, i) => i !== s))
+  const avanco = pos[s] - melhorDosOutros
+  if (avanco > 0 && pos[s] >= PISTA - 3) return `${nome} já vê a meta!`
+  if (avanco === 1) return `${nome} passa para a frente!`
+  if (avanco > 1) return `${nome} está a fugir a todos!`
+  if (avanco === 0) return `${nome} apanha o primeiro!`
+  return avanco <= -4 ? `${nome} ainda não desistiu!` : `${nome} acelera!`
+}
+
 export function Cavalos({ pub, g, act }: { pub: Pub; g: Jogo; act: Act }) {
-  // O motor decide o vencedor na última carta; o ecrã só o diz quando ele cruza a meta.
-  const [chegou, setChegou] = useState(g.phase === 'fim')
-  useEffect(() => {
-    if (g.phase !== 'fim') return setChegou(false)
-    const id = setTimeout(() => setChegou(true), CHEGADA)
-    return () => clearTimeout(id)
-  }, [g.phase])
+  const chegou = useChegada(g.phase)
+  const apostaram = pub.players.filter(p => g.bets[p.id]).length
 
   if (g.phase === 'apostas') return (
     <div className="flex flex-col gap-[1.6vh]">
-      <h2 className="frase-m">Em que cavalo apostas?</h2>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+        <h2 className="frase-m">Em que cavalo apostas?</h2>
+        {pub.players.length > 0 && <p className="tv-mini rounded-xl bg-ameixa px-4 py-2 font-semibold">{apostaram === pub.players.length ? 'Já todos apostaram' : `${apostaram} de ${pub.players.length} já apostaram`}</p>}
+      </div>
       <ul className="grid grid-cols-2 gap-[1vw] lg:grid-cols-4">
         {naipes.map((n, s) => (
           <li key={n.nome} className="bloco flex items-stretch overflow-hidden" style={{ background: n.cor }}>
@@ -35,7 +57,7 @@ export function Cavalos({ pub, g, act }: { pub: Pub; g: Jogo; act: Act }) {
         ))}
       </ul>
       <div className="painel tv-mini w-full rounded-2xl px-5 py-2"><Apostas pub={pub} g={g} act={act} /></div>
-      <p className="tv-texto">Se o teu cavalo ganhar, distribuis a aposta. Se perder, {pub.seco ? 'fazes um desafio' : 'bebes a aposta'}.</p>
+      <p className="tv-texto">{pub.online.length > 0 && 'Aposta no teu telemóvel. '}Se o teu cavalo ganhar, distribuis a aposta. Se perder, {pub.seco ? 'fazes um desafio' : 'bebes a aposta'}.</p>
     </div>
   )
 
@@ -45,7 +67,7 @@ export function Cavalos({ pub, g, act }: { pub: Pub; g: Jogo; act: Act }) {
   const titulo = fim ? `${naipes[g.winner!].cavalo} ganha a corrida!`
     : g.phase === 'fim' ? 'Está quase na meta!'
     : g.back !== null ? `${naipes[g.back].cavalo} tropeça e recua!`
-    : g.last !== null ? `${naipes[g.last].cavalo} acelera!` : 'E partiram!'
+    : g.last !== null ? relato(g.pos, g.last) : 'E partiram!'
   return (
     <div className="flex flex-col gap-[1.6vh]">
       <h2 className="frase-m">{titulo}</h2>
@@ -74,6 +96,64 @@ export function Cavalos({ pub, g, act }: { pub: Pub; g: Jogo; act: Act }) {
         <p><strong className="text-amarelo">Distribuem:</strong> {lista(quem(g.winner!)) || 'ninguém apostou no vencedor'}</p>
         <p><strong className="text-rubi">{pub.seco ? 'Fazem um desafio:' : 'Bebem:'}</strong> {lista(pub.players.filter(p => g.bets[p.id] && g.bets[p.id].suit !== g.winner)) || 'ninguém'}</p>
       </div>}
+    </div>
+  )
+}
+
+/** No telemóvel de cada um: escolher o cavalo e, depois, seguir a sua corrida. */
+export function MinhaAposta({ pub, g, id, act }: { pub: Pub; g: Jogo; id: string; act: Act }) {
+  const chegou = useChegada(g.phase)
+  const b = g.bets[id]
+  if (g.phase === 'apostas') return (
+    <div className="space-y-4">
+      <h2 className="text-2xl font-semibold">Escolhe o teu cavalo</h2>
+      <div className="grid grid-cols-2 gap-3">
+        {naipes.map((n, s) => (
+          <button key={n.nome} aria-pressed={b?.suit === s} aria-label={`Apostar em ${n.cavalo}, ${n.nome}`}
+            onClick={() => act({ type: 'bet', playerId: id, bet: { suit: s as Suit, sips: b?.sips ?? 2 } })}
+            className={`overflow-hidden rounded-2xl border-4 text-ameixa transition-opacity ${b?.suit === s ? 'border-claro' : 'border-transparent'} ${b && b.suit !== s ? 'opacity-50' : ''}`} style={{ background: n.cor }}>
+            <span className="retrato block"><Cavalo naipe={s} className="mx-auto block h-24 w-auto max-w-full" /></span>
+            <span className="block px-1 py-2 font-letreiro text-xl leading-none">{n.cavalo} <span className="font-sans">{n.g}</span></span>
+          </button>
+        ))}
+      </div>
+      {b && !pub.seco && (
+        <fieldset className="space-y-2">
+          <legend className="text-lg font-semibold">Quantos goles apostas?</legend>
+          <div className="grid grid-cols-5 gap-2">
+            {[1, 2, 3, 4, 5].map(n => <button key={n} aria-pressed={b.sips === n} className={`btn min-h-14 px-0 text-xl ${b.sips === n ? 'btn-amarelo' : ''}`}
+              onClick={() => act({ type: 'bet', playerId: id, bet: { ...b, sips: n } })}>{n}</button>)}
+          </div>
+        </fieldset>
+      )}
+      <p className="text-suave">{b ? 'Aposta feita. Podes mudar até à partida.' : 'Se ganhar, distribuis a aposta. Se perder, é para ti.'}</p>
+    </div>
+  )
+  if (!b) return (
+    <div className="space-y-2">
+      <h2 className="text-2xl font-semibold">Não apostaste nesta corrida</h2>
+      <p className="text-suave">Olha para a TV e grita à vontade. Na próxima escolhes um cavalo.</p>
+    </div>
+  )
+  const n = naipes[b.suit]
+  const lugar = 1 + g.pos.filter(p => p > g.pos[b.suit]).length
+  const fim = chegou && g.winner !== null
+  const ganhou = g.winner === b.suit
+  return (
+    <div className="space-y-5 text-center">
+      <div className="overflow-hidden rounded-3xl text-ameixa" style={{ background: n.cor }}>
+        <span className="retrato block"><Cavalo naipe={b.suit} correr={!fim} className={`mx-auto block h-44 w-auto max-w-full ${fim && ganhou ? 'cv-vitoria' : ''}`} /></span>
+        <span className="block py-3 font-letreiro text-3xl leading-none">{n.cavalo}</span>
+      </div>
+      {fim
+        ? <div role="status" className="space-y-1">
+            <p className="font-letreiro text-4xl text-amarelo">{ganhou ? 'Ganhaste!' : 'Perdeste!'}</p>
+            <p className="text-xl">{pub.seco ? (ganhou ? 'Escolhe quem faz um desafio.' : 'Fazes um desafio.') : ganhou ? `Distribui ${goles(b.sips)}.` : `Bebes ${goles(b.sips)}.`}</p>
+          </div>
+        : <div className="space-y-1">
+            <p className="font-letreiro text-4xl text-amarelo">{g.phase === 'fim' ? 'Quase na meta!' : `Vai em ${lugar}.º lugar`}</p>
+            <p className="text-xl">Grita por ele!</p>
+          </div>}
     </div>
   )
 }

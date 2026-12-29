@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { initial, numImpostores, performer, PISTA, recuperar, reduce, tamanhos, TODOS } from './reducer'
-import { freezeTimer, privateView, publicView, thawTimer } from './views'
-import { impostorCartas, penalizar } from './decks'
-import type { Action, State, WordsGame, ImpostorGame, RaceGame, CardGame } from './types'
+import { initial, numImpostores, performer, PISTA, pontosDe, recuperar, reduce, ritmo, tamanhos, TODOS } from './reducer'
+import { freezeTimer, privateView, publicView, thawTimer, type PubCard } from './views'
+import { impostorCartas, quizCartas } from './decks'
+import type { Action, State, WordsGame, ImpostorGame, RaceGame, CardGame, QuizGame } from './types'
 
 function rng(seed: number) {
   return () => {
@@ -22,9 +22,9 @@ function mesa(n: number, seed = 1) {
 }
 
 describe('grupo', () => {
-  it('equilibra equipas e recusa nomes repetidos', () => {
+  it('recusa nomes repetidos', () => {
     const m = mesa(13)
-    expect(m.s.players.filter(p => p.team === 0)).toHaveLength(7)
+    expect(m.s.players).toHaveLength(13)
     m.go({ type: 'player.add', name: ' pessoa  0 ' })
     expect(m.s.players).toHaveLength(13)
     expect(m.s.aviso).toContain('Já há')
@@ -43,28 +43,71 @@ describe('cartas', () => {
     m.go({ type: 'next' })
     expect(m.s.game).toBeTruthy()
   })
-  it('trivia revela quando o tempo acaba, e não em pausa', () => {
-    const m = mesa(4)
-    m.go({ type: 'start', id: 'trivia' })
-    m.espera(5000); m.go({ type: 'pause' })
-    m.espera(60000); m.go({ type: 'timeout' })
-    expect((m.s.game as CardGame).revealed).toBe(false)
-    m.go({ type: 'pause' }); m.espera(9999); m.go({ type: 'timeout' })
-    expect((m.s.game as CardGame).revealed).toBe(false)
-    m.espera(1); m.go({ type: 'timeout' })
-    expect((m.s.game as CardGame).revealed).toBe(true)
+  it('os votos só se veem depois de revelar', () => {
+    const m = mesa(5)
+    const [a, b, c] = m.s.players.map(p => p.id)
+    m.go({ type: 'start', id: 'maisProvavel' })
+    m.go({ type: 'card.vote', playerId: a, to: b })
+    m.go({ type: 'card.vote', playerId: c, to: 'ninguem' })
+    m.go({ type: 'card.vote', playerId: 'intruso', to: b })
+    const g = () => publicView(m.s).game as PubCard
+    expect(g()).toMatchObject({ votes: {}, voted: [a], revealed: false })
+    expect(privateView(m.s, a).vote).toBe(b)
+    expect(privateView(m.s, b).vote).toBeNull()
+    m.go({ type: 'next' })
+    expect(g()).toMatchObject({ votes: { [a]: b }, revealed: true })
+    m.go({ type: 'card.vote', playerId: c, to: a })
+    expect(g().voted).toEqual([a])
+    m.go({ type: 'defend' }); m.espera(30000); m.go({ type: 'timeout' })
+    expect(m.s.timer).toBeNull()
+    m.go({ type: 'next' })
+    expect(g()).toMatchObject({ voted: [], revealed: false })
   })
-  it('saltar uma nova regra tira-a da lista', () => {
-    const m = mesa(4)
-    m.go({ type: 'start', id: 'caos' })
-    for (let i = 0; i < 60 && !m.s.regras.length; i++) m.go({ type: 'next' })
-    const r = m.s.regras[0]
-    m.go({ type: 'skip' })
-    expect(m.s.regras).not.toContain(r)
+  it('isto ou aquilo só aceita os dois lados', () => {
+    const m = mesa(3)
+    const [a, b] = m.s.players.map(p => p.id)
+    m.go({ type: 'start', id: 'istoOuAquilo' })
+    m.go({ type: 'card.vote', playerId: a, to: '1' }); m.go({ type: 'card.vote', playerId: b, to: '2' })
+    m.go({ type: 'player.remove', id: b }); m.go({ type: 'reveal' })
+    expect((m.s.game as CardGame).votes).toEqual({ [a]: '1' })
   })
-  it('sem álcool nunca fala em goles', () => {
-    expect(penalizar('Quem falhar {bebe 1}.', false)).toBe('Quem falhar bebe 1 gole.')
-    expect(penalizar('Tu {bebes 2}.', true)).toBe('Tu fazes um desafio.')
+})
+
+describe('quiz', () => {
+  it('pontos por rapidez e penalização', () => {
+    expect(pontosDe(0, true, 20000)).toBe(100)
+    expect(pontosDe(2, true, 0)).toBe(150)
+    expect(pontosDe(1, true, 10000)).toBe(150)
+    expect(pontosDe(2, false, 20000)).toBe(-150)
+  })
+  it('dez perguntas diferentes, da mais fácil à mais difícil', () => {
+    const m = mesa(3)
+    const [a, b, c] = m.s.players.map(p => p.id)
+    m.go({ type: 'start', id: 'quiz' })
+    const g = () => m.s.game as QuizGame
+    expect(new Set(g().ordem).size).toBe(10)
+    expect(g().ordem.map(i => quizCartas[i].d)).toEqual([0, 0, 0, 1, 1, 1, 1, 2, 2, 2])
+    const primeiras = g().ordem
+    m.go({ type: 'next' })
+    for (let n = 0; n < 10; n++) {
+      m.go({ type: 'quiz.answer', playerId: a, o: 0 })
+      expect(g().answers).toEqual({})
+      m.espera(4000); m.go({ type: 'timeout' })
+      expect(g().phase).toBe('pergunta')
+      const certa = quizCartas[g().ordem[n]].c
+      m.go({ type: 'quiz.answer', playerId: a, o: certa })
+      m.go({ type: 'quiz.answer', playerId: a, o: (certa + 1) % 4 })
+      m.go({ type: 'quiz.answer', playerId: b, o: (certa + 1) % 4 })
+      expect(publicView(m.s).game).toMatchObject({ answers: {}, answered: [a, b] })
+      m.espera(20000); m.go({ type: 'timeout' })
+      expect(g().phase).toBe('resposta')
+      m.go({ type: 'next' })
+    }
+    expect(g().phase).toBe('fim')
+    expect(g().pontos).toEqual({ [a]: 300 + 800 + 900, [b]: -1000 })
+    expect(g().pontos[c]).toBeUndefined()
+    m.go({ type: 'next' })
+    expect(g().ordem.some(i => primeiras.includes(i))).toBe(false)
   })
 })
 
@@ -76,7 +119,12 @@ describe('corrida de cavalos', () => {
       m.go({ type: 'bet', playerId: m.s.players[0].id, bet: { suit: 2, sips: 99 } })
       expect((m.s.game as RaceGame).bets[m.s.players[0].id].sips).toBe(5)
       m.go({ type: 'next' })
-      for (let i = 0; i < 45; i++) m.go({ type: 'race.step' })
+      const passo = ritmo(m.s.game as RaceGame)
+      expect(passo).toBeGreaterThanOrEqual(700)
+      let n = 0
+      while ((m.s.game as RaceGame).phase === 'corrida') { m.go({ type: 'race.step' }); if (++n < 5) expect(Math.abs(ritmo(m.s.game as RaceGame) - passo)).toBe(0) }
+      if (passo > 700 && passo < 1700) expect(Math.abs(n * passo - 49000)).toBeLessThan(100)
+      for (let i = 0; i < 90; i++) m.go({ type: 'race.step' })
       const g = m.s.game as RaceGame
       expect(g.phase).toBe('fim')
       expect(g.pos[g.winner!]).toBe(PISTA)
@@ -226,7 +274,7 @@ it('todos os jogos arrancam e o tempo sobrevive a relógios diferentes', () => {
     expect(m.s.screen).toBe('game')
   }
   const m = mesa(4)
-  m.go({ type: 'start', id: 'trivia' }); m.espera(4000)
+  m.go({ type: 'start', id: 'quiz' }); m.go({ type: 'next' }); m.go({ type: 'next' }); m.espera(4000)
   const noTelemovel = thawTimer(freezeTimer(publicView(m.s), m.now), 9_000_000)
-  expect(noTelemovel.timer!.endsAt).toBe(9_000_000 + 11000)
+  expect(noTelemovel.timer!.endsAt).toBe(9_000_000 + 16000)
 })

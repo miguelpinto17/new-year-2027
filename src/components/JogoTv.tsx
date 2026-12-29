@@ -1,16 +1,17 @@
-import type { Pub, PubGame } from '../engine/views'
-import type { CardGame } from '../engine/types'
+import type { Pub, PubCard, PubGame } from '../engine/views'
 import {
-  caosCartas, caosNome, desafioCartas, euNuncaCartas, factoCartas, goles, istoCartas, nivelNome, penalizar, provavelCartas, triviaCartas,
+  desafioCartas, euNuncaCartas, factoCartas, goles, nivelNome,
 } from '../engine/decks'
 import { jogos, regra, rondas } from '../lib/jogos'
 import { Cavalos } from './Corrida'
+import { QuizTv } from './Quiz'
+import { IstoTv, ProvavelTv } from './Votos'
 import { ConfigPalavras, Niveis, Qr, Temporizador, type Act } from './Comuns'
 
 type G<K> = Extract<PubGame, { kind: K }>
 const Centro = ({ children }: { children: React.ReactNode }) => <div className="flex flex-col items-start gap-[3.2vh]">{children}</div>
 
-function Carta({ pub, g, act }: { pub: Pub; g: CardGame; act: Act }) {
+function Carta({ pub, g, act }: { pub: Pub; g: PubCard; act: Act }) {
   const { index: i, revealed } = g
   let corpo: React.ReactNode
   let titulo = jogos[g.deck].nome
@@ -18,38 +19,9 @@ function Carta({ pub, g, act }: { pub: Pub; g: CardGame; act: Act }) {
     const c = euNuncaCartas[i]
     titulo += `, ${nivelNome[c.nivel].toLowerCase()}`
     corpo = <p className="frase">Eu nunca {c.texto}</p>
-  } else if (g.deck === 'istoOuAquilo') {
-    const [a, b] = istoCartas[i]
-    corpo = (
-      <div className="grid w-full grid-cols-1 items-stretch gap-[2vw] sm:grid-cols-2">
-        <p className="frase-m grid min-h-[34vh] place-items-center bloco bg-amarelo p-[2.5vw] text-center">{a}</p>
-        <p className="frase-m grid min-h-[34vh] place-items-center bloco bg-ciano p-[2.5vw] text-center">{b}</p>
-      </div>
-    )
-  } else if (g.deck === 'maisProvavel') {
-    corpo = <>
-      <p className="frase">Quem é mais provável {provavelCartas[i]}?</p>
-      {pub.timer && <Temporizador pub={pub} className="tv-texto w-full max-w-xl" />}
-      {revealed && <p className="titulo text-[clamp(2.5rem,7vw,7rem)] leading-none text-amarelo">Apontem!</p>}
-    </>
-  } else if (g.deck === 'trivia') {
-    const c = triviaCartas[i]
-    corpo = <>
-      <p className="frase-m">{c.p}</p>
-      <ol className="grid w-full gap-[1.4vh] sm:grid-cols-2 sm:gap-x-[1.6vw]">
-        {c.o.map((o, n) => {
-          const certa = revealed && n === c.c
-          return (
-            <li key={o} className={`bloco tv-texto flex items-center gap-4 px-[1.4vw] py-[1.8vh] font-bold ${revealed && !certa ? 'opacity-30' : ''}`} style={{ background: ['#ffe600', '#00d9ff', '#ff9a1f', '#b6f500'][n] }}>
-              <span className="font-letreiro text-[1.7em] leading-none">{n + 1}</span>
-              <span className="flex-1">{o}</span>{certa && <span className="rounded-xl bg-ameixa px-[0.7em] py-[0.2em] text-claro">Certa</span>}
-            </li>
-          )
-        })}
-      </ol>
-      {pub.timer ? <Temporizador pub={pub} className="tv-texto w-full" /> : null}
-    </>
-  } else if (g.deck === 'facto') {
+  } else if (g.deck === 'istoOuAquilo') corpo = <IstoTv pub={pub} g={g} />
+  else if (g.deck === 'maisProvavel') corpo = <ProvavelTv pub={pub} g={g} />
+  else {
     const c = factoCartas[i]
     corpo = <>
       <p className={revealed ? 'frase-m' : 'frase'}>{c.t}</p>
@@ -58,23 +30,16 @@ function Carta({ pub, g, act }: { pub: Pub; g: CardGame; act: Act }) {
         <p className="tv-texto max-w-[60ch]">{c.e}</p>
       </div>}
     </>
-  } else {
-    const c = caosCartas[i]
-    const quem = pub.players.length ? pub.players[g.turn % pub.players.length] : null
-    titulo = caosNome[c.tipo]
-    corpo = <>
-      {quem && <p className="tv-texto">{quem.avatar} {quem.name} tira a carta</p>}
-      <p className="frase">{(pub.seco && c.seco) || penalizar(c.texto, pub.seco)}</p>
-    </>
   }
   const texto = regra(g.deck, pub.seco)
-  const mostraRegra = texto && (g.deck !== 'trivia' && g.deck !== 'facto' || revealed)
+  const comVotos = g.revealed && g.voted.length > 0
+  const mostraRegra = g.deck === 'facto' ? revealed : !comVotos
   return (
     <div className="space-y-[3.2vh]">
       <p className="tv-texto font-semibold">{titulo}</p>
       <div key={`${g.deck}-${g.n}-${i}`} className="vira space-y-[3.2vh]">{corpo}</div>
       {mostraRegra && <p className="regra tv-texto max-w-[60ch]">{texto}</p>}
-      {pub.seco && g.deck !== 'istoOuAquilo' && <p className="tv-texto text-amarelo">Desafio: {desafioCartas[(i * 7 + g.n) % desafioCartas.length]}</p>}
+      {pub.seco && (g.deck !== 'istoOuAquilo' || comVotos) && <p className="tv-texto text-amarelo">Desafio: {desafioCartas[(i * 7 + g.n) % desafioCartas.length]}</p>}
       {g.id === 'euNunca' && <div className="tv-mini"><Niveis pub={pub} act={act} /></div>}
     </div>
   )
@@ -129,7 +94,7 @@ function Palavras({ pub, g, room, act }: { pub: Pub; g: G<'palavras'>; room: str
       <p className="tv-texto text-suave">Os nomes estão pela ordem em que cada um explica. Começa o Grupo 1.</p>
       <ol className="vira grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,13em),1fr))] gap-[1.2vw] tv-texto" key={g.groups.map(x => x.ids.join()).join()}>
         {g.groups.map((x, i) => (
-          <li key={i} className="bloco px-[1.2vw] py-[1.8vh]" style={{ background: Object.values(jogos)[(i * 3 + 4) % 10].cor }}>
+          <li key={i} className="bloco px-[1.2vw] py-[1.8vh]" style={{ background: Object.values(jogos)[(i * 2 + 4) % 9].cor }}>
             <h3 className="font-letreiro text-[1.5em] leading-tight">Grupo {i + 1}</h3>
             <ol className="mt-1 list-inside list-decimal font-semibold marker:font-normal">{x.ids.map(id => <li key={id}>{pessoa(id)?.avatar} {pessoa(id)?.name}</li>)}</ol>
           </li>
@@ -221,6 +186,7 @@ export function JogoTv({ pub, act, room }: { pub: Pub; act: Act; room: string })
   const g = pub.game
   if (!g) return null
   if (g.kind === 'card') return <Carta pub={pub} g={g} act={act} />
+  if (g.kind === 'quiz') return <QuizTv pub={pub} g={g} room={room} />
   if (g.kind === 'cavalos') return <Cavalos pub={pub} g={g} act={act} />
   if (g.kind === 'palavras') return <Palavras pub={pub} g={g} room={room} act={act} />
   return <Impostor pub={pub} g={g} room={room} />

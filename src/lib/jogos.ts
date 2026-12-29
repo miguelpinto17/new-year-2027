@@ -5,19 +5,16 @@ import type { Pub } from '../engine/views'
 
 export const jogos: Record<GameId, { nome: string; desc: string; tempo: string; cor: string; telemoveis?: boolean }> = {
   euNunca: { nome: 'Eu Nunca', desc: 'Quem já fez, bebe', tempo: 'à vontade', cor: '#ff5fae' },
-  cavalos: { nome: 'Corrida de Cavalos', desc: 'Aposta num naipe e grita por ele', tempo: '5 min', cor: '#ff6f52' },
-  istoOuAquilo: { nome: 'Isto ou Aquilo', desc: 'Escolhe um lado da sala. A minoria bebe', tempo: 'à vontade', cor: '#ff9a1f' },
-  maisProvavel: { nome: 'Mais Provável', desc: 'Todos apontam ao mesmo tempo', tempo: 'à vontade', cor: '#ffbf1f' },
-  trivia: { nome: 'Trivia Relâmpago', desc: '15 segundos, dedos no ar', tempo: '10 min', cor: '#ffe600' },
+  cavalos: { nome: 'Corrida de Cavalos', desc: 'Escolhe o teu cavalo e grita', tempo: '5 min', cor: '#ff6f52', telemoveis: true },
+  istoOuAquilo: { nome: 'Isto ou Aquilo', desc: 'Escolhe um lado. A minoria bebe', tempo: 'à vontade', cor: '#ff9a1f', telemoveis: true },
+  maisProvavel: { nome: 'Mais Provável', desc: 'Vota em quem merece', tempo: 'à vontade', cor: '#ffbf1f', telemoveis: true },
+  quiz: { nome: 'Quem Sabe, Sabe', desc: 'Dez perguntas, a contar pontos', tempo: '8 min', cor: '#ffe600', telemoveis: true },
   facto: { nome: 'Facto ou Treta?', desc: 'Polegar para cima ou para baixo', tempo: '10 min', cor: '#b6f500' },
-  caos: { nome: 'Carta do Caos', desc: 'Regras, desafios e cascatas', tempo: 'à vontade', cor: '#2ee88a' },
   palavras: { nome: 'Jogo das Palavras', desc: 'Descrever, mímica e uma só palavra', tempo: '30 min', cor: '#00d9ff', telemoveis: true },
   impostor: { nome: 'Impostor', desc: 'Alguém não sabe a palavra', tempo: '5 min', cor: '#6cb4ff', telemoveis: true },
   surpresa: { nome: 'Surpresa', desc: 'Cartas de vários jogos, sem escolher', tempo: 'à vontade', cor: '#b98aff' },
 }
 
-export const equipas = ['Roxos', 'Cianos'] as const
-export const corEquipa = ['text-roxo', 'text-ciano'] as const
 export const rondas = [
   { nome: 'Descrever', regra: 'Explica por palavras tuas, sem dizer a palavra nem partes dela.' },
   { nome: 'Mímica', regra: 'Só gestos. Nem uma palavra, nem um som.' },
@@ -34,15 +31,13 @@ const p = (n: number, seco: boolean) => (seco ? 'faz o desafio' : `bebe ${goles(
 export function regra(deck: CardDeck, seco: boolean): string {
   switch (deck) {
     case 'euNunca': return `Quem já fez ${p(1, seco)}.`
-    case 'istoOuAquilo': return `Cada um vai para um lado da sala. A minoria ${p(1, seco)}. Em empate, perdem todos.`
-    case 'maisProvavel': return `O mais apontado ${p(2, seco)} e pode defender-se.`
-    case 'trivia': return `Quem errar ${p(1, seco)}. O último a acertar também. Se todos acertarem, quem tem o comando escolhe.`
+    case 'istoOuAquilo': return `Escolhe no telemóvel, ou vai para um lado da sala. A minoria ${p(1, seco)}.`
+    case 'maisProvavel': return `Vota no telemóvel, ou apontem todos ao mesmo tempo. O mais votado ${p(2, seco)} e pode defender-se.`
     case 'facto': return `Quem errar ${p(1, seco)}.`
-    case 'caos': return ''
   }
 }
 
-export interface Controlo { label: string; action: Action; key: string; tecla: string; tipo?: 'principal' | 'equipa0' | 'equipa1' }
+export interface Controlo { label: string; action: Action; key: string; tecla: string; tipo?: 'principal' }
 const c = (label: string, action: Action, key: string, tecla = key.toUpperCase(), tipo?: Controlo['tipo']): Controlo => ({ label, action, key, tecla, tipo })
 const seguinte = (label: string) => c(label, { type: 'next' }, ' ', 'Espaço', 'principal')
 
@@ -57,16 +52,22 @@ export function controlos(s: Pub): Controlo[] {
   const g = s.game
   const menu = c('Menu', { type: 'go', screen: 'menu' }, 'm')
   if (!g) return [menu]
-  const pausa = s.timer && (g.kind !== 'card' || g.deck === 'trivia')
+  const pausa = s.timer && g.kind !== 'card'
     ? [c(paused(s) ? 'Continuar' : 'Pausa', { type: 'pause' }, 'p', 'P', paused(s) ? 'principal' : undefined)] : []
   if (g.kind === 'card') {
     const saltar = c('Saltar', { type: 'skip' }, 's')
-    if (g.deck === 'maisProvavel' && !g.revealed) return s.timer ? [menu] : [seguinte('3, 2, 1, apontem!'), saltar, menu]
-    if ((g.deck === 'trivia' || g.deck === 'facto') && !g.revealed)
-      return [...(paused(s) ? pausa : [seguinte('Revelar'), ...pausa]), saltar, menu]
-    const pontos = g.deck === 'trivia' ? ([0, 1] as const).map(t =>
-      c(`+1 ${equipas[t]}`, { type: 'score', team: t, delta: 1 }, String(t + 1), String(t + 1), t ? 'equipa1' : 'equipa0')) : []
-    return [seguinte('Próxima carta'), ...pontos, ...(g.revealed ? [] : [saltar]), menu]
+    const votos = g.voted.length > 0
+    if (g.deck === 'maisProvavel' && !g.revealed) return s.timer ? [menu] : [seguinte(votos ? 'Mostrar os votos' : '3, 2, 1, apontem!'), saltar, menu]
+    if (g.deck === 'facto' && !g.revealed) return [seguinte('Revelar'), saltar, menu]
+    if (g.deck === 'istoOuAquilo' && !g.revealed && votos) return [seguinte('Mostrar as escolhas'), saltar, menu]
+    const defesa = g.deck === 'maisProvavel' && !s.timer ? [c('Defesa, 30 segundos', { type: 'defend' }, 'd')] : []
+    return [seguinte('Próxima carta'), ...defesa, ...(g.revealed ? [] : [saltar]), menu]
+  }
+  if (g.kind === 'quiz') {
+    if (paused(s)) return [...pausa, menu]
+    if (g.phase === 'ler') return [...pausa, menu]
+    const label = { pronto: 'Começar o quiz', pergunta: 'Fechar respostas', resposta: g.n + 1 < g.total ? 'Próxima pergunta' : 'Ver quem ganhou', fim: 'Jogar outra vez' }[g.phase]
+    return [seguinte(label), ...pausa, menu]
   }
   if (g.kind === 'cavalos') {
     if (g.phase === 'corrida') return [menu]

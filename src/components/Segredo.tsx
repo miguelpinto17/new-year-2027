@@ -3,6 +3,10 @@ import type { Priv, Pub } from '../engine/views'
 import { rondas } from '../lib/jogos'
 import { vibrar } from '../lib/util'
 import { Temporizador, type Act } from './Comuns'
+import { MinhaAposta } from './Corrida'
+import { Parado } from './Parado'
+import { QuizTelemovel } from './Quiz'
+import { Votar } from './Votos'
 
 const EXEMPLOS = ['Cristiano Ronaldo', 'Aspirador', 'Titanic', 'Sogra', 'Francesinha', 'Dentista', 'Karaoke', 'Pinguim', 'Lua de mel', 'Elevador']
 
@@ -94,6 +98,7 @@ export function Segredo({ pub, priv, act }: { pub: Pub; priv: Priv; act: Act }) 
         <h2 className="text-2xl font-semibold">{!aJogar ? 'Olha para a TV' : meu === g.at ? 'Adivinha tu!' : `Joga o Grupo ${g.at + 1}`}</h2>
         {aJogar && <p className="text-lg">Explica {g.performer!.name}. {meu === g.at ? 'Diz tudo o que te vier à cabeça.' : 'Os outros grupos não podem ajudar.'}</p>}
         {meu >= 0 && <p className="text-suave">Estás no Grupo {meu + 1}.</p>}
+        {(!aJogar || meu !== g.at) && <div className="pt-3"><Parado pub={pub} id={priv.id} /></div>}
       </div>
     )
   }
@@ -102,10 +107,13 @@ export function Segredo({ pub, priv, act }: { pub: Pub; priv: Priv; act: Act }) 
     if (g.phase === 'revelado') return <h2 className="text-2xl font-semibold">Olha para a TV</h2>
     return <VerPapel key={`${priv.id}-${g.order.join()}`} priv={priv} act={act} />
   }
+  if (g?.kind === 'quiz') return <QuizTelemovel pub={pub} g={g} priv={priv} act={act} />
+  if (g?.kind === 'card' && (g.deck === 'istoOuAquilo' || g.deck === 'maisProvavel')) return <Votar pub={pub} g={g} priv={priv} act={act} />
+  if (g?.kind === 'cavalos') return <MinhaAposta pub={pub} g={g} id={priv.id} act={act} />
   return (
-    <div className="space-y-2">
-      <h2 className="text-2xl font-semibold">Olha para a TV</h2>
-      <p className="text-suave">Este jogo é em voz alta. O telemóvel volta a ser preciso no Jogo das Palavras e no Impostor.</p>
+    <div className="space-y-5">
+      <h2 className="text-2xl font-semibold">{g ? 'Este joga-se em voz alta' : 'Estás dentro. O jogo começa na TV'}</h2>
+      <Parado pub={pub} id={priv.id} />
     </div>
   )
 }

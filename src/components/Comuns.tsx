@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { MAX_POR_PESSOA, tamanhos, timeLeft } from '../engine/reducer'
-import type { Action, Player, Suit, Team } from '../engine/types'
+import type { Action, Player, Suit } from '../engine/types'
 import type { Pub, PubGame } from '../engine/views'
 import { nivelNome } from '../engine/decks'
-import { controlos, corEquipa, equipas, naipes } from '../lib/jogos'
+import { controlos, naipes } from '../lib/jogos'
 import { useTick } from '../lib/util'
 import type { Papel } from '../net/protocol'
 
@@ -44,27 +44,12 @@ export function Temporizador({ pub, className = '' }: { pub: Pub; className?: st
   )
 }
 
-export function Pontos({ pub, act }: { pub: Pub; act?: Act }) {
-  return (
-    <div className="flex items-center gap-5">
-      {([0, 1] as Team[]).map(t => (
-        <div key={t} className="flex items-center gap-2">
-          <span className={`font-semibold ${corEquipa[t]}`}>{equipas[t]}</span>
-          {act && <button className="btn px-3" aria-label={`Tirar um ponto aos ${equipas[t]}`} onClick={() => act({ type: 'score', team: t, delta: -1 })}>−</button>}
-          <span className="text-[1.5em] font-bold leading-none tabular-nums">{pub.score[t]}</span>
-          {act && <button className="btn px-3" aria-label={`Dar um ponto aos ${equipas[t]}`} onClick={() => act({ type: 'score', team: t, delta: 1 })}>+</button>}
-        </div>
-      ))}
-    </div>
-  )
-}
-
 export function Botoes({ pub, act, tv }: { pub: Pub; act: Act; tv?: boolean }) {
   return (
     <div className={tv ? 'tv-mini flex flex-wrap items-center gap-3' : 'grid grid-cols-2 gap-3'}>
       {controlos(pub).map(c => (
         <button key={c.key} onClick={e => { if (tv && e.detail) e.currentTarget.blur(); act(c.action) }}
-          className={`btn ${c.tipo === 'principal' ? `btn-amarelo ${tv ? '' : 'col-span-2 min-h-24 text-2xl'}` : tv ? '' : 'min-h-14 text-lg'} ${c.tipo === 'equipa0' ? 'border-roxo!' : c.tipo === 'equipa1' ? 'border-ciano!' : ''}`}>
+          className={`btn ${c.tipo === 'principal' ? `btn-amarelo ${tv ? '' : 'col-span-2 min-h-24 text-2xl'}` : tv ? '' : 'min-h-14 text-lg'}`}>
           {c.label}
           {tv && <kbd className={`rounded-md border px-1.5 py-0.5 font-sans text-sm font-normal ${c.tipo === 'principal' ? 'border-ameixa/50' : 'border-claro/30 text-suave'}`}>{c.tecla}</kbd>}
         </button>
@@ -76,10 +61,9 @@ export function Botoes({ pub, act, tv }: { pub: Pub; act: Act; tv?: boolean }) {
 export function Grupo({ pub, act }: { pub: Pub; act: Act }) {
   const [nome, setNome] = useState('')
   const linha = (p: Player) => (
-    <li key={p.id} className="flex items-center gap-2 py-0.5">
+    <li key={p.id} className="flex break-inside-avoid items-center gap-2 py-0.5">
       <span aria-hidden="true">{p.avatar}</span>
       <span className="min-w-0 flex-1 truncate">{p.name}{pub.online.includes(p.id) && <span className="ml-2 text-sm text-suave">no telemóvel</span>}</span>
-      <button className="min-h-9 rounded-lg px-2 text-sm text-suave hover:text-claro" onClick={() => act({ type: 'player.team', id: p.id })} aria-label={`Passar ${p.name} para os ${equipas[p.team === 0 ? 1 : 0]}`}>Trocar</button>
       <button className="min-h-9 min-w-9 rounded-lg text-xl text-suave hover:text-rubi" onClick={() => act({ type: 'player.remove', id: p.id })} aria-label={`Tirar ${p.name} do grupo`}>×</button>
     </li>
   )
@@ -91,18 +75,11 @@ export function Grupo({ pub, act }: { pub: Pub; act: Act }) {
         <button className="btn" disabled={!nome.trim()}>Juntar</button>
       </form>
       {pub.players.length === 0
-        ? <p className="text-suave">Junta os nomes do grupo. As equipas formam-se sozinhas.</p>
-        : <>
-            <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-              {([0, 1] as Team[]).map(t => (
-                <section key={t}>
-                  <h3 className={`mb-1 font-semibold ${corEquipa[t]}`}>{equipas[t]} ({pub.players.filter(p => p.team === t).length})</h3>
-                  <ul>{pub.players.filter(p => p.team === t).map(linha)}</ul>
-                </section>
-              ))}
-            </div>
-            <button className="btn" onClick={() => act({ type: 'teams.shuffle' })}>Sortear equipas</button>
-          </>}
+        ? <p className="text-suave">Junta os nomes do grupo.</p>
+        : <section>
+            <h3 className="mb-1 font-semibold">{pub.players.length === 1 ? '1 pessoa' : `${pub.players.length} pessoas`}</h3>
+            <ul className="gap-x-8 sm:columns-2">{pub.players.map(linha)}</ul>
+          </section>}
     </div>
   )
 }

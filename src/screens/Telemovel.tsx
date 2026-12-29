@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { TODOS } from '../engine/reducer'
-import { caosCartas, euNuncaCartas, factoCartas, istoCartas, penalizar, provavelCartas, triviaCartas } from '../engine/decks'
+import { euNuncaCartas, factoCartas, istoCartas, provavelCartas } from '../engine/decks'
 import { jogos, naipes } from '../lib/jogos'
 import { ler, guardar, useEcraLigado, vibrar } from '../lib/util'
 import type { Priv, Pub } from '../engine/views'
 import type { Action, CardGame } from '../engine/types'
 import type { Papel } from '../net/protocol'
 import { useClient } from '../net/useClient'
-import { Apostas, Botoes, ConfigPalavras, Grupo, Niveis, Opcoes, Pontos, Temporizador, type Act } from '../components/Comuns'
+import { Apostas, Botoes, ConfigPalavras, Grupo, Niveis, Opcoes, Temporizador, type Act } from '../components/Comuns'
 import { DeMaoEmMao, Segredo } from '../components/Segredo'
 import { RelogioPequeno } from '../components/Relogio'
 
@@ -35,19 +35,17 @@ function Eu({ pub, priv, act, entrar, erro }: { pub: Pub; priv: Priv | null; act
   return priv ? <Segredo pub={pub} priv={priv} act={act} /> : <Entrar pub={pub} entrar={entrar} erro={erro} />
 }
 
-function resumo(g: CardGame, seco: boolean) {
+function resumo(g: CardGame) {
   const i = g.index
   switch (g.deck) {
     case 'euNunca': return `Eu nunca ${euNuncaCartas[i].texto}`
     case 'istoOuAquilo': return istoCartas[i].join(' ou ')
     case 'maisProvavel': return `Quem é mais provável ${provavelCartas[i]}?`
-    case 'trivia': return triviaCartas[i].p
     case 'facto': return factoCartas[i].t
-    case 'caos': return (seco && caosCartas[i].seco) || penalizar(caosCartas[i].texto, seco)
   }
 }
 
-function Comandar({ pub, act, peek, espreitar }: { pub: Pub; act: Act; peek: Priv | null; espreitar: (id: string | null) => void }) {
+function Comandar({ pub, act, priv, peek, espreitar }: { pub: Pub; act: Act; priv: Priv | null; peek: Priv | null; espreitar: (id: string | null) => void }) {
   const [quem, setQuem] = useState<string | null>(null)
   const g = pub.game
   const escolher = (id: string | null) => { setQuem(id); espreitar(id) }
@@ -59,9 +57,12 @@ function Comandar({ pub, act, peek, espreitar }: { pub: Pub; act: Act; peek: Pri
     </ul>
   )
   if (!g) return <Grupo pub={pub} act={act} />
+  // quem comanda também joga: vota e responde aqui mesmo, sem trocar de separador
+  if (priv && (g.kind === 'quiz' || (g.kind === 'card' && (g.deck === 'istoOuAquilo' || g.deck === 'maisProvavel')))) return <Segredo pub={pub} priv={priv} act={act} />
+  if (g.kind === 'quiz') return <div className="space-y-4"><p className="text-lg">O quiz está na TV. Para também responderes, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
   if (g.kind === 'card') return (
     <div className="space-y-5">
-      <p className="text-xl font-semibold leading-snug">{resumo(g, pub.seco)}</p>
+      <p className="text-xl font-semibold leading-snug">{resumo(g)}</p>
       <Temporizador pub={pub} />
       {g.id === 'euNunca' && <Niveis pub={pub} act={act} />}
     </div>
@@ -95,6 +96,7 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
   const comando = papel === 'comando'
   if (!autorizado) return <main className="grid min-h-dvh place-items-center p-6 text-center"><p role="status" className="max-w-sm text-xl">Já há um telemóvel com o comando. Aceita a troca na TV para ficares com ele.</p></main>
   const chamada = eu && ((pub.game?.kind === 'palavras' && ((pub.game.phase === 'escrever' && !pub.game.submitted.includes(eu.id)) || (['pronto', 'turno'].includes(pub.game.phase) && pub.game.performer?.id === eu.id)))
+    || (pub.game?.kind === 'cavalos' && pub.game.phase === 'apostas' && !pub.game.bets[eu.id])
     || (pub.game?.kind === 'impostor' && pub.game.phase === 'ver' && !pub.game.seen.includes(eu.id)))
 
   return (
@@ -114,8 +116,8 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
       )}
       <main className="flex-1 px-4 py-3">
         {!comando || aba === 'eu' ? <Eu pub={pub} priv={priv} act={act} entrar={entrar} erro={erro} />
-          : aba === 'grupo' ? <div className="space-y-7"><Pontos pub={pub} act={act} /><Grupo pub={pub} act={act} /><Opcoes pub={pub} act={act} /></div>
-          : <Comandar pub={pub} act={act} peek={peek} espreitar={espreitar} />}
+          : aba === 'grupo' ? <div className="space-y-7"><Grupo pub={pub} act={act} /><Opcoes pub={pub} act={act} /></div>
+          : <Comandar pub={pub} act={act} priv={priv} peek={peek} espreitar={espreitar} />}
       </main>
       {comando && aba === 'comando' && (
         <footer className="sticky bottom-0 border-t-4 border-rosa bg-ameixa px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
