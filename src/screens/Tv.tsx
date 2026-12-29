@@ -82,14 +82,14 @@ function useSons(pub: Pub) {
   }, [pub.timer])
 }
 
-function Lobby({ pub, act }: { pub: Pub; act: Act }) {
+function Lobby({ pub, act, comando }: { pub: Pub; act: Act; comando: boolean }) {
   return (
     <div className="grid items-center gap-x-[4vw] gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       <RelogioGrande className="mx-auto w-[min(62vh,86vw)] text-[clamp(1rem,min(1.7vw,3vh),2rem)]" />
       <div className="space-y-[3vh]">
         <h1 className="titulo text-[clamp(2.6rem,5.2vw,7rem)] leading-none">NYE Party Hub</h1>
         <div className="painel space-y-[1.8vh] p-[clamp(1.1rem,min(2vw,3vh),2.2rem)]">
-          <Grupo pub={pub} act={act} />
+          <Grupo pub={pub} act={act} tirar={!comando} />
           <Opcoes pub={pub} act={act} />
         </div>
       </div>
@@ -223,7 +223,7 @@ export function Tv() {
         </header>
       )}
       <main className={`flex flex-1 flex-col justify-center ${pub.screen === 'menu' && !interrompido ? '' : 'py-[2vh]'}`}>
-        {pub.screen === 'lobby' && <Lobby pub={pub} act={act} />}
+        {pub.screen === 'lobby' && <Lobby pub={pub} act={act} comando={comando} />}
         {pub.desafio && <DesafioTv pub={pub} d={pub.desafio} />}
         {pub.duelo && <DueloTv pub={pub} d={pub.duelo} />}
         {!interrompido && pub.screen === 'menu' && <Menu pub={pub} act={act} />}

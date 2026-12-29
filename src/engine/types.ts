@@ -101,6 +101,8 @@ export type Action =
   | { type: 'player.add'; name: string }
   | { type: 'player.avatar'; playerId: string; avatar: string }
   | { type: 'player.remove'; id: string }
+  /** apaga pessoas, pontos e frases; as opções ficam */
+  | { type: 'zerar' }
   | { type: 'set'; key: 'seco' | 'som' | 'relogio' | 'duelos' | 'desafiar'; value: boolean }
   | { type: 'nivel'; value: Nivel | 'tudo' }
   | { type: 'go'; screen: 'lobby' | 'menu' }

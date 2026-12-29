@@ -7,7 +7,7 @@ import type { Priv, Pub } from '../engine/views'
 import type { Action, CardGame } from '../engine/types'
 import type { Papel } from '../net/protocol'
 import { useClient } from '../net/useClient'
-import { Apostas, Botoes, ConfigPalavras, Grupo, Niveis, Opcoes, Temporizador, type Act } from '../components/Comuns'
+import { ApagarTudo, Apostas, Botoes, ConfigPalavras, Grupo, Niveis, Opcoes, Temporizador, type Act } from '../components/Comuns'
 import { DeMaoEmMao, Segredo } from '../components/Segredo'
 import { DueloTelemovel } from '../components/Duelo'
 import { Desafiar, DesafioTelemovel } from '../components/Desafio'
@@ -134,7 +134,7 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
           : pub.duelo && priv ? <DueloTelemovel key={`${pub.duelo.id}-${pub.duelo.fase}`} pub={pub} d={pub.duelo} id={priv.id} act={act} toques={toques} />
           : pub.duelo && aba === 'comando' && comando ? <p className="text-lg">Há um duelo na TV.</p>
           : !comando || aba === 'eu' ? <Eu pub={pub} priv={priv} act={act} entrar={entrar} erro={erro} />
-          : aba === 'grupo' ? <div className="space-y-7"><Grupo pub={pub} act={act} /><Opcoes pub={pub} act={act} /></div>
+          : aba === 'grupo' ? <div className="space-y-7"><Grupo pub={pub} act={act} /><Opcoes pub={pub} act={act} /><ApagarTudo act={act} /></div>
           : <div className="space-y-5">{chamada && <button className="btn min-h-16 w-full border-4 border-ciano text-lg" onClick={() => setAba('eu')}>Falta a tua parte neste jogo</button>}<Comandar pub={pub} act={act} priv={priv} peek={peek} espreitar={espreitar} /></div>}
       </main>
       {priv && eu && <Desafiar pub={pub} priv={priv} act={act} pode={!ocupado && !pub.duelo && !pub.desafio && (!comando || aba !== 'grupo')} />}

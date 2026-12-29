@@ -58,6 +58,8 @@ No telemóvel, os seis emojis ao fundo do ecrã voam na TV com o nome de quem os
 
 **Caixa de frases:** o Eu Nunca, o Mais Provável e a Surpresa começam com 1 minuto para toda a gente escrever frases no telemóvel (até 3 à espera por jogo). Saem a meio das outras, uma só vez e sem dizer quem as escreveu. Quem comanda pode começar logo ou saltar uma frase. Sem telemóveis ligados, o jogo começa logo na primeira carta.
 
+**Quem cria e quem apaga:** as salas só se criam no PC; um telemóvel só entra com o código. Enquanto um telemóvel comanda, só ele tira pessoas ou começa do zero (separador Grupo). No PC, com passe guardada, começar do zero também a pede.
+
 **Emoji de cada um:** toca-se no emoji, no topo do telemóvel, para o trocar. Não há dois iguais.
 
 **Isto ou Aquilo e Mais Provável:** cada um vota no seu telemóvel. Os votos só aparecem quando todos os telemóveis ligados votarem, ou quando alguém carregar em Mostrar.

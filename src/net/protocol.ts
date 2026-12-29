@@ -38,7 +38,7 @@ export function lerAcao(x: unknown): Action | null {
   const a = x as Record<string, unknown>
   const ok = (() => {
     switch (a.type) {
-      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'word.got': case 'defend': case 'premios': case 'duelo': case 'duelo.sair': case 'desafio.sair': return true
+      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'word.got': case 'defend': case 'premios': case 'duelo': case 'duelo.sair': case 'desafio.sair': case 'zerar': return true
       case 'player.add': return str(a.name)
       case 'player.avatar': return str(a.playerId) && str(a.avatar)
       case 'player.remove': return str(a.id)

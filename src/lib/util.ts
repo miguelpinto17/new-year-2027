@@ -73,3 +73,6 @@ export function useHash() {
   }, [])
   return h.replace(/^#\/?/, '')
 }
+
+/** Um telemóvel ou tablet só entra em salas; quem as cria é o PC ligado à TV. */
+export const eTelemovel = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || matchMedia('(hover: none) and (pointer: coarse)').matches

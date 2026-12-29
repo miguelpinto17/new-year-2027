@@ -15,6 +15,9 @@ interface Guardado { room: string; state: State; claims: Record<string, string>;
 interface Ligacao { conn: Canal; papel: Papel; token: string; peek: string | null; visto: number; reagiu?: number }
 
 export const haMesaGuardada = () => ler<Guardado>(CHAVE) !== null
+/** Com passe, só quem a sabe apaga a sala. */
+export const podeApagarMesa = (tentativa: string) => { const p = ler<Guardado>(CHAVE)?.passe; return !p || limparPasse(tentativa) === p }
+export const temPasseGuardada = () => !!ler<Guardado>(CHAVE)?.passe
 export const apagarMesa = () => { try { localStorage.removeItem(CHAVE) } catch { /* nada a apagar */ } }
 
 /** O PC é a única fonte de verdade: guarda o estado e responde aos telemóveis. */

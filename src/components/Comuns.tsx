@@ -58,13 +58,14 @@ export function Botoes({ pub, act, tv }: { pub: Pub; act: Act; tv?: boolean }) {
   )
 }
 
-export function Grupo({ pub, act }: { pub: Pub; act: Act }) {
+/** tirar: com um telemóvel a comandar, só ele tira pessoas; a TV deixa de mostrar os botões. */
+export function Grupo({ pub, act, tirar = true }: { pub: Pub; act: Act; tirar?: boolean }) {
   const [nome, setNome] = useState('')
   const linha = (p: Player) => (
-    <li key={p.id} className="flex break-inside-avoid items-center gap-2 py-0.5 lg:py-0">
+    <li key={p.id} className="flex break-inside-avoid items-center gap-2 min-h-9 py-0.5 lg:py-0">
       <span aria-hidden="true">{p.avatar}</span>
       <span className="min-w-0 flex-1 truncate">{p.name}{pub.online.includes(p.id) && <span className="ml-2 text-sm text-suave">no telemóvel</span>}</span>
-      <button className="min-h-9 min-w-9 rounded-lg text-xl text-suave hover:text-rubi" onClick={() => act({ type: 'player.remove', id: p.id })} aria-label={`Tirar ${p.name} do grupo`}>×</button>
+      {tirar && <button className="min-h-9 min-w-9 rounded-lg text-xl text-suave hover:text-rubi" onClick={() => act({ type: 'player.remove', id: p.id })} aria-label={`Tirar ${p.name} do grupo`}>×</button>}
     </li>
   )
   return (
@@ -80,6 +81,19 @@ export function Grupo({ pub, act }: { pub: Pub; act: Act }) {
             <h3 className="mb-1 font-semibold">{pub.players.length === 1 ? '1 pessoa' : `${pub.players.length} pessoas`}</h3>
             <ul className="gap-x-8 sm:columns-2">{pub.players.map(linha)}</ul>
           </section>}
+    </div>
+  )
+}
+
+/** Só existe no telemóvel que comanda. O código da sala e o comando ficam. */
+export function ApagarTudo({ act }: { act: Act }) {
+  const [certeza, setCerteza] = useState(false)
+  if (!certeza) return <button className="btn w-full" onClick={() => setCerteza(true)}>Começar do zero</button>
+  return (
+    <div className="space-y-3 rounded-3xl bg-botao/60 p-4" role="alert">
+      <p className="text-lg font-semibold">Apagar toda a gente, os pontos e as frases?</p>
+      <p className="text-suave">Não dá para voltar atrás. A sala e o comando mantêm-se, e cada um volta a escolher o nome.</p>
+      <div className="flex flex-wrap gap-3"><button className="btn bg-laranja! text-ameixa" onClick={() => { act({ type: 'zerar' }); setCerteza(false) }}>Apagar tudo</button><button className="btn" onClick={() => setCerteza(false)}>Cancelar</button></div>
     </div>
   )
 }

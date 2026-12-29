@@ -283,6 +283,7 @@ function timeout(s: State, ctx: Ctx): State {
 export const paused = (s: { timer: Timer | null }) => s.timer !== null && s.timer.endsAt === null
 
 function step(s: State, a: Action, ctx: Ctx): State {
+  if (a.type === 'zerar') return { ...initial(), seco: s.seco, som: s.som, relogio: s.relogio, nivel: s.nivel, duelos: s.duelos, desafiar: s.desafiar }
   if (a.type === 'frase.nova') return novaFrase(s, a)
   if (a.type === 'frase.tirar') return s.caixa.some(f => f.id === a.id && f.autor === a.playerId) ? { ...s, caixa: s.caixa.filter(f => f.id !== a.id || f.autor !== a.playerId) } : s
   if (a.type === 'desafio.novo') return novoDesafio(s, a, ctx)
