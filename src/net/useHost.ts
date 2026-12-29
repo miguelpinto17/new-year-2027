@@ -60,7 +60,7 @@ export function useHost() {
         const podeVer = manda(l) && l.peek && existe(l.peek) && !on.includes(l.peek)
         enviar(l, {
           t: 'view', n, pub, priv: eu ? privateView(r.state, eu, Date.now()) : null,
-          peek: podeVer ? { ...privateView(r.state, l.peek!, Date.now()), frases: [] } : null, autorizado: l.papel === 'jogador' || manda(l), manda: manda(l), temPasse: !!r.passe,
+          peek: podeVer ? { ...privateView(r.state, l.peek!, Date.now()), frases: [], ficha: null, missoes: [], enviada: null, missaoNaTv: null, previsoes: [], minhaPrevisao: false } : null, autorizado: l.papel === 'jogador' || manda(l), manda: manda(l), temPasse: !!r.passe,
         })
       }
     }
@@ -76,7 +76,7 @@ export function useHost() {
     const emBreve = () => { breve ??= setTimeout(difundir, 400) }
     const act = (a: Action) => {
       const antes = r.state
-      r.state = reduce(antes, a, { now: Date.now(), rand: Math.random, online: longeDaMeiaNoite() || a.type === 'duelo' ? ligados() : [], sossego: !longeDaMeiaNoite(), telemoveis: ligados().length })
+      r.state = reduce(antes, a, { now: Date.now(), rand: Math.random, online: longeDaMeiaNoite() || a.type === 'duelo' ? ligados() : [], sossego: !longeDaMeiaNoite(), falta: faltaParaMeiaNoite(), telemoveis: ligados().length })
       if (r.state === antes) return
       guardar(CHAVE, r)
       setState(r.state)
@@ -112,7 +112,7 @@ export function useHost() {
       if (manda(l)) return true
       const eu = jogadorDe(l)
       if (!eu) return false
-      if (['frase.nova', 'frase.tirar', 'player.avatar', 'desafio.novo', 'desafio.votar', 'desafio.voto', 'desafio.recusar'].includes(a.type) || a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
+      if (['duelo.aposta', 'roda.girar', 'missao.nova', 'missao.feita', 'missao.recusar', 'missao.tirar', 'missao.reparei', 'missao.julgar', 'previsao.nova', 'previsao.tirar', 'previsao.votar', 'ficha.responder', 'ficha.trocar', 'frase.nova', 'frase.tirar', 'player.avatar', 'desafio.novo', 'desafio.votar', 'desafio.voto', 'desafio.recusar'].includes(a.type) || a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
       const g = r.state.game
       if (g?.kind !== 'palavras' || performer(r.state, g)?.id !== eu) return false
       return a.type === 'word.got' || (a.type === 'next' && g.phase === 'pronto')
@@ -220,10 +220,11 @@ export function useHost() {
   // quando já toda a gente respondeu no telemóvel, revela sem ser preciso carregar em nada
   const jogo = state.game
   const feitos = jogo?.kind === 'card' && !jogo.revealed ? jogo.votes : jogo?.kind === 'quiz' && jogo.phase === 'pergunta' ? jogo.answers
+    : jogo?.kind === 'previsoes' && jogo.phase === 'ler' ? jogo.votos
     : jogo?.kind === 'impostor' && jogo.phase === 'apontar' ? Object.fromEntries(Object.entries(jogo.votes).filter(([, v]) => v.length === jogo.impostors.length)) : null
   // quem entrou a meio de uma ronda do Impostor não vota nela
   const votantes = jogo?.kind === 'impostor' ? online.filter(id => jogo.order.includes(id)) : online
-  const todosFeitos = !!feitos && !state.duelo && !state.desafio && votantes.length >= 2 && votantes.length * 2 >= state.players.length && votantes.every(id => feitos[id])
+  const todosFeitos = !!feitos && !state.duelo && !state.desafio && !state.cena && votantes.length >= 2 && votantes.length * 2 >= state.players.length && votantes.every(id => feitos[id])
   useEffect(() => {
     if (!todosFeitos) return
     const id = setTimeout(() => api.act({ type: 'reveal' }), 900)
@@ -237,6 +238,17 @@ export function useHost() {
     const id = setTimeout(() => api.act({ type: 'reveal' }), 900)
     return () => clearTimeout(id)
   }, [todosJulgaram, api])
+  // apostas do duelo e “alguém reparou?”: fecham logo que todos os ligados tenham respondido
+  const du = state.duelo
+  const ce = state.cena
+  const plateia = du?.fase === 'apostas' ? online.filter(id => !du.quem.includes(id)) : ce?.kind === 'missao' && ce.fase === 'reparou' ? online.filter(id => id !== ce.alvo && id !== ce.autor) : []
+  const respostas: Record<string, unknown> = du?.fase === 'apostas' ? du.apostas : ce?.kind === 'missao' ? ce.respostas : {}
+  const plateiaPronta = plateia.length > 0 && plateia.every(id => respostas[id] !== undefined)
+  useEffect(() => {
+    if (!plateiaPronta) return
+    const id = setTimeout(() => api.act({ type: 'reveal' }), 900)
+    return () => clearTimeout(id)
+  }, [plateiaPronta, api])
   const aCorrer = state.game?.kind === 'cavalos' && state.game.phase === 'corrida'
   const ritmoCorrida = state.game?.kind === 'cavalos' && aCorrer ? ritmo(state.game) : 0
   useEffect(() => {

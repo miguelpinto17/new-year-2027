@@ -8,7 +8,7 @@ import { Qr, Temporizador, type Act } from './Comuns'
 
 const jogos: Record<DeckCaixa, { nome: string; inicio: string; exemplo: string }> = {
   euNunca: { nome: 'Eu Nunca', inicio: 'Eu nunca', exemplo: 'fiz sexo num elevador' },
-  maisProvavel: { nome: 'Mais Provável', inicio: 'Quem é mais provável', exemplo: 'acabar a noite sem roupa' },
+  maisProvavel: { nome: 'Mais Provável', inicio: 'Quem tem mais probabilidade de', exemplo: 'acabar a noite sem roupa' },
 }
 /** Fica fora do componente para não se perder quando o ecrã muda a meio da frase. */
 let rascunho: { deck: DeckCaixa; texto: string } = { deck: 'euNunca', texto: '' }
@@ -24,13 +24,13 @@ export function Caixa({ decks, priv, act }: { decks: DeckCaixa[]; priv: Priv; ac
     <section className="space-y-4 rounded-3xl bg-botao/60 p-4" aria-label="Caixa de frases">
       {decks.length > 1 && <div className="grid grid-cols-2 gap-2" role="group" aria-label="Para que jogo">{decks.map(d => (
         <button key={d} type="button" aria-pressed={deck === d} className={`btn ${deck === d ? 'btn-amarelo' : ''}`} onClick={() => mudar({ deck: d, texto })}>{jogos[d].nome}</button>))}</div>}
-      {cheia ? <p className="font-semibold">Já tens {MAX_FRASES} na caixa. Quando sair uma, podes escrever outra.</p>
+      {cheia ? <p className="font-semibold">Já tens {MAX_FRASES} frases na caixa. Quando sair uma, podes escrever outra.</p>
         : <form className="space-y-3" onSubmit={e => { e.preventDefault(); vibrar(30); act({ type: 'frase.nova', playerId: priv.id, deck, texto }); mudar({ deck, texto: '' }) }}>
             <label className="block space-y-1"><span className="font-letreiro text-2xl leading-tight text-amarelo">{jogos[deck].inicio}…</span>
               <textarea className="campo min-h-20 resize-none text-lg" rows={2} maxLength={MAX_FRASE} autoCapitalize="none" autoComplete="off" placeholder={jogos[deck].exemplo} value={texto} onChange={e => mudar({ deck, texto: e.target.value.replace(/\n/g, ' ') })} /></label>
             <button className="btn btn-amarelo min-h-14 w-full text-lg" disabled={texto.trim().length < 3}>Pôr na caixa</button>
           </form>}
-      <p className="text-base text-suave">Sai na TV a meio do jogo, sem o teu nome.</p>
+      <p className="text-base text-suave">Aparece na TV a meio do jogo, sem o teu nome.</p>
       {minhas.length > 0 && <ul className="space-y-2" aria-label="As tuas frases à espera">{minhas.map(f => (
         <li key={f.id} className="flex items-center gap-3 rounded-2xl bg-ameixa p-3">
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{jogos[f.deck].inicio} {f.texto}{f.deck === 'maisProvavel' && '?'}</span>
@@ -57,7 +57,7 @@ export function FrasesTv({ pub, g, room }: { pub: Pub; g: PubFrases; room: strin
       <div className="space-y-[3.2vh]">
         <p className="tv-texto font-semibold">{nomes[g.id].nome}</p>
         <h2 className="frase">Agora escrevem vocês</h2>
-        <p className="tv-texto max-w-[46ch]">Peguem no telemóvel e acabem a frase: {decksDe(g.id).map(d => `“${jogos[d].inicio}…”`).join(' ou ')} Sai a meio do jogo e ninguém sabe quem a escreveu.</p>
+        <p className="tv-texto max-w-[46ch]">Peguem no telemóvel e completem a frase {decksDe(g.id).map(d => `“${jogos[d].inicio}…”`).join(' ou ')}. Vai aparecer a meio do jogo e ninguém saberá quem a escreveu.</p>
         <p className="regra tv-texto" role="status">{g.total === 0 ? 'A caixa ainda está vazia' : `${g.total === 1 ? '1 frase' : `${g.total} frases`} na caixa, de ${g.pessoas === 1 ? '1 pessoa' : `${g.pessoas} pessoas`}`}</p>
         <Temporizador pub={pub} className="tv-texto max-w-[34em]" />
       </div>

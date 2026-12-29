@@ -29,7 +29,7 @@ export const deckSize: Record<DeckId, number> = {
 
 /** O texto da carta, venha do baralho ou da caixa de frases. */
 export const textoEuNunca = (g: CardGame) => `Eu nunca ${g.texto ?? euNuncaCartas[g.index].texto}`
-export const textoProvavel = (g: CardGame) => `Quem é mais provável ${g.texto ?? provavelCartas[g.index]}?`
+export const textoProvavel = (g: CardGame) => `Quem tem mais probabilidade de ${g.texto ?? provavelCartas[g.index]}?`
 
 const goles = (n: number) => `${n} ${n === 1 ? 'gole' : 'goles'}`
 

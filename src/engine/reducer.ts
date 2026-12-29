@@ -2,6 +2,10 @@ import { AVATARES } from './avatares'
 import { anotar, premiosDaNoite } from './premios'
 import { novoDuelo, passoDuelo, surpresa } from './duelo'
 import { daCaixa, ESCREVER_S, novaFrase } from './caixa'
+import { adivinhar, darFicha, novoConhecer, passoConhecer, responderFicha, sairConhecer, trocarPergunta } from './conhecer'
+import { chamarMissao, mexerMissao, novaMissao, passoMissao } from './missao'
+import { abrirPrevisoes, avisarPrevisoes, largarPrevisoes, maisTarde, novaPrevisao, passoPrevisoes, sairPrevisoes, votarPrevisao } from './previsoes'
+import { marcarRoda, novaRoda, passoRoda } from './roda'
 import { chamar, novoDesafio, passoDesafio } from './desafio'
 import { deckSize, euNuncaCartas, quizCartas } from './decks'
 import type {
@@ -9,7 +13,7 @@ import type {
 } from './types'
 
 /** online: quem tem telemóvel ligado; sem isso não há duelos. */
-export interface Ctx { now: number; rand: () => number; online?: string[]; /** telemóveis ligados; sem nenhum, não há quem escreva frases */ telemoveis?: number; /** perto da meia-noite nada interrompe */ sossego?: boolean }
+export interface Ctx { now: number; rand: () => number; online?: string[]; /** telemóveis ligados; sem nenhum, não há quem escreva frases */ telemoveis?: number; /** perto da meia-noite nada interrompe */ sossego?: boolean; /** milissegundos até à meia-noite */ falta?: number }
 
 export const PISTA = 14
 /** Cartas de cada naipe no baralho. Chegam sempre para haver um vencedor. */
@@ -24,13 +28,13 @@ export const MAX_NOME = 16
 export const MAX_PALAVRA = 30
 export const MAX_POR_PESSOA = 10
 export const TODOS: GameId[] = [
-  'euNunca', 'cavalos', 'istoOuAquilo', 'maisProvavel', 'quiz', 'facto', 'palavras', 'impostor', 'surpresa',
+  'euNunca', 'cavalos', 'istoOuAquilo', 'maisProvavel', 'quiz', 'conhecer', 'facto', 'palavras', 'impostor', 'surpresa',
 ]
 const SURPRESA: CardDeck[] = ['euNunca', 'maisProvavel', 'istoOuAquilo', 'facto']
 
 export const initial = (): State => ({
   screen: 'lobby', players: [], seco: false, som: true, relogio: true, nivel: 'tudo',
-  used: {}, vote: null, timer: null, game: null, contas: {}, duelo: null, desafio: null, fila: [], desafiar: true, caixa: [], descanso: {}, duelos: true, proxDuelo: 0, duelados: {}, ultimoDuelo: null, aviso: null,
+  used: {}, vote: null, timer: null, game: null, contas: {}, cena: null, rodas: true, missoes: [], previsoes: [], previsoesFeitas: false, previsoesDepois: 0, duelo: null, desafio: null, fila: [], desafiar: true, caixa: [], descanso: {}, duelos: true, proxDuelo: 0, duelados: {}, ultimoDuelo: null, aviso: null,
 })
 
 export function shuffle<T>(xs: readonly T[], rand: () => number): T[] {
@@ -192,6 +196,7 @@ function start(s: State, id: GameId, ctx: Ctx): State {
     return newImpostor(clean, ctx)
   }
   if (id === 'quiz') return newQuiz(clean, ctx)
+  if (id === 'conhecer') return s.players.length < 3 ? { ...s, aviso: 'O Quem Me Conhece precisa de pelo menos 3 pessoas no grupo.' } : novoConhecer(clean, ctx)
   if (id === 'palavras') {
     const antes = s.game?.kind === 'palavras' ? s.game : null
     return { ...clean, screen: 'game', game: novasPalavras(antes?.porPessoa, antes?.tamanho) }
@@ -206,13 +211,16 @@ function next(s: State, ctx: Ctx): State {
   if (!g) return s
   switch (g.kind) {
     case 'frases': return drawCard(s, g.id, 1, ctx)
+    case 'conhecer': return passoConhecer(s, g, ctx)
     case 'card': {
       const votou = Object.keys(g.votes).length > 0
       if (!g.revealed && (g.deck === 'facto' || votou)) return { ...s, timer: null, game: { ...g, revealed: true } }
       // sem votos nos telemóveis, aponta-se à moda antiga
       if (g.deck === 'maisProvavel' && !g.revealed) return s.timer ? s : { ...s, timer: startTimer(3, ctx.now) }
-      return drawCard(s, g.id, g.n + 1, ctx)
+      const depois = drawCard(s, g.id, g.n + 1, ctx)
+      return g.roda ? novaRoda(depois, g.roda, ctx) : depois
     }
+    case 'previsoes': return passoPrevisoes(s, g, ctx)
     case 'quiz':
       switch (g.phase) {
         case 'pronto': return { ...s, timer: startTimer(LER_S, ctx.now), game: { ...g, phase: 'ler' } }
@@ -274,7 +282,7 @@ function timeout(s: State, ctx: Ctx): State {
   const { game: g, timer } = s
   if (!g || !timer || timer.endsAt === null || ctx.now < timer.endsAt) return s
   if (g.kind === 'card') return { ...s, timer: null, game: { ...g, revealed: true } }
-  if (g.kind === 'quiz' || g.kind === 'frases') return next(s, ctx)
+  if (g.kind === 'quiz' || g.kind === 'frases' || g.kind === 'conhecer' || g.kind === 'previsoes') return next(s, ctx)
   if (g.kind === 'palavras' && g.phase === 'turno') return endTurn(s, g, ctx)
   if (g.kind === 'impostor' && g.phase === 'discussao') return next(s, ctx)
   return { ...s, timer: null }
@@ -283,10 +291,13 @@ function timeout(s: State, ctx: Ctx): State {
 export const paused = (s: { timer: Timer | null }) => s.timer !== null && s.timer.endsAt === null
 
 function step(s: State, a: Action, ctx: Ctx): State {
-  if (a.type === 'zerar') return { ...initial(), seco: s.seco, som: s.som, relogio: s.relogio, nivel: s.nivel, duelos: s.duelos, desafiar: s.desafiar }
+  if (a.type === 'zerar') return { ...initial(), seco: s.seco, som: s.som, relogio: s.relogio, nivel: s.nivel, duelos: s.duelos, desafiar: s.desafiar, rodas: s.rodas }
   if (a.type === 'frase.nova') return novaFrase(s, a)
   if (a.type === 'frase.tirar') return s.caixa.some(f => f.id === a.id && f.autor === a.playerId) ? { ...s, caixa: s.caixa.filter(f => f.id !== a.id || f.autor !== a.playerId) } : s
   if (a.type === 'desafio.novo') return novoDesafio(s, a, ctx)
+  if (a.type === 'missao.nova') return novaMissao(s, a, ctx)
+  if (a.type === 'missao.feita' || a.type === 'missao.recusar' || a.type === 'missao.tirar') return mexerMissao(s, a)
+  if (a.type === 'player.remove') s = sairPrevisoes({ ...s, missoes: s.missoes.filter(m => m.autor !== a.id && m.alvo !== a.id) }, a.id, ctx)
   if (a.type === 'player.remove') s = { ...s, caixa: s.caixa.filter(f => f.autor !== a.id), fila: s.fila.filter(d => d.autor !== a.id && !d.quem.includes(a.id)) }
   if (s.desafio) {
     const d = passoDesafio(s, s.desafio, a)
@@ -297,6 +308,14 @@ function step(s: State, a: Action, ctx: Ctx): State {
     const d = passoDuelo(s, s.duelo, a, ctx)
     if (d) return d
     if (['go', 'start', 'vote', 'premios'].includes(a.type) || (a.type === 'player.remove' && s.duelo.quem.includes(a.id))) s = { ...s, duelo: null, timer: null }
+  }
+  if (s.cena) {
+    const x = s.cena
+    if (a.type === 'cena.sair') return { ...s, timer: null, cena: null }
+    const d = x.kind === 'roda' ? passoRoda(s, x, a, ctx) : passoMissao(s, x, a, ctx)
+    if (d) return d
+    if (['go', 'start', 'vote', 'premios', 'previsoes'].includes(a.type) || (a.type === 'player.remove' && (x.kind === 'roda' ? [x.quem] : [x.autor, x.alvo]).includes(a.id))) s = { ...s, cena: null, timer: null }
+    else if (['skip', 'defend', 'reveal', 'duelo', 'roda', 'race.step'].includes(a.type)) return s
   }
   const g = s.game
   switch (a.type) {
@@ -312,6 +331,7 @@ function step(s: State, a: Action, ctx: Ctx): State {
       const avatar = pick(AVATARES.filter(x => !usados.includes(x)), ctx.rand)
       const id = `p${ctx.now.toString(36)}${Math.floor(ctx.rand() * 1e6).toString(36)}`
       const com = { ...s, players: [...s.players, { id, name, avatar }] }
+      if (g?.kind === 'conhecer' && g.phase === 'escrever') return { ...com, game: darFicha(g, id, ctx.rand) }
       if (g?.kind !== 'palavras' || !g.groups.length) return com
       // quem chega a meio entra no grupo mais pequeno
       const menor = g.groups.reduce((m, x, i) => (x.ids.length < g.groups[m].ids.length ? i : m), 0)
@@ -332,28 +352,31 @@ function step(s: State, a: Action, ctx: Ctx): State {
         if (g.phase === 'turno') return endTurn(rest, game, ctx)
         return g.phase === 'pronto' || g.phase === 'grupos' ? { ...rest, game: { ...game, at: proximoGrupo(game) } } : { ...rest, game }
       }
+      if (g?.kind === 'conhecer') return sairConhecer(rest, g, a.id)
       if (g?.kind === 'cavalos') {
         const { [a.id]: _, ...bets } = g.bets
         return { ...rest, game: { ...g, bets } }
       }
       if (g?.kind === 'card')
-        return { ...rest, game: { ...g, votes: Object.fromEntries(Object.entries(g.votes).filter(([de, em]) => de !== a.id && em !== a.id)) } }
+        return { ...rest, game: { ...g, roda: g.roda === a.id ? undefined : g.roda, votes: Object.fromEntries(Object.entries(g.votes).filter(([de, em]) => de !== a.id && em !== a.id)) } }
       return rest
     }
     case 'set': return { ...s, [a.key]: a.value }
     case 'nivel': return { ...s, nivel: a.value }
-    case 'go': return { ...s, screen: a.screen, game: null, timer: null, vote: null }
+    case 'go': return { ...largarPrevisoes(s, ctx), screen: a.screen, game: null, timer: null, vote: null }
     case 'vote': return { ...s, screen: 'menu', game: null, timer: null, vote: shuffle(TODOS.filter(x => x !== 'surpresa'), ctx.rand).slice(0, 3) }
     case 'start': return start(s, a.id, ctx)
     case 'next': return paused(s) ? s : next(s, ctx)
     case 'skip': {
+      if (g?.kind === 'previsoes') return maisTarde(s, g, ctx)
       if (g?.kind === 'impostor') return start(s, 'impostor', ctx)
       if (g?.kind !== 'card') return s
       return drawCard(s, g.id, g.n, ctx)
     }
     case 'reveal':
       if (paused(s)) return s
-      if (g?.kind === 'quiz') return g.phase === 'pergunta' ? next(s, ctx) : s
+      if (g?.kind === 'quiz' || g?.kind === 'conhecer') return g.phase === 'pergunta' ? next(s, ctx) : s
+      if (g?.kind === 'previsoes') return g.phase === 'ler' ? next(s, ctx) : s
       if (g?.kind === 'impostor') return g.phase === 'apontar' ? next(s, ctx) : s
       return g?.kind === 'card' && !g.revealed && g.deck !== 'euNunca' ? { ...s, timer: null, game: { ...g, revealed: true } } : s
     case 'defend':
@@ -364,7 +387,11 @@ function step(s: State, a: Action, ctx: Ctx): State {
       const vale = g.deck === 'istoOuAquilo' || g.deck === 'facto' ? a.to === '0' || a.to === '1' : g.deck === 'maisProvavel' && existe(a.to)
       return vale ? { ...s, game: { ...g, votes: { ...g.votes, [a.playerId]: a.to } } } : s
     }
+    case 'ficha.responder': return g?.kind === 'conhecer' ? responderFicha(s, g, a) : s
+    case 'ficha.trocar': return g?.kind === 'conhecer' ? trocarPergunta(s, g, a, ctx.rand) : s
+    case 'ficha.acabar': return g?.kind === 'conhecer' && (g.phase === 'ronda' || g.phase === 'pessoa') ? { ...s, timer: null, game: { ...g, phase: 'fim' } } : s
     case 'quiz.answer': {
+      if (g?.kind === 'conhecer') return s.timer && !paused(s) && s.players.some(p => p.id === a.playerId) ? adivinhar(s, g, a, timeLeft(s.timer, ctx.now), ctx) : s
       if (g?.kind !== 'quiz' || g.phase !== 'pergunta' || !s.timer || paused(s) || g.answers[a.playerId]) return s
       if (!s.players.some(p => p.id === a.playerId) || ![0, 1, 2, 3].includes(a.o)) return s
       return { ...s, game: { ...g, answers: { ...g.answers, [a.playerId]: { o: a.o, left: timeLeft(s.timer, ctx.now) } } } }
@@ -416,6 +443,12 @@ function step(s: State, a: Action, ctx: Ctx): State {
       return { ...s, game: { ...g, votes: novos.length ? { ...votes, [a.playerId]: novos } : votes } }
     }
     case 'duelo': return s.screen === 'lobby' || s.timer ? s : novoDuelo(s, ctx)
+    case 'roda': return s.screen === 'lobby' || s.timer || !s.players.length ? s : novaRoda(s, pick(s.players, ctx.rand).id, ctx)
+    case 'previsoes': return s.players.length < 3 ? { ...s, aviso: 'As previsões precisam de pelo menos 3 pessoas no grupo.' } : abrirPrevisoes(s, ctx)
+    case 'previsao.nova': return novaPrevisao(s, a)
+    case 'previsao.tirar': return g?.kind === 'previsoes' && g.phase === 'escrever' ? { ...s, previsoes: s.previsoes.filter(p => p.id !== a.id || p.autor !== a.playerId) } : s
+    case 'previsao.votar': return votarPrevisao(s, a)
+    case 'cena.sair': case 'roda.girar': case 'missao.reparei': case 'missao.julgar': case 'missao.decidir': case 'duelo.aposta': return s
     case 'desafio.votar': case 'desafio.voto': case 'desafio.recusar': case 'desafio.decidir': case 'desafio.sair': return s
     case 'duelo.sair': case 'duelo.pronto': case 'duelo.valor': return s
     case 'premios': {
@@ -432,11 +465,12 @@ export function recuperar(s: State): State {
   const velho = (g?.kind === 'palavras' && !Array.isArray(g.groups)) || (g?.kind === 'cavalos' && g.side.length !== PISTA - 1)
     || (g?.kind === 'impostor' && !g.votes)
     || (g?.kind === 'card' && (!g.votes || !SURPRESA.includes(g.deck)))
-  return { ...initial(), ...s, vote: s.vote?.every(x => TODOS.includes(x)) ? s.vote : null, ...(velho ? { game: null, timer: null, screen: 'menu' as const } : {}) }
+  return { ...initial(), ...s, duelo: s.duelo && !s.duelo.apostas ? { ...s.duelo, apostas: {} } : s.duelo, vote: s.vote?.every(x => TODOS.includes(x)) ? s.vote : null, ...(velho ? { game: null, timer: null, screen: 'menu' as const } : {}) }
 }
 
 export function reduce(s: State, a: Action, ctx: Ctx): State {
-  const out = surpresa(s, chamar(s, anotar(s, step(s.aviso ? { ...s, aviso: null } : s, a, ctx)), a, ctx), a, ctx)
+  const feito = marcarRoda(s, anotar(s, step(s.aviso ? { ...s, aviso: null } : s, a, ctx)), ctx)
+  const out = surpresa(s, chamarMissao(s, chamar(s, avisarPrevisoes(s, feito, a, ctx), a, ctx), a, ctx), a, ctx)
   // um timeout prematuro não deve apagar o aviso nem provocar novo envio
-  return a.type === 'timeout' && out.game === s.game && out.timer === s.timer ? s : out
+  return a.type === 'timeout' && out.game === s.game && out.cena === s.cena && out.timer === s.timer ? s : out
 }

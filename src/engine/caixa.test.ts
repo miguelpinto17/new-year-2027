@@ -17,6 +17,8 @@ function mesa() {
 describe('caixa de frases', () => {
   it('completa a frase sem repetir o início nem deixar pontuação a dobrar', () => {
     expect(limparFrase('euNunca', ' Eu nunca... Menti ao meu chefe. ')).toBe('menti ao meu chefe')
+    expect(limparFrase('maisProvavel', 'Quem é o mais provável de chorar?')).toBe('chorar')
+    expect(limparFrase('maisProvavel', 'Quem tem mais probabilidade de chorar?')).toBe('chorar')
     expect(limparFrase('maisProvavel', 'Quem é mais provável chorar?')).toBe('chorar')
     expect(limparFrase('euNunca', 'TPC fiz a horas')).toBe('TPC fiz a horas')
     expect(limparFrase('euNunca', 'x'.repeat(200))).toHaveLength(90)
@@ -39,7 +41,7 @@ describe('caixa de frases', () => {
     for (let i = 0; i < 40; i++) {
       const g = m.s.game
       if (g?.kind === 'card' && g.texto) {
-        expect(textoProvavel(g)).toBe('Quem é mais provável dormir no sofá?')
+        expect(textoProvavel(g)).toBe('Quem tem mais probabilidade de dormir no sofá?')
         m.go({ type: 'card.vote', playerId: m.ids[2], to: m.ids[0] })
         m.go({ type: 'next' })
         expect(m.s.game).toMatchObject({ revealed: true, texto: 'dormir no sofá' })

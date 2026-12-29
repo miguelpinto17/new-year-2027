@@ -5,8 +5,10 @@ import { vibrar } from '../lib/util'
 import { Temporizador, type Act } from './Comuns'
 import { Caixa, EscreverFrases } from './Caixa'
 import { MinhaAposta } from './Corrida'
+import { ConhecerTelemovel } from './Conhecer'
 import { QuizTelemovel } from './Quiz'
 import { PremiosTelemovel } from './Premios'
+import { PrevisoesTelemovel } from './Previsoes'
 import { Votar, VotarImpostor } from './Votos'
 
 const EXEMPLOS = ['Cristiano Ronaldo', 'Aspirador', 'Titanic', 'Sogra', 'Francesinha', 'Dentista', 'Karaoke', 'Pinguim', 'Lua de mel', 'Elevador']
@@ -27,7 +29,7 @@ function Escrever({ priv, n, act }: { priv: Priv; n: number; act: Act }) {
   return (
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); act({ type: 'words.submit', playerId: priv.id, words: lista }); setEditar(false) }}>
       <h2 className="text-2xl font-semibold">Escreve {n === 1 ? '1 palavra' : `${n} palavras`}</h2>
-      <p className="text-suave">Pessoas, coisas, filmes, o que quiseres. Têm de dar para fazer em mímica.</p>
+      <p className="text-suave">Pessoas, coisas, filmes, o que quiseres. Têm de se conseguir explicar por mímica.</p>
       {lista.map((w, i) => (
         <label key={i} className="block"><span className="sr-only">Palavra {i + 1}</span>
           <input className="campo text-lg" maxLength={30} autoComplete="off" placeholder={EXEMPLOS[i]} value={w}
@@ -97,7 +99,7 @@ export function Segredo({ pub, priv, act }: { pub: Pub; priv: Priv; act: Act }) 
     return (
       <div className="space-y-2">
         <h2 className="text-2xl font-semibold">{!aJogar ? 'Olha para a TV' : meu === g.at ? 'Adivinha tu!' : `Joga o Grupo ${g.at + 1}`}</h2>
-        {aJogar && <p className="text-lg">Explica {g.performer!.name}. {meu === g.at ? 'Diz tudo o que te vier à cabeça.' : 'Os outros grupos não podem ajudar.'}</p>}
+        {aJogar && <p className="text-lg">Quem explica é {g.performer!.name}. {meu === g.at ? 'Diz tudo o que te vier à cabeça.' : 'Os outros grupos não podem ajudar.'}</p>}
         {meu >= 0 && <p className="text-suave">Estás no Grupo {meu + 1}.</p>}
       </div>
     )
@@ -107,14 +109,16 @@ export function Segredo({ pub, priv, act }: { pub: Pub; priv: Priv; act: Act }) 
     if (g.phase === 'apontar' || g.phase === 'revelado') return <VotarImpostor pub={pub} g={g} priv={priv} act={act} />
     return <VerPapel key={`${priv.id}-${g.order.join()}`} priv={priv} act={act} />
   }
+  if (g?.kind === 'conhecer') return <ConhecerTelemovel key={priv.id} pub={pub} g={g} priv={priv} act={act} />
   if (g?.kind === 'quiz') return <QuizTelemovel pub={pub} g={g} priv={priv} act={act} />
   if (g?.kind === 'card' && g.deck !== 'euNunca') return <Votar pub={pub} g={g} priv={priv} act={act} />
   if (g?.kind === 'frases') return <EscreverFrases pub={pub} g={g} priv={priv} act={act} />
+  if (g?.kind === 'previsoes') return <PrevisoesTelemovel key={g.phase} pub={pub} g={g} priv={priv} act={act} />
   if (g?.kind === 'premios') return <PremiosTelemovel pub={pub} g={g} priv={priv} />
   if (g?.kind === 'cavalos') return <MinhaAposta pub={pub} g={g} id={priv.id} act={act} />
   return (
     <div className="space-y-5">
-      <h2 className="text-2xl font-semibold">{g ? 'Este joga-se em voz alta' : 'Estás dentro. O jogo começa na TV'}</h2>
+      <h2 className="text-2xl font-semibold">{g ? 'Este jogo faz-se em voz alta' : 'Já entraste. O jogo começa na TV'}</h2>
       {g?.kind === 'card' && <Caixa decks={g.id === 'surpresa' ? ['euNunca', 'maisProvavel'] : ['euNunca']} priv={priv} act={act} />}
     </div>
   )

@@ -10,11 +10,11 @@ export type Resposta = { ok: true } | { ok: false; msg: string }
 
 /** Confere uma tentativa e conta as falhadas por pessoa, para ninguém adivinhar à força. */
 export function conferir(passe: string | null, tentativa: unknown, falhas: Map<string, number>, quem: string): Resposta {
-  if (!passe) return { ok: false, msg: 'Ainda não há passe. Escolhe-a no PC, em Ligar telemóveis.' }
+  if (!passe) return { ok: false, msg: 'Ainda não há palavra-passe. Escolhe-a no PC, em Ligar telemóveis.' }
   const n = falhas.get(quem) ?? 0
-  if (n >= MAX_TENTATIVAS) return { ok: false, msg: 'Demasiadas tentativas. Só voltando a guardar a passe no PC.' }
+  if (n >= MAX_TENTATIVAS) return { ok: false, msg: 'Demasiadas tentativas. Para tentares outra vez, guarda de novo a palavra-passe no PC.' }
   if (typeof tentativa === 'string' && limparPasse(tentativa) === passe) { falhas.delete(quem); return { ok: true } }
   falhas.set(quem, n + 1)
   const faltam = MAX_TENTATIVAS - n - 1
-  return { ok: false, msg: faltam === 0 ? 'Passe errada. Acabaram-se as tentativas.' : `Passe errada. ${faltam === 1 ? 'Falta 1 tentativa' : `Faltam ${faltam} tentativas`}.` }
+  return { ok: false, msg: faltam === 0 ? 'Palavra-passe errada. Acabaram-se as tentativas.' : `Palavra-passe errada. ${faltam === 1 ? 'Falta 1 tentativa' : `Faltam ${faltam} tentativas`}.` }
 }

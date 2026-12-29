@@ -23,15 +23,15 @@ export function Inicio() {
       <div className="space-y-8">
         <div className="space-y-3">
           <h1 className="titulo text-[clamp(3.4rem,8vw,8rem)] leading-none">NYE Party Hub</h1>
-          <p className="max-w-[42ch] text-xl font-medium">Nove jogos para a noite de Passagem de Ano. {telemovel ? 'Escreve o código que está na TV para entrares.' : 'Abre no PC ligado à TV e começa a jogar.'}</p>
+          <p className="max-w-[42ch] text-xl font-medium">Dez jogos para a noite de Passagem de Ano. {telemovel ? 'Escreve o código que está na TV para entrares.' : 'Abre no PC ligado à TV e começa a jogar.'}</p>
         </div>
         {!telemovel && <div className="flex flex-wrap items-center gap-3">
           <button className="btn btn-amarelo min-h-14 text-lg" onClick={tv}>{guardada ? 'Continuar a noite' : 'Começar a festa'}</button>
           {guardada && !confirmar && <button className="btn min-h-14" onClick={() => setConfirmar(true)}>Começar do zero</button>}
           {confirmar && <form className="flex flex-wrap items-center gap-3" onSubmit={apagar}>
-            {temPasseGuardada() && <input className="campo w-56!" type="password" autoFocus autoComplete="off" aria-label="Passe do comando" placeholder="Passe do comando" maxLength={MAX_PASSE} value={passe} onChange={e => { setPasse(e.target.value); setErrada(false) }} />}
-            <button className="btn min-h-14 bg-laranja! text-ameixa">Apagar grupo e pontos</button>
-            {errada && <p role="alert" className="font-semibold">Passe errada. A sala não foi apagada.</p>}
+            {temPasseGuardada() && <input className="campo w-72!" type="password" autoFocus autoComplete="off" aria-label="Palavra-passe do comando" placeholder="Palavra-passe do comando" maxLength={MAX_PASSE} value={passe} onChange={e => { setPasse(e.target.value); setErrada(false) }} />}
+            <button className="btn min-h-14 bg-laranja! text-ameixa">Apagar o grupo e os pontos</button>
+            {errada && <p role="alert" className="font-semibold">Palavra-passe errada. A sala não foi apagada.</p>}
           </form>}
         </div>}
         {telemovel && <form className="painel space-y-3 p-5" onSubmit={e => { e.preventDefault(); entrar('jogador') }}>

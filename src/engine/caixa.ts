@@ -12,7 +12,7 @@ const PROBABILIDADE = 0.45
 /** O início já está escrito no ecrã: se a pessoa o repetir, tira-se. */
 export function limparFrase(deck: DeckCaixa, x: string): string {
   let t = x.replace(/\s+/g, ' ').trim()
-  t = t.replace(deck === 'euNunca' ? /^(eu )?nunca\b[\s.…]*/i : /^(quem )?(é )?(o |a )?mais prov[áa]vel\b[\s.…]*/i, '').replace(/^[\s.…]+/, '').replace(/[\s?.…]+$/, '')
+  t = t.replace(deck === 'euNunca' ? /^(eu )?nunca\b[\s.…]*/i : /^(quem )?((é )?(o |a )?mais prov[áa]vel|(tem )?mais probabilidades?)\b[\s.…]*(de\b[\s.…]*)?/i, '').replace(/^[\s.…]+/, '').replace(/[\s?.…]+$/, '')
   // o teclado do telemóvel começa com maiúscula; siglas ficam como estão
   if (/^\p{Lu}(?!\p{Lu})/u.test(t)) t = t[0].toLocaleLowerCase('pt') + t.slice(1)
   return t.slice(0, MAX_FRASE).trim()

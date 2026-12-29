@@ -9,14 +9,14 @@ export const DESCANSO_MS = 2 * 60_000
 const limpar = (t: string, n: number) => t.trim().replace(/\s+/g, ' ').slice(0, n)
 
 /** Aparece logo, exceto se estragasse o que está a acontecer: aí fica à espera da próxima pausa. */
-function podeInterromper(s: State, ctx: Ctx): boolean {
+export function podeInterromper(s: State, ctx: Ctx): boolean {
   const g = s.game
-  return !s.timer && !s.duelo && !s.desafio && !ctx.sossego && s.screen !== 'lobby' && g?.kind !== 'premios'
-    && !(g?.kind === 'cavalos' && g.phase === 'corrida') && !(g?.kind === 'palavras' && g.phase === 'escrever')
+  return !s.timer && !s.duelo && !s.desafio && !s.cena && !ctx.sossego && s.screen !== 'lobby' && g?.kind !== 'premios' && g?.kind !== 'previsoes'
+    && !(g?.kind === 'cavalos' && g.phase === 'corrida') && !((g?.kind === 'palavras' || g?.kind === 'conhecer') && g.phase === 'escrever')
 }
 export function chamar(antes: State, s: State, a: Action, ctx: Ctx): State {
   // acabado um desafio, volta-se ao jogo: o seguinte espera pela próxima carta
-  if (!s.fila.length || antes.desafio || antes.duelo || !['desafio.novo', 'next', 'go'].includes(a.type) || !podeInterromper(s, ctx)) return s
+  if (!s.fila.length || antes.desafio || antes.duelo || antes.cena || !['desafio.novo', 'next', 'go'].includes(a.type) || !podeInterromper(s, ctx)) return s
   const [desafio, ...fila] = s.fila
   return { ...s, desafio, fila, vote: null }
 }

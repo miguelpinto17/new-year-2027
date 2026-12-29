@@ -1,3 +1,4 @@
+import { melhores } from './conhecer'
 import { factoCartas } from './decks'
 import type { Conta, Premio, State } from './types'
 
@@ -35,6 +36,8 @@ export function anotar(antes: State, s: State): State {
     }
   } else if (g.kind === 'quiz' && h.kind === 'quiz' && g.phase === 'fim' && h.phase !== 'fim') {
     for (const [id, p] of Object.entries(g.pontos)) soma.push([id, 'quiz', p])
+  } else if (g.kind === 'conhecer' && h.kind === 'conhecer' && g.phase === 'ronda' && h.phase === 'resposta') {
+    for (const id of melhores(g.ronda)) soma.push([id, 'conhece', 1])
   } else if (g.kind === 'cavalos' && h.kind === 'cavalos' && g.phase === 'fim' && h.phase !== 'fim') {
     for (const [id, b] of Object.entries(g.bets)) if (b.suit !== g.winner) soma.push([id, 'cavalos', 1])
   } else if (g.kind === 'impostor' && h.kind === 'impostor' && g.phase === 'revelado' && h.phase !== 'revelado' && Object.keys(g.votes).length) {
@@ -50,14 +53,15 @@ export function anotar(antes: State, s: State): State {
 
 const vezes = (n: number) => (n === 1 ? '1 vez' : `${n} vezes`)
 const PREMIOS: { nome: string; campo: keyof Conta; pior?: boolean; porque: (n: number) => string }[] = [
-  { nome: 'Prémio do Contra', campo: 'minoria', porque: n => `${vezes(n)} em minoria no Isto ou Aquilo` },
+  { nome: 'Prémio do Contra', campo: 'minoria', porque: n => `${vezes(n)} na minoria no Isto ou Aquilo` },
   { nome: 'Prémio Cavalo Errado', campo: 'cavalos', porque: n => (n === 1 ? '1 aposta perdida nos cavalos' : `${n} apostas perdidas nos cavalos`) },
-  { nome: 'Prémio Acredita em Tudo', campo: 'treta', porque: n => `${vezes(n)} ao engano no Facto ou Treta` },
+  { nome: 'Prémio Acredita em Tudo', campo: 'treta', porque: n => (n === 1 ? '1 resposta errada no Facto ou Treta' : `${n} respostas erradas no Facto ou Treta`) },
   { nome: 'Prémio Faro de Detetive', campo: 'faro', porque: n => (n === 1 ? '1 voto certeiro num impostor' : `${n} votos certeiros em impostores`) },
-  { nome: 'Prémio Cara de Pau', campo: 'escapou', porque: n => `${vezes(n)} impostor sem levar com a culpa` },
+  { nome: 'Prémio Cara de Pau', campo: 'escapou', porque: n => (n === 1 ? '1 fuga como impostor' : `${n} fugas como impostor`) },
   { nome: 'Prémio Dedo no Gatilho', campo: 'duelos', porque: n => (n === 1 ? '1 duelo ou desafio ganho' : `${n} duelos e desafios ganhos`) },
   { nome: 'Prémio Mais Valia Estar Calado', campo: 'quiz', pior: true, porque: n => `${n} pontos no quiz`.replace('-', '−') },
   { nome: 'Prémio Enciclopédia', campo: 'quiz', porque: n => `${n} pontos no quiz` },
+  { nome: 'Prémio Melhor Amigo', campo: 'conhece', porque: n => (n === 1 ? '1 ronda ganha no Quem Me Conhece' : `${n} rondas ganhas no Quem Me Conhece`) },
   { nome: 'Prémio Inimigo Público', campo: 'alvo', porque: n => (n === 1 ? '1 voto no Mais Provável' : `${n} votos no Mais Provável`) },
 ]
 

@@ -95,10 +95,10 @@ export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: 
   const falta = Math.ceil((livre - Date.now()) / 1000)
   const sugestoes = useMemo(() => (ideias as string[]).map(t => ({ t, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 3), [volta, aberto])
   if (!pode || !pub.desafiar || pub.players.length < 2) return null
-  if (pub.fila.includes(priv.id)) return <p role="status" className="px-4 pb-3 text-center font-semibold text-amarelo">O teu desafio está na fila. Aparece na próxima pausa.</p>
+  if (pub.fila.includes(priv.id)) return <p role="status" className="text-center font-semibold text-amarelo">O teu desafio está na fila. Aparece na próxima pausa.</p>
   if (!aberto) return (
-    <div className="px-4 pb-3"><button className="btn btn-amarelo min-h-14 w-full text-lg" disabled={falta > 0 || pub.desafio?.autor === priv.id} onClick={() => setAberto(true)}>
-      {falta > 0 ? `Podes desafiar outra vez daqui a ${falta} s` : 'Desafia alguém'}</button></div>
+    <button className="btn btn-amarelo min-h-14 w-full" disabled={falta > 0 || pub.desafio?.autor === priv.id} onClick={() => setAberto(true)}>
+      {falta > 0 ? `Desafiar daqui a ${falta} s` : 'Desafia alguém'}</button>
   )
   const existem = quem.filter(id => pub.players.some(p => p.id === id))
   const soEu = existem.length === 1 && existem[0] === priv.id
@@ -123,7 +123,7 @@ export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: 
             <button type="button" className="px-2 py-2 text-sm font-semibold text-amarelo underline" onClick={() => setVolta(volta + 1)}>Outras ideias</button>
           </div>
         </div>
-        <fieldset className="space-y-2"><legend className="text-lg font-semibold">Quem</legend>
+        <fieldset className="space-y-2"><legend className="text-lg font-semibold">Quem desafias?</legend>
           <p className="text-suave">{existem.length === 2 ? 'Um contra o outro. O grupo decide quem ganhou.' : existem.length === 1 && !soEu ? 'Sem adversário: se conseguir, pagas tu. Escolhe outra pessoa para ser um duelo.' : 'Uma pessoa, ou duas para se enfrentarem. Também podes entrar tu.'}</p>
           <div className="grid grid-cols-2 gap-2">{pub.players.map(p => (
             <button key={p.id} type="button" aria-label={`Desafiar ${p.name}`} aria-pressed={existem.includes(p.id)} onClick={() => escolher(p.id)}
@@ -133,7 +133,7 @@ export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: 
           <div className="flex flex-wrap gap-2">{(pub.seco ? PRECOS_SECO : PRECOS).map(p => <button key={p} type="button" aria-pressed={preco === p} onClick={() => setPreco(p)} className={`btn ${preco === p ? 'btn-amarelo' : ''}`}>{p}</button>)}</div>
           <input className="campo text-lg" aria-label="Outro preço" maxLength={MAX_PRECO} autoComplete="off" placeholder="Ou escreve outro" value={preco} onChange={e => setPreco(e.target.value)} />
         </fieldset>
-        <button className="btn btn-amarelo min-h-16 w-full text-xl" disabled={!pronto}>{!texto.trim() ? 'Escreve o desafio' : !existem.length ? 'Escolhe quem' : soEu ? 'Escolhe um adversário' : !preco.trim() ? 'Escolhe o preço' : 'Mandar para a TV'}</button>
+        <button className="btn btn-amarelo min-h-16 w-full text-xl" disabled={!pronto}>{!texto.trim() ? 'Escreve o desafio' : !existem.length ? 'Escolhe quem desafias' : soEu ? 'Escolhe um adversário' : !preco.trim() ? 'Escolhe o preço' : 'Mandar para a TV'}</button>
       </form>
     </div>
   )

@@ -116,7 +116,8 @@ export function Opcoes({ pub, act }: { pub: Pub; act: Act }) {
       <Interruptor on={pub.som} set={value => act({ type: 'set', key: 'som', value })}>Som</Interruptor>
       <Interruptor on={pub.relogio} set={value => act({ type: 'set', key: 'relogio', value })}>Mostrar relógio</Interruptor>
       <Interruptor on={pub.duelos} set={value => act({ type: 'set', key: 'duelos', value })}>Duelos surpresa</Interruptor>
-      <Interruptor on={pub.desafiar} set={value => act({ type: 'set', key: 'desafiar', value })}>Desafios do grupo</Interruptor>
+      <Interruptor on={pub.desafiar} set={value => act({ type: 'set', key: 'desafiar', value })}>Desafios e missões</Interruptor>
+      <Interruptor on={pub.rodas} set={value => act({ type: 'set', key: 'rodas', value })}>Roda dos castigos</Interruptor>
     </div>
   )
 }

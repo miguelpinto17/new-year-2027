@@ -28,7 +28,7 @@ export function QuizTv({ pub, g, room }: { pub: Pub; g: PubQuiz; room: string })
     <div className="grid items-center gap-[4vw] md:grid-cols-[1fr_auto]">
       <div className="space-y-[3.2vh]">
         <h2 className="frase">{g.total} perguntas, um só sabichão</h2>
-        <p className="tv-texto max-w-[50ch]">Cada um responde no seu telemóvel. Quanto mais depressa acertares, mais pontos ganhas. Se errares, perdes. Se não souberes, podes ficar calado.</p>
+        <p className="tv-texto max-w-[50ch]">Cada um responde no seu telemóvel. Quanto mais depressa acertares, mais pontos ganhas. Se errares, perdes pontos. Se não souberes, podes não responder.</p>
         <p className="tv-texto">Começa fácil e acaba difícil: 100, 200 e 300 pontos.</p>
         <p className="tv-texto"><strong className="text-amarelo">{pub.online.length} {pub.online.length === 1 ? 'telemóvel ligado' : 'telemóveis ligados'}</strong></p>
       </div>
@@ -54,7 +54,7 @@ export function QuizTv({ pub, g, room }: { pub: Pub; g: PubQuiz; room: string })
           ))}
         </ol>
         {!empate && <p className="regra tv-texto max-w-[64ch]">{pub.seco
-          ? `${juntar(primeiros.map(x => x.p.name))} escolhe o desafio. Faz: ${juntar(ultimos.map(x => x.p.name))}.`
+          ? `${juntar(primeiros.map(x => x.p.name))} ${primeiros.length > 1 ? 'escolhem' : 'escolhe'} o desafio. ${juntar(ultimos.map(x => x.p.name))} ${ultimos.length > 1 ? 'cumprem-no' : 'cumpre-o'}.`
           : `${juntar(primeiros.map(x => x.p.name))} ${primeiros.length > 1 ? 'distribuem' : 'distribui'} ${goles(3)}. ${juntar(ultimos.map(x => x.p.name))} ${ultimos.length > 1 ? 'bebem' : 'bebe'} ${goles(3)}.`}</p>}
       </div>
     )
@@ -103,7 +103,7 @@ export function QuizTelemovel({ pub, g, priv, act }: { pub: Pub; g: PubQuiz; pri
   if (g.phase === 'pronto') return (
     <div className="space-y-5">
       <h2 className="text-2xl font-semibold">Vem aí o quiz</h2>
-      <p className="text-lg">Responde depressa e bem. Errar tira pontos, ficar calado não.</p>
+      <p className="text-lg">Responde depressa e bem. Se errares, perdes pontos. Se não responderes, não perdes nada.</p>
     </div>
   )
   if (g.phase === 'ler') return (
@@ -141,8 +141,8 @@ export function QuizTelemovel({ pub, g, priv, act }: { pub: Pub; g: PubQuiz; pri
   return (
     <div className="space-y-3 text-center" role="status">
       <p className={`rounded-3xl p-6 font-letreiro text-5xl leading-tight text-ameixa ${ganho === undefined ? 'bg-roxo' : ganho > 0 ? 'bg-lima' : 'bg-rubi'}`}>
-        {ganho === undefined ? 'Calado' : ganho > 0 ? 'Certo!' : 'Errado!'}<span className="block text-3xl">{ganho === undefined ? 'nem ganhas nem perdes' : sinal(ganho)}</span></p>
-      <p className="text-lg">Era: <strong>{c.o[c.c]}</strong></p>
+        {ganho === undefined ? 'Sem resposta' : ganho > 0 ? 'Certo!' : 'Errado!'}<span className="block text-3xl">{ganho === undefined ? 'nem ganhas nem perdes' : sinal(ganho)}</span></p>
+      <p className="text-lg">A resposta certa era <strong>{c.o[c.c]}</strong></p>
       {placar}
     </div>
   )

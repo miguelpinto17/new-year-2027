@@ -48,7 +48,7 @@ function partes(ms: number) {
 export function textoFalta(ms: number) {
   if (ms <= 0) return 'Feliz 2027!'
   const { d, h, m, s } = partes(ms)
-  return `${d ? `${d}d ` : ''}${dois(h)}:${dois(m)}:${dois(s)}`
+  return `${d ? `${d} d ` : ''}${dois(h)}:${dois(m)}:${dois(s)}`
 }
 
 /** Cada algarismo tem largura fixa para a contagem não tremer. */
@@ -79,7 +79,7 @@ export function RelogioPequeno() {
 }
 
 /** Nos últimos 12 segundos tapa tudo: uma badalada, uma passa. */
-export function MeiaNoite({ aoComecar }: { aoComecar: () => void }) {
+export function MeiaNoite({ aoComecar, previsoes, abrir }: { aoComecar: () => void; previsoes: number; abrir: () => void }) {
   useTick(100)
   const [fechado, setFechado] = useState(false)
   const ms = faltaParaMeiaNoite()
@@ -115,7 +115,10 @@ export function MeiaNoite({ aoComecar }: { aoComecar: () => void }) {
         </Passas>
         {ms > 0
           ? <p className="tv-texto">Uma passa e um desejo a cada badalada</p>
-          : <button className="btn btn-amarelo tv-texto" onClick={() => setFechado(true)}>Voltar à festa</button>}
+          : <div className="flex flex-wrap justify-center gap-3">
+              {previsoes > 0 && <button className="btn btn-amarelo tv-texto" onClick={() => { setFechado(true); abrir() }}>Abrir as previsões</button>}
+              <button className={`btn tv-texto ${previsoes > 0 ? '' : 'btn-amarelo'}`} onClick={() => setFechado(true)}>Voltar à festa</button>
+            </div>}
       </div>
     </div>
   )

@@ -30,9 +30,21 @@ describe('duelo', () => {
     m.passa(10 * 60_000); m.go({ type: 'next' })
     const d = m.s.duelo!
     const carta = m.s.game as CardGame
-    expect(d.fase).toBe('anuncio')
+    expect(d.fase).toBe('apostas')
     m.go({ type: 'duelo.pronto', playerId: 'intruso' })
     for (const id of d.quem) m.go({ type: 'duelo.pronto', playerId: id })
+    expect(m.s.duelo!.fase).toBe('apostas')
+    const [a, b] = m.s.players.map(p => p.id).filter(id => !d.quem.includes(id))
+    m.go({ type: 'duelo.aposta', playerId: a, em: d.quem[0] }); m.go({ type: 'duelo.aposta', playerId: a, em: d.quem[1] })
+    m.go({ type: 'duelo.aposta', playerId: b, em: a }); m.go({ type: 'duelo.aposta', playerId: d.quem[0], em: d.quem[0] })
+    expect(m.s.duelo!.apostas).toEqual({ [a]: d.quem[1] })
+    expect(publicView(m.s).duelo).toMatchObject({ apostas: {}, apostaram: [a] })
+    m.passa(14_000); m.go({ type: 'timeout' })
+    expect(m.s.duelo!.fase).toBe('apostas')
+    m.passa(1000); m.go({ type: 'timeout' })
+    expect(m.s.duelo!.fase).toBe('anuncio')
+    expect(publicView(m.s).duelo!.apostas).toEqual({ [a]: d.quem[1] })
+    m.passa(6000); m.go({ type: 'timeout' })
     expect(m.s.duelo!.fase).toBe('contagem')
     m.passa(3000); m.go({ type: 'timeout' })
     expect(m.s.duelo!.fase).toBe('jogo')
@@ -42,7 +54,9 @@ describe('duelo', () => {
     expect(m.s.duelo).toMatchObject({ fase: 'fim', vencedor: d.quem[1] })
     expect(m.s.contas[d.quem[1]].duelos).toBe(1)
     m.go({ type: 'next' })
-    expect(m.s).toMatchObject({ duelo: null, timer: null, screen: 'game', game: carta })
+    expect(m.s).toMatchObject({ duelo: null, cena: { kind: 'roda', quem: d.quem[0], fase: 'espera' } })
+    m.go({ type: 'cena.sair' })
+    expect(m.s).toMatchObject({ cena: null, timer: null, screen: 'game', game: carta })
     m.go({ type: 'next' })
     expect(m.s.duelo).toBeNull()
   })
@@ -59,7 +73,7 @@ describe('duelo', () => {
     const m = mesa(6)
     m.go({ type: 'go', screen: 'menu' })
     const vistos: string[] = []
-    for (let i = 0; i < 3; i++) { m.go({ type: 'duelo' }); vistos.push(...m.s.duelo!.quem); m.go({ type: 'next' }); m.go({ type: 'duelo.sair' }) }
+    for (let i = 0; i < 3; i++) { m.go({ type: 'duelo' }); vistos.push(...m.s.duelo!.quem); m.go({ type: 'next' }); m.go({ type: 'next' }); m.go({ type: 'duelo.sair' }) }
     expect(new Set(vistos).size).toBe(6)
     m.go({ type: 'duelo' })
     expect(publicView(m.s).duelo).toBeTruthy()

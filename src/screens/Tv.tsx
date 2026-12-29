@@ -12,6 +12,8 @@ import { useHost } from '../net/useHost'
 import { Botoes, Grupo, Opcoes, Qr, type Act } from '../components/Comuns'
 import { DeMaoEmMao } from '../components/Segredo'
 import { CHEGADA } from '../components/Corrida'
+import { MissaoTv } from '../components/Missao'
+import { RodaTv } from '../components/Roda'
 import { DesafioTv } from '../components/Desafio'
 import { DueloTv } from '../components/Duelo'
 import { JogoTv } from '../components/JogoTv'
@@ -28,6 +30,12 @@ function useSons(pub: Pub) {
     antes.current = pub
     const g = pub.game
     const h = a.game
+    if (pub.cena?.id !== a.cena?.id) return tocar(pub.cena ? 'alarme' : 'clique')
+    if (pub.cena && pub.cena !== a.cena) {
+      if (pub.cena.fase === a.cena?.fase) { if (pub.cena.kind === 'missao' && a.cena.kind === 'missao' && pub.cena.responderam.length > a.cena.responderam.length) tocar('clique'); return }
+      if (pub.cena.fase === 'fim') { tocar('vitoria'); if (pub.cena.kind === 'roda' || pub.cena.fim === 'ganhou') festa(); return }
+      return tocar('carta')
+    }
     if (pub.desafio?.id !== a.desafio?.id) return tocar(pub.desafio ? 'alarme' : 'clique')
     if (pub.desafio && pub.desafio !== a.desafio) {
       if (pub.desafio.fase === a.desafio?.fase) { if (pub.desafio.votaram.length > a.desafio.votaram.length) tocar('clique'); return }
@@ -45,6 +53,12 @@ function useSons(pub: Pub) {
       if (g?.kind === 'frases' && h?.kind === 'frases') { if (g.total > h.total) tocar('clique') } else tocar('carta')
       return
     }
+    if (g?.kind === 'previsoes') {
+      if (h?.kind !== 'previsoes') return tocar('alarme')
+      if (g.phase !== h.phase || g.n !== h.n) tocar(g.phase === 'quem' ? 'certo' : 'carta')
+      else if (g.voted.length > h.voted.length || pub.previsoes > a.previsoes) tocar('clique')
+      return
+    }
     if (!g || !h || g === h) return
     if (g.kind === 'card' && h.kind === 'card') {
       if (g.index !== h.index || g.deck !== h.deck) return tocar('carta')
@@ -53,6 +67,10 @@ function useSons(pub: Pub) {
     } else if (g.kind === 'quiz' && h.kind === 'quiz') {
       if (g.phase === h.phase) { if (g.answered.length > h.answered.length) tocar('clique') }
       else if (g.phase === 'fim') { tocar('vitoria'); festa() }
+      else tocar(g.phase === 'resposta' ? 'certo' : 'carta')
+    } else if (g.kind === 'conhecer' && h.kind === 'conhecer') {
+      if (g.phase === h.phase) { if (g.answered.length > h.answered.length || g.prontos.length > h.prontos.length) tocar('clique') }
+      else if (g.phase === 'ronda' || g.phase === 'fim') { tocar('vitoria'); festa() }
       else tocar(g.phase === 'resposta' ? 'certo' : 'carta')
     } else if (g.kind === 'cavalos' && h.kind === 'cavalos') {
       if (g.winner !== null && h.winner === null) { tocar('casco'); setTimeout(() => { tocar('vitoria'); festa() }, CHEGADA) }
@@ -71,7 +89,8 @@ function useSons(pub: Pub) {
     } else if (g.kind === 'premios' && h.kind === 'premios' && g.n > h.n) { tocar('vitoria'); festa() }
   }, [pub])
   useEffect(() => {
-    if (!pub.timer || pub.timer.endsAt === null) return
+    // enquanto se vê a resposta, o tempo corre sem contagem
+    if (!pub.timer || pub.timer.endsAt === null || (pub.game?.kind === 'conhecer' && pub.game.phase !== 'pergunta')) return
     const t = pub.timer
     const id = setInterval(() => {
       const s = Math.ceil(timeLeft(t, Date.now()) / 1000)
@@ -111,7 +130,7 @@ function Menu({ pub, act }: { pub: Pub; act: Act }) {
                 <span className={`flex shrink-0 grow items-center gap-[1.6vw] whitespace-nowrap font-letreiro leading-none ${pub.vote ? 'text-[clamp(1.8rem,min(6vw,12vh),7rem)]' : 'text-[clamp(1.4rem,min(3.7vw,6vh),4.4rem)]'}`}>
                   <span className="w-[1em]">{(i + 1) % 10}</span>{j.nome}
                 </span>
-                <span className="hidden text-right text-[clamp(0.9rem,min(1.6vw,2.9vh),1.9rem)] font-semibold leading-tight sm:block">{j.desc}{j.telemoveis && ', com telemóveis'}</span>
+                <span className="hidden text-right text-[clamp(0.9rem,min(1.6vw,2.9vh),1.9rem)] font-semibold leading-tight sm:block">{j.desc}{j.telemoveis && ' (com telemóveis)'}</span>
               </button>
             </li>
           )
@@ -125,11 +144,11 @@ function Menu({ pub, act }: { pub: Pub; act: Act }) {
 function Passe({ tem, mudar }: { tem: boolean; mudar: (p: string) => boolean }) {
   const [passe, setPasse] = useState('')
   const [msg, setMsg] = useState('')
-  const guardar = (p: string) => { const ok = mudar(p); setMsg(!ok ? `Precisa de pelo menos ${MIN_PASSE} letras ou números.` : p ? 'Passe guardada.' : 'Passe apagada.'); if (ok) setPasse('') }
+  const guardar = (p: string) => { const ok = mudar(p); setMsg(!ok ? `Precisa de ter pelo menos ${MIN_PASSE} letras ou números.` : p ? 'Palavra-passe guardada.' : 'Palavra-passe apagada.'); if (ok) setPasse('') }
   return (
     <form className="painel tv-mini flex flex-wrap items-center gap-x-5 gap-y-2 px-6 py-4" onSubmit={e => { e.preventDefault(); guardar(passe) }}>
-      <label htmlFor="passe" className="min-w-64 flex-1"><strong>Jogar e comandar no mesmo telemóvel.</strong> {tem ? 'Já há uma passe: no telemóvel, toca no teu emoji e escreve-a. Mudá-la ou apagá-la tira o comando a quem o tem.' : 'Escolhe uma passe. Evita o teu nome, é a primeira que vão tentar.'}</label>
-      <input id="passe" type="password" className="campo w-56!" autoComplete="new-password" maxLength={MAX_PASSE} placeholder={tem ? 'Nova passe' : 'Passe'} value={passe} onChange={e => { setPasse(e.target.value); setMsg('') }} />
+      <label htmlFor="passe" className="min-w-64 flex-1"><strong>Jogar e comandar no mesmo telemóvel.</strong> {tem ? 'Já há uma palavra-passe: no telemóvel, toca no teu emoji e escreve-a. Mudá-la ou apagá-la tira o comando a quem o tem.' : 'Escolhe uma palavra-passe. Evita o teu nome: é a primeira coisa que vão tentar.'}</label>
+      <input id="passe" type="password" className="campo w-56!" autoComplete="new-password" maxLength={MAX_PASSE} placeholder={tem ? 'Nova palavra-passe' : 'Palavra-passe'} value={passe} onChange={e => { setPasse(e.target.value); setMsg('') }} />
       <button className="btn" disabled={!passe.trim()}>Guardar</button>
       {tem && <button type="button" className="btn" onClick={() => guardar('')}>Apagar</button>}
       <span role="status" className="font-semibold text-amarelo empty:hidden">{msg}</span>
@@ -149,7 +168,7 @@ function Codigos({ room, rede, comando, pub, fechar, temPasse, mudarPasse }: { t
             <Qr room={room} papel="jogador" className="w-[min(40vh,70vw)]" />
             <div className="min-w-48 flex-1 space-y-3">
               <h3 className="titulo text-[clamp(1.6rem,2.6vw,3rem)] leading-none">Para jogar</h3>
-              <p className="tv-texto">Todos leem este e escolhem o seu nome.</p>
+              <p className="tv-texto">Todos leem este código e escolhem o seu nome.</p>
               <p className="regra tv-texto" aria-live="polite">{pub.online.length} {pub.online.length === 1 ? 'ligado' : 'ligados'}</p>
             </div>
           </section>
@@ -157,7 +176,7 @@ function Codigos({ room, rede, comando, pub, fechar, temPasse, mudarPasse }: { t
             <Qr room={room} papel="comando" className="w-[min(40vh,70vw)]" />
             <div className="min-w-48 flex-1 space-y-3">
               <h3 className="titulo text-[clamp(1.6rem,2.6vw,3rem)] leading-none">Para comandar</h3>
-              <p className="tv-texto">{temPasse ? 'Lê este código e escreve a passe no telemóvel.' : 'Primeiro escolhe uma passe, aqui em baixo. Sem ela, nenhum telemóvel comanda.'}</p>
+              <p className="tv-texto">{temPasse ? 'Lê este código e escreve a palavra-passe no telemóvel.' : 'Primeiro, escolhe uma palavra-passe aqui em baixo. Sem ela, nenhum telemóvel pode comandar.'}</p>
               <p className="regra tv-texto" aria-live="polite">{comando ? 'Comando ligado' : 'Sem comando'}</p>
             </div>
           </section>
@@ -179,7 +198,7 @@ export function Tv() {
   useSons(pub)
   useTick(1000)
   const g = pub.game
-  const interrompido = !!pub.duelo || !!pub.desafio
+  const interrompido = !!pub.duelo || !!pub.desafio || !!pub.cena
   const comSegredo = g && !interrompido && ((g.kind === 'palavras' && ['escrever', 'pronto', 'turno'].includes(g.phase)) || (g.kind === 'impostor' && g.phase === 'ver'))
   const aberto = emMao && !!comSegredo
 
@@ -218,12 +237,13 @@ export function Tv() {
           {pub.relogio && <span className="rounded-xl bg-ameixa px-4 py-2"><RelogioPequeno /></span>}
           <span className="ml-auto font-semibold">{comando && 'Comando ligado'}</span>
           <button className="btn min-h-10 px-3 py-1" aria-pressed={pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'set', key: 'som', value: !pub.som }) }}>
-            {pub.som ? (somPronto() ? 'Som ligado' : 'Clica para ouvir o som') : 'Som desligado'}
+            {pub.som ? (somPronto() ? 'Som ligado' : 'Clica para ativar o som') : 'Som desligado'}
           </button>
         </header>
       )}
       <main className={`flex flex-1 flex-col justify-center ${pub.screen === 'menu' && !interrompido ? '' : 'py-[2vh]'}`}>
         {pub.screen === 'lobby' && <Lobby pub={pub} act={act} comando={comando} />}
+        {pub.cena && (pub.cena.kind === 'roda' ? <RodaTv pub={pub} r={pub.cena} /> : <MissaoTv pub={pub} c={pub.cena} />)}
         {pub.desafio && <DesafioTv pub={pub} d={pub.desafio} />}
         {pub.duelo && <DueloTv pub={pub} d={pub.duelo} />}
         {!interrompido && pub.screen === 'menu' && <Menu pub={pub} act={act} />}
@@ -247,7 +267,7 @@ export function Tv() {
           </div>
         </div>
       )}
-      <MeiaNoite aoComecar={() => { if (pub.timer?.endsAt) act({ type: 'pause' }) }} />
+      <MeiaNoite aoComecar={() => { if (pub.timer?.endsAt) act({ type: 'pause' }) }} previsoes={pub.previsoes} abrir={() => act({ type: 'previsoes' })} />
     </div>
   )
 }

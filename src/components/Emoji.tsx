@@ -11,7 +11,7 @@ export function FormPasse({ comandar, erro }: Pedir) {
   const [passe, setPasse] = useState('')
   return (
     <form className="space-y-2" onSubmit={e => { e.preventDefault(); comandar(passe); setPasse('') }}>
-      <div className="flex gap-2"><input className="campo min-w-0 text-lg" type="password" aria-label="Passe do comando" placeholder="Passe" autoComplete="off" maxLength={MAX_PASSE} value={passe} onChange={e => setPasse(e.target.value)} />
+      <div className="flex gap-2"><input className="campo min-w-0 text-lg" type="password" aria-label="Palavra-passe do comando" placeholder="Palavra-passe" autoComplete="off" maxLength={MAX_PASSE} value={passe} onChange={e => setPasse(e.target.value)} />
         <button className="btn btn-amarelo" disabled={!passe.trim()}>Comandar</button></div>
       {erro && <p role="alert" className="font-semibold text-rubi">{erro}</p>}
     </form>
@@ -32,7 +32,7 @@ export function MeuEmoji({ pub, eu, act, pedir }: { pub: Pub; eu: Player; act: A
         <div className="fixed inset-0 z-30 overflow-y-auto bg-ameixa" role="dialog" aria-modal="true" aria-label="Escolhe o teu emoji">
           <div className="mx-auto max-w-xl space-y-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
             <div className="flex items-center justify-between gap-3"><h2 className="font-letreiro text-2xl leading-tight text-amarelo">Escolhe o teu emoji</h2><button className="btn" onClick={() => setAberto(false)}>Fechar</button></div>
-            <p className="text-base text-suave">Os apagados já têm dono.</p>
+            <p className="text-base text-suave">Os que estão esbatidos já têm dono.</p>
             <div className="grid grid-cols-5 gap-2">{AVATARES.map(x => (
               <button key={x} aria-label={dono(x) ? `${x}, é de ${dono(x)!.name}` : `Ficar com ${x}`} aria-pressed={eu.avatar === x} disabled={!!dono(x)}
                 onClick={() => { act({ type: 'player.avatar', playerId: eu.id, avatar: x }); setAberto(false) }}

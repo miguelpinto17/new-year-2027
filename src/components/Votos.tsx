@@ -13,7 +13,7 @@ export function JaVotaram({ pub, g }: { pub: Pub; g: { voted: string[]; order?: 
   if (!g.voted.length) return null
   const faltam = pub.players.filter(p => pub.online.includes(p.id) && !g.voted.includes(p.id) && (!g.order || g.order.includes(p.id)))
   return <p className="tv-texto"><strong className="text-amarelo">{g.voted.length === 1 ? '1 pessoa já votou.' : `${g.voted.length} pessoas já votaram.`}</strong>
-    {faltam.length > 0 && ` Faltam: ${juntar(faltam.map(p => p.name))}`}</p>
+    {faltam.length > 0 && ` ${faltam.length === 1 ? 'Falta' : 'Faltam'}: ${juntar(faltam.map(p => p.name))}`}</p>
 }
 
 export function IstoTv({ pub, g }: { pub: Pub; g: PubCard }) {
@@ -52,12 +52,12 @@ function contagem(pub: Pub, votou: (de: string, em: string) => boolean): Linha[]
     .filter(x => x.de.length).sort((a, b) => b.de.length - a.de.length)
 }
 
-function Contagem({ linhas, marca }: { linhas: Linha[]; marca?: string[] }) {
+function Contagem({ linhas, marca, quantas = 5 }: { linhas: Linha[]; marca?: string[]; quantas?: number }) {
   const max = linhas[0]?.de.length ?? 1
   return (
     <>
       <ol className="painel tv-texto w-full space-y-[0.8vh] px-[1.6vw] py-[1.8vh]">
-        {linhas.slice(0, 5).map(({ p, de }) => (
+        {linhas.slice(0, quantas).map(({ p, de }) => (
           <li key={p.id} className="flex items-center gap-[1.2vw]">
             <span className="w-[11.5em] shrink-0 truncate font-bold">{p.avatar} {p.name}</span>
             <span className="w-[20%] shrink-0"><span className={`block h-[1.1em] rounded-md ${(marca ? marca.includes(p.id) : de.length === max) ? 'bg-amarelo' : 'bg-roxo'}`} style={{ width: `${(100 * de.length) / max}%` }} /></span>
@@ -66,7 +66,7 @@ function Contagem({ linhas, marca }: { linhas: Linha[]; marca?: string[] }) {
           </li>
         ))}
       </ol>
-      {linhas.length > 5 && <p className="tv-mini text-suave">Também com votos: {juntar(linhas.slice(5).map(l => l.p.name))}</p>}
+      {linhas.length > quantas && <p className="tv-mini text-suave">Também com votos: {juntar(linhas.slice(quantas).map(l => l.p.name))}</p>}
     </>
   )
 }
@@ -78,10 +78,12 @@ export function ProvavelTv({ pub, g }: { pub: Pub; g: PubCard }) {
   const topo = linhas.filter(l => l.de.length === max).map(l => l.p.name)
   return (
     <>
-      <p className={`${mostra ? ((g.texto?.length ?? 0) > 60 ? 'titulo text-[clamp(1.3rem,min(2.7vw,4.8vh),3.4rem)] leading-tight' : 'frase-m max-w-none!') : (g.texto?.length ?? 0) > 60 ? 'frase-m' : 'frase'} [overflow-wrap:anywhere]`}>{textoProvavel(g)}</p>
+      <p className={`${mostra ? (textoProvavel(g).length > 60 ? 'titulo text-[clamp(1.3rem,min(2.7vw,4.8vh),3.4rem)] leading-tight' : 'frase-m max-w-none!') : (g.texto?.length ?? 0) > 60 ? 'frase-m' : 'frase'} [overflow-wrap:anywhere]`}>{textoProvavel(g)}</p>
       {mostra ? <>
-        <Contagem linhas={linhas} />
+        {/* sem álcool há mais uma linha de texto por baixo */}
+        <Contagem linhas={linhas} quantas={pub.seco ? 4 : 5} />
         {pub.timer ? <Temporizador pub={pub} className="tv-texto w-full" />
+          : g.roda ? <p className="regra tv-texto">{topo[0]} vai à roda dos castigos. Defende-te, se tiveres coragem.</p>
           : <p className="regra tv-texto">{juntar(topo)} {castigo(2, topo.length > 1, pub.seco)}. {topo.length > 1 ? 'Defendam-se.' : 'Defende-te, se tiveres coragem.'}</p>}
       </> : <>
         {pub.timer && <Temporizador pub={pub} className="tv-texto w-full max-w-xl" />}
@@ -108,7 +110,7 @@ export function FactoTv({ pub, g }: { pub: Pub; g: PubCard }) {
           !errou.length ? 'Ninguém caiu. Que grupo tão esperto.'
             : errou.length === votaram.length && errou.length > 1 ? `Caíram todos! Todos ${castigo(1, true, pub.seco)}.`
               : `${errou.length === 1 ? 'Caiu' : 'Caíram'} ${juntar(errou.map(p => p.name))}: ${castigo(1, errou.length > 1, pub.seco)}.`}</p>}
-      </> : g.voted.length ? <JaVotaram pub={pub} g={g} /> : <p className="tv-texto">Verdade ou treta? Vota no telemóvel, ou com o polegar para cima ou para baixo.</p>}
+      </> : g.voted.length ? <JaVotaram pub={pub} g={g} /> : <p className="tv-texto">Verdade ou treta? Vota no telemóvel ou mostra o polegar para cima ou para baixo.</p>}
     </>
   )
 }

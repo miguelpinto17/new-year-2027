@@ -57,7 +57,7 @@ export function Cavalos({ pub, g, act }: { pub: Pub; g: Jogo; act: Act }) {
         ))}
       </ul>
       <div className="painel tv-mini w-full rounded-2xl px-5 py-2"><Apostas pub={pub} g={g} act={act} /></div>
-      <p className="tv-texto">{pub.online.length > 0 && 'Aposta no teu telemóvel. '}Se o teu cavalo ganhar, distribuis a aposta. Se perder, {pub.seco ? 'fazes um desafio' : 'bebes a aposta'}.</p>
+      <p className="tv-texto">{pub.online.length > 0 && 'Aposta no teu telemóvel. '}Se o teu cavalo ganhar, {pub.seco ? 'escolhes quem faz um desafio' : 'distribuis os goles que apostaste'}. Se perder, {pub.seco ? 'fazes tu um desafio' : 'és tu que os bebes'}.</p>
     </div>
   )
 
@@ -126,7 +126,7 @@ export function MinhaAposta({ pub, g, id, act }: { pub: Pub; g: Jogo; id: string
           </div>
         </fieldset>
       )}
-      <p className="text-suave">{b ? 'Aposta feita. Podes mudar até à partida.' : 'Se ganhar, distribuis a aposta. Se perder, é para ti.'}</p>
+      <p className="text-suave">{b ? 'Aposta feita. Podes mudar até à partida.' : 'Se o teu cavalo ganhar, mandas tu. Se perder, pagas tu.'}</p>
     </div>
   )
   if (!b) return (

@@ -38,16 +38,18 @@ export function lerAcao(x: unknown): Action | null {
   const a = x as Record<string, unknown>
   const ok = (() => {
     switch (a.type) {
-      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'word.got': case 'defend': case 'premios': case 'duelo': case 'duelo.sair': case 'desafio.sair': case 'zerar': return true
+      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'word.got': case 'defend': case 'premios': case 'duelo': case 'duelo.sair': case 'desafio.sair': case 'zerar': case 'ficha.acabar': case 'roda': case 'cena.sair': case 'previsoes': return true
       case 'player.add': return str(a.name)
       case 'player.avatar': return str(a.playerId) && str(a.avatar)
       case 'player.remove': return str(a.id)
-      case 'set': return ['seco', 'som', 'relogio', 'duelos', 'desafiar'].includes(a.key as string) && typeof a.value === 'boolean'
+      case 'set': return ['seco', 'som', 'relogio', 'duelos', 'desafiar', 'rodas'].includes(a.key as string) && typeof a.value === 'boolean'
       case 'nivel': return ['leve', 'atrevido', 'semFiltro', 'tudo'].includes(a.value as string)
       case 'go': return a.screen === 'lobby' || a.screen === 'menu'
       case 'start': return (TODOS as unknown[]).includes(a.id)
       case 'card.vote': case 'imp.vote': return str(a.playerId) && str(a.to)
       case 'quiz.answer': return str(a.playerId) && Number.isInteger(a.o)
+      case 'ficha.responder': return str(a.playerId) && Number.isInteger(a.i) && str(a.r)
+      case 'ficha.trocar': return str(a.playerId) && Number.isInteger(a.i)
       case 'bet': {
         const b = a.bet as { suit?: unknown; sips?: unknown } | null
         return str(a.playerId) && (b === null || (typeof b === 'object' && [0, 1, 2, 3].includes(b.suit as number) && Number.isInteger(b.sips)))
@@ -60,7 +62,14 @@ export function lerAcao(x: unknown): Action | null {
       case 'frase.tirar': return str(a.playerId) && Number.isInteger(a.id)
       case 'desafio.voto': return str(a.playerId) && (a.v === 0 || a.v === 1)
       case 'desafio.decidir': return a.v === 0 || a.v === 1
-      case 'desafio.votar': case 'desafio.recusar': case 'duelo.pronto': case 'imp.seen': return str(a.playerId)
+      case 'duelo.aposta': case 'previsao.votar': return str(a.playerId) && str(a.em)
+      case 'missao.nova': return str(a.playerId) && str(a.alvo) && str(a.texto)
+      case 'missao.feita': case 'missao.recusar': case 'missao.tirar': case 'previsao.tirar': return str(a.playerId) && Number.isInteger(a.id)
+      case 'missao.reparei': return str(a.playerId) && (a.v === 0 || a.v === 1)
+      case 'missao.decidir': return a.v === 0 || a.v === 1
+      case 'missao.julgar': return str(a.playerId) && (a.quem === null || str(a.quem))
+      case 'previsao.nova': return str(a.playerId) && str(a.sobre) && str(a.texto)
+      case 'roda.girar': case 'desafio.votar': case 'desafio.recusar': case 'duelo.pronto': case 'imp.seen': return str(a.playerId)
       default: return false
     }
   })()
