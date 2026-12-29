@@ -12,6 +12,8 @@ export type ParaTv =
   | { t: 'join'; name: string }
   | { t: 'act'; action: unknown }
   | { t: 'peek'; id: string | null }
+  /** quem joga pede também o comando, com a passe escolhida no PC */
+  | { t: 'comandar'; passe: string }
   | { t: 'ping'; n?: number }
   | { t: 'reagir'; e: number }
   /** quantos toques já vão, só para a TV ir mostrando */
@@ -19,8 +21,9 @@ export type ParaTv =
   /** o telemóvel ficou com outro canal; este já não é preciso */
   | { t: 'tchau' }
 export type ParaTelemovel =
-  | { t: 'view'; n: number; pub: Pub; priv: Priv | null; peek: Priv | null; autorizado: boolean }
+  | { t: 'view'; n: number; pub: Pub; priv: Priv | null; peek: Priv | null; autorizado: boolean; manda: boolean; temPasse: boolean }
   | { t: 'erro'; msg: string }
+  | { t: 'passe'; msg: string }
   | { t: 'pong' }
 
 export const idDaSala = (room: string) => `nye-party-hub-27-${room}`
@@ -35,10 +38,11 @@ export function lerAcao(x: unknown): Action | null {
   const a = x as Record<string, unknown>
   const ok = (() => {
     switch (a.type) {
-      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'word.got': case 'defend': case 'premios': case 'duelo': case 'duelo.sair': return true
+      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'word.got': case 'defend': case 'premios': case 'duelo': case 'duelo.sair': case 'desafio.sair': return true
       case 'player.add': return str(a.name)
+      case 'player.avatar': return str(a.playerId) && str(a.avatar)
       case 'player.remove': return str(a.id)
-      case 'set': return ['seco', 'som', 'relogio', 'duelos'].includes(a.key as string) && typeof a.value === 'boolean'
+      case 'set': return ['seco', 'som', 'relogio', 'duelos', 'desafiar'].includes(a.key as string) && typeof a.value === 'boolean'
       case 'nivel': return ['leve', 'atrevido', 'semFiltro', 'tudo'].includes(a.value as string)
       case 'go': return a.screen === 'lobby' || a.screen === 'menu'
       case 'start': return (TODOS as unknown[]).includes(a.id)
@@ -51,7 +55,10 @@ export function lerAcao(x: unknown): Action | null {
       case 'words.submit': return str(a.playerId) && Array.isArray(a.words) && a.words.length <= 10 && a.words.every(str)
       case 'words.config': return Number.isInteger(a.porPessoa) && Number.isInteger(a.tamanho)
       case 'duelo.valor': return str(a.playerId) && Number.isFinite(a.v)
-      case 'duelo.pronto': case 'imp.seen': return str(a.playerId)
+      case 'desafio.novo': return str(a.playerId) && str(a.texto) && str(a.preco) && Array.isArray(a.quem) && a.quem.length <= 2 && a.quem.every(str)
+      case 'desafio.voto': return str(a.playerId) && (a.v === 0 || a.v === 1)
+      case 'desafio.decidir': return a.v === 0 || a.v === 1
+      case 'desafio.votar': case 'desafio.recusar': case 'duelo.pronto': case 'imp.seen': return str(a.playerId)
       default: return false
     }
   })()

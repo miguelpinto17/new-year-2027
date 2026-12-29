@@ -52,6 +52,12 @@ No telemóvel, os seis emojis ao fundo do ecrã voam na TV com o nome de quem os
 
 **Duelos surpresa:** de 5 em 5 a 9 em 9 minutos, entre cartas ou rondas, a TV interrompe e chama duas pessoas com telemóvel ligado para um minijogo de segundos. Quem perder leva penálti, e o jogo continua onde estava. Desligam-se em Duelos surpresa, no ecrã do grupo.
 
+**Desafia alguém:** botão no telemóvel. Escreve-se o desafio, escolhe-se uma ou duas pessoas e o preço da derrota, e aparece logo na TV (ou na próxima pausa, se houver uma pergunta ou um turno a decorrer). No fim, o grupo vota em quem ganhou. Quem for desafiado pode recusar, mas paga. Se só houver uma pessoa desafiada e ela conseguir, paga quem desafiou. Desliga-se em Desafios do grupo.
+
+**Jogar e comandar no mesmo telemóvel:** no PC, em Ligar telemóveis, escolhe-se uma passe. No telemóvel, entra-se para jogar, toca-se no emoji do topo e escreve-se a passe. Só o PC a guarda e cada pessoa tem 5 tentativas.
+
+**Emoji de cada um:** toca-se no emoji, no topo do telemóvel, para o trocar. Não há dois iguais.
+
 **Isto ou Aquilo e Mais Provável:** cada um vota no seu telemóvel. Os votos só aparecem quando todos os telemóveis ligados votarem, ou quando alguém carregar em Mostrar.
 
 **Quem Sabe, Sabe:** dez perguntas, das fáceis (100 pontos) às difíceis (300). Uma resposta certa vale entre metade e o valor inteiro, conforme a rapidez. Uma errada tira metade do valor. Não responder não tira nada.

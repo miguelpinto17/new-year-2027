@@ -44,6 +44,16 @@ const seguinte = (label: string) => c(label, { type: 'next' }, ' ', 'Espaço', '
 
 /** A mesma lista serve o comando, o rato e o teclado do PC. */
 export function controlos(s: Pub): Controlo[] {
+  if (s.desafio) {
+    const d = s.desafio
+    const nome = (id: string) => s.players.find(p => p.id === id)?.name ?? ''
+    if (d.fase === 'fim') return [seguinte(s.game ? 'Voltar ao jogo' : 'Voltar ao menu')]
+    const [a, b] = d.quem.length === 2 ? d.quem.map(id => `Ganhou ${nome(id)}`) : ['Conseguiu', 'Não conseguiu']
+    return [
+      ...(d.fase === 'aberto' ? [seguinte('Acabou, votar')] : d.votaram.length ? [seguinte('Fechar votação')] : []),
+      c(a, { type: 'desafio.decidir', v: 0 }, '1'), c(b, { type: 'desafio.decidir', v: 1 }, '2'), c('Cancelar', { type: 'desafio.sair' }, 'm'),
+    ]
+  }
   if (s.duelo) {
     const fora = c('Cancelar duelo', { type: 'duelo.sair' }, 'm')
     if (paused(s)) return [c('Continuar', { type: 'pause' }, 'p', 'P', 'principal'), fora]

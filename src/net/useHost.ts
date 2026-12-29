@@ -5,12 +5,13 @@ import type { Action, State } from '../engine/types'
 import { freezeTimer, privateView, publicView } from '../engine/views'
 import { faltaParaMeiaNoite, guardar, ler } from '../lib/util'
 import { releDisponivel, releTv, type Canal } from './rele'
+import { conferir, limparPasse, MIN_PASSE } from './passe'
 import { idDaSala, lerAcao, novaSala, REACOES, type Reacao, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
 
 const CHAVE = 'nye27-mesa'
 /** Nenhum duelo surpresa pode estragar a contagem. */
 const longeDaMeiaNoite = () => Math.abs(faltaParaMeiaNoite()) > 4 * 60_000
-interface Guardado { room: string; state: State; claims: Record<string, string>; cmd: string | null }
+interface Guardado { room: string; state: State; claims: Record<string, string>; cmd: string | null; passe?: string | null }
 interface Ligacao { conn: Canal; papel: Papel; token: string; peek: string | null; visto: number; reagiu?: number }
 
 export const haMesaGuardada = () => ler<Guardado>(CHAVE) !== null
@@ -34,6 +35,7 @@ export function useHost() {
   const [rede, setRede] = useState<'a ligar' | 'ligada' | 'sem rede'>('a ligar')
   const [online, setOnline] = useState<string[]>([])
   const [comando, setComando] = useState(false)
+  const [temPasse, setTemPasse] = useState(!!ref.current.passe)
   const [pedido, setPedido] = useState<string | null>(null)
 
   const api = useMemo(() => {
@@ -42,7 +44,8 @@ export function useHost() {
     const existe = (id: string | undefined) => r.state.players.some(p => p.id === id)
     const jogadorDe = (l: Ligacao) => (existe(r.claims[l.token]) ? r.claims[l.token] : null)
     const ligados = () => [...new Set(vivas().map(jogadorDe).filter(x => x !== null))]
-    const manda = (l: Ligacao) => l.papel === 'comando' && l.token === r.cmd
+    const manda = (l: Ligacao) => l.token === r.cmd
+    const falhas = new Map<string, number>()
     const enviar = (l: Ligacao, m: ParaTelemovel) => { if (l.conn.open) try { void l.conn.send(m) } catch { /* fechou entretanto */ } }
 
     let n = Date.now()
@@ -53,8 +56,8 @@ export function useHost() {
         const eu = jogadorDe(l)
         const podeVer = manda(l) && l.peek && existe(l.peek) && !on.includes(l.peek)
         enviar(l, {
-          t: 'view', n, pub, priv: eu ? privateView(r.state, eu) : null,
-          peek: podeVer ? privateView(r.state, l.peek!) : null, autorizado: l.papel === 'jogador' || manda(l),
+          t: 'view', n, pub, priv: eu ? privateView(r.state, eu, Date.now()) : null,
+          peek: podeVer ? privateView(r.state, l.peek!, Date.now()) : null, autorizado: l.papel === 'jogador' || manda(l), manda: manda(l), temPasse: !!r.passe,
         })
       }
     }
@@ -70,7 +73,7 @@ export function useHost() {
     const emBreve = () => { breve ??= setTimeout(difundir, 400) }
     const act = (a: Action) => {
       const antes = r.state
-      r.state = reduce(antes, a, { now: Date.now(), rand: Math.random, online: longeDaMeiaNoite() || a.type === 'duelo' ? ligados() : [] })
+      r.state = reduce(antes, a, { now: Date.now(), rand: Math.random, online: longeDaMeiaNoite() || a.type === 'duelo' ? ligados() : [], sossego: !longeDaMeiaNoite() })
       if (r.state === antes) return
       guardar(CHAVE, r)
       setState(r.state)
@@ -80,6 +83,17 @@ export function useHost() {
       if (token) { r.cmd = token; guardar(CHAVE, r) }
       setPedido(null)
       difundir()
+    }
+    /** Devolve se ficou guardada. Vazia tira a passe. */
+    const mudarPasse = (nova: string) => {
+      const p = limparPasse(nova)
+      if (p && p.length < MIN_PASSE) return false
+      r.passe = p || null
+      falhas.clear()
+      guardar(CHAVE, r)
+      setTemPasse(!!p)
+      difundir()
+      return true
     }
     const entrar = (l: Ligacao, nome: string) => {
       const acha = () => r.state.players.find(p => sameName(p.name, nome))
@@ -97,7 +111,7 @@ export function useHost() {
       if (manda(l)) return true
       const eu = jogadorDe(l)
       if (!eu) return false
-      if (a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
+      if (['player.avatar', 'desafio.novo', 'desafio.votar', 'desafio.voto', 'desafio.recusar'].includes(a.type) || a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
       const g = r.state.game
       if (g?.kind !== 'palavras' || performer(r.state, g)?.id !== eu) return false
       return a.type === 'word.got' || (a.type === 'next' && g.phase === 'pronto')
@@ -112,8 +126,8 @@ export function useHost() {
         const nova: Ligacao = { conn, papel: m.papel, token: m.token, peek: null, visto: Date.now() }
         ligs.current.set(conn, nova)
         if (m.papel === 'comando' && r.cmd !== m.token) {
-          // depois de haver comando, só a TV o pode entregar a outro aparelho
-          if (r.cmd) setPedido(m.token)
+          // depois de haver comando ou passe, só a TV o pode entregar a outro aparelho
+          if (r.cmd || r.passe) setPedido(m.token)
           else return autorizar(m.token)
         }
         mostrar([nova])
@@ -140,11 +154,18 @@ export function useHost() {
         dispatchEvent(new CustomEvent<Reacao>('nye-reacao', { detail: { id: l.reagiu + Math.random(), emoji, nome: p.name } }))
       }
       else if (m.t === 'join' && typeof m.name === 'string') entrar(l, m.name)
+      else if (m.t === 'comandar') {
+        const eu = jogadorDe(l)
+        if (!eu) return
+        const x = conferir(r.passe ?? null, m.passe, falhas, eu)
+        if (x.ok) autorizar(l.token)
+        else enviar(l, { t: 'passe', msg: x.msg })
+      }
       else if (m.t === 'peek') { l.peek = typeof m.id === 'string' ? m.id : null; difundir() }
       else if (m.t === 'act') { const a = lerAcao(m.action); if (a && permitido(l, a)) act(a) }
     }
     const largar = (conn: Canal) => { if (ligs.current.delete(conn)) emBreve() }
-    return { act, autorizar, receber, largar, difundir, vivas }
+    return { act, autorizar, mudarPasse, receber, largar, difundir, vivas }
   }, [])
 
   useEffect(() => {
@@ -206,12 +227,20 @@ export function useHost() {
     : jogo?.kind === 'impostor' && jogo.phase === 'apontar' ? Object.fromEntries(Object.entries(jogo.votes).filter(([, v]) => v.length === jogo.impostors.length)) : null
   // quem entrou a meio de uma ronda do Impostor não vota nela
   const votantes = jogo?.kind === 'impostor' ? online.filter(id => jogo.order.includes(id)) : online
-  const todosFeitos = !!feitos && !state.duelo && votantes.length >= 2 && votantes.length * 2 >= state.players.length && votantes.every(id => feitos[id])
+  const todosFeitos = !!feitos && !state.duelo && !state.desafio && votantes.length >= 2 && votantes.length * 2 >= state.players.length && votantes.every(id => feitos[id])
   useEffect(() => {
     if (!todosFeitos) return
     const id = setTimeout(() => api.act({ type: 'reveal' }), 900)
     return () => clearTimeout(id)
   }, [todosFeitos, api])
+  const d = state.desafio
+  const juizes = d?.fase === 'voto' ? online.filter(id => !d.quem.includes(id)) : []
+  const todosJulgaram = juizes.length > 0 && juizes.every(id => d!.votos[id] !== undefined)
+  useEffect(() => {
+    if (!todosJulgaram) return
+    const id = setTimeout(() => api.act({ type: 'reveal' }), 900)
+    return () => clearTimeout(id)
+  }, [todosJulgaram, api])
   const aCorrer = state.game?.kind === 'cavalos' && state.game.phase === 'corrida'
   const ritmoCorrida = state.game?.kind === 'cavalos' && aCorrer ? ritmo(state.game) : 0
   useEffect(() => {
@@ -222,5 +251,5 @@ export function useHost() {
 
   const pub = useMemo(() => publicView(state, online), [state, online])
   const ver = useCallback((id: string) => privateView(state, id), [state])
-  return { pub, act: api.act, ver, room, rede: rele ? 'ligada' as const : rede, comando, pedido, autorizar: api.autorizar }
+  return { pub, act: api.act, ver, room, rede: rele ? 'ligada' as const : rede, comando, pedido, autorizar: api.autorizar, temPasse, mudarPasse: api.mudarPasse }
 }

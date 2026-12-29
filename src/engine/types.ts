@@ -50,6 +50,12 @@ export interface Duelo {
   valores: Record<string, number>
   vencedor: string | null; espera: number; penalti: number
 }
+/** Escrito por alguém no telemóvel: o quê, a quem e o que paga quem perder. */
+export interface Desafio {
+  id: number; autor: string; texto: string; quem: string[]; preco: string
+  fase: 'aberto' | 'voto' | 'fim'; votos: Record<string, 0 | 1>
+  ganha: string[]; paga: string[]; recusou: boolean
+}
 export interface Premio { nome: string; quem: string[]; porque: string }
 /** n é o número de prémios já entregues; um a mais mostra a lista toda. */
 export interface PremiosGame { kind: 'premios'; lista: Premio[]; n: number }
@@ -68,6 +74,12 @@ export interface State {
   game: Game | null
   contas: Record<string, Conta>
   duelo: Duelo | null
+  desafio: Desafio | null
+  /** desafios à espera de uma pausa */
+  fila: Desafio[]
+  desafiar: boolean
+  /** a partir de quando cada pessoa pode voltar a desafiar */
+  descanso: Record<string, number>
   /** duelos surpresa ligados, e a hora a partir da qual pode sair o próximo */
   duelos: boolean
   proxDuelo: number
@@ -79,8 +91,9 @@ export interface State {
 
 export type Action =
   | { type: 'player.add'; name: string }
+  | { type: 'player.avatar'; playerId: string; avatar: string }
   | { type: 'player.remove'; id: string }
-  | { type: 'set'; key: 'seco' | 'som' | 'relogio' | 'duelos'; value: boolean }
+  | { type: 'set'; key: 'seco' | 'som' | 'relogio' | 'duelos' | 'desafiar'; value: boolean }
   | { type: 'nivel'; value: Nivel | 'tudo' }
   | { type: 'go'; screen: 'lobby' | 'menu' }
   | { type: 'vote' }
@@ -103,6 +116,12 @@ export type Action =
   | { type: 'imp.vote'; playerId: string; to: string }
   | { type: 'premios' }
   | { type: 'duelo' }
+  | { type: 'desafio.novo'; playerId: string; texto: string; quem: string[]; preco: string }
+  | { type: 'desafio.votar'; playerId: string }
+  | { type: 'desafio.voto'; playerId: string; v: 0 | 1 }
+  | { type: 'desafio.recusar'; playerId: string }
+  | { type: 'desafio.decidir'; v: 0 | 1 }
+  | { type: 'desafio.sair' }
   | { type: 'duelo.sair' }
   | { type: 'duelo.pronto'; playerId: string }
   | { type: 'duelo.valor'; playerId: string; v: number }

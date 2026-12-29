@@ -1,12 +1,14 @@
+import { AVATARES } from './avatares'
 import { anotar, premiosDaNoite } from './premios'
 import { novoDuelo, passoDuelo, surpresa } from './duelo'
+import { chamar, novoDesafio, passoDesafio } from './desafio'
 import { deckSize, euNuncaCartas, quizCartas } from './decks'
 import type {
   Action, CardDeck, CardGame, DeckId, GameId, Grupo, ImpostorGame, Player, QuizGame, RaceGame, State, Suit, Timer, WordsGame,
 } from './types'
 
 /** online: quem tem telemóvel ligado; sem isso não há duelos. */
-export interface Ctx { now: number; rand: () => number; online?: string[] }
+export interface Ctx { now: number; rand: () => number; online?: string[]; /** perto da meia-noite nada interrompe */ sossego?: boolean }
 
 export const PISTA = 14
 /** Cartas de cada naipe no baralho. Chegam sempre para haver um vencedor. */
@@ -24,11 +26,10 @@ export const TODOS: GameId[] = [
   'euNunca', 'cavalos', 'istoOuAquilo', 'maisProvavel', 'quiz', 'facto', 'palavras', 'impostor', 'surpresa',
 ]
 const SURPRESA: CardDeck[] = ['euNunca', 'maisProvavel', 'istoOuAquilo', 'facto']
-const AVATARES = ['🦊', '🐙', '🦩', '🐸', '🦁', '🐼', '🦄', '🐧', '🦉', '🐝', '🐳', '🦖', '🐨', '🦜', '🐢', '🦔', '🐯', '🐷', '🦋', '🐺']
 
 export const initial = (): State => ({
   screen: 'lobby', players: [], seco: false, som: true, relogio: true, nivel: 'tudo',
-  used: {}, vote: null, timer: null, game: null, contas: {}, duelo: null, duelos: true, proxDuelo: 0, duelados: {}, ultimoDuelo: null, aviso: null,
+  used: {}, vote: null, timer: null, game: null, contas: {}, duelo: null, desafio: null, fila: [], desafiar: true, descanso: {}, duelos: true, proxDuelo: 0, duelados: {}, ultimoDuelo: null, aviso: null,
 })
 
 export function shuffle<T>(xs: readonly T[], rand: () => number): T[] {
@@ -271,6 +272,13 @@ function timeout(s: State, ctx: Ctx): State {
 export const paused = (s: { timer: Timer | null }) => s.timer !== null && s.timer.endsAt === null
 
 function step(s: State, a: Action, ctx: Ctx): State {
+  if (a.type === 'desafio.novo') return novoDesafio(s, a, ctx)
+  if (a.type === 'player.remove') s = { ...s, fila: s.fila.filter(d => d.autor !== a.id && !d.quem.includes(a.id)) }
+  if (s.desafio) {
+    const d = passoDesafio(s, s.desafio, a)
+    if (d) return d
+    if (['go', 'start', 'vote', 'premios'].includes(a.type) || (a.type === 'player.remove' && [s.desafio.autor, ...s.desafio.quem].includes(a.id))) s = { ...s, desafio: null }
+  }
   if (s.duelo) {
     const d = passoDuelo(s, s.duelo, a, ctx)
     if (d) return d
@@ -278,6 +286,9 @@ function step(s: State, a: Action, ctx: Ctx): State {
   }
   const g = s.game
   switch (a.type) {
+    case 'player.avatar':
+      if (!AVATARES.includes(a.avatar) || s.players.some(p => p.avatar === a.avatar)) return s
+      return { ...s, players: s.players.map(p => (p.id === a.playerId ? { ...p, avatar: a.avatar } : p)) }
     case 'player.add': {
       const name = normalize(a.name)
       if (!name) return s
@@ -391,6 +402,7 @@ function step(s: State, a: Action, ctx: Ctx): State {
       return { ...s, game: { ...g, votes: novos.length ? { ...votes, [a.playerId]: novos } : votes } }
     }
     case 'duelo': return s.screen === 'lobby' || s.timer ? s : novoDuelo(s, ctx)
+    case 'desafio.votar': case 'desafio.voto': case 'desafio.recusar': case 'desafio.decidir': case 'desafio.sair': return s
     case 'duelo.sair': case 'duelo.pronto': case 'duelo.valor': return s
     case 'premios': {
       const lista = premiosDaNoite(s)
@@ -410,7 +422,7 @@ export function recuperar(s: State): State {
 }
 
 export function reduce(s: State, a: Action, ctx: Ctx): State {
-  const out = surpresa(s, anotar(s, step(s.aviso ? { ...s, aviso: null } : s, a, ctx)), a, ctx)
+  const out = surpresa(s, chamar(s, anotar(s, step(s.aviso ? { ...s, aviso: null } : s, a, ctx)), a, ctx), a, ctx)
   // um timeout prematuro não deve apagar o aviso nem provocar novo envio
   return a.type === 'timeout' && out.game === s.game && out.timer === s.timer ? s : out
 }

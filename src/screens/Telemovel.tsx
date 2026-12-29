@@ -10,6 +10,8 @@ import { useClient } from '../net/useClient'
 import { Apostas, Botoes, ConfigPalavras, Grupo, Niveis, Opcoes, Temporizador, type Act } from '../components/Comuns'
 import { DeMaoEmMao, Segredo } from '../components/Segredo'
 import { DueloTelemovel } from '../components/Duelo'
+import { Desafiar, DesafioTelemovel } from '../components/Desafio'
+import { MeuEmoji } from '../components/Emoji'
 import { Reagir } from '../components/Reacoes'
 import { RelogioPequeno } from '../components/Relogio'
 
@@ -81,7 +83,7 @@ function Comandar({ pub, act, priv, peek, espreitar }: { pub: Pub; act: Act; pri
 }
 
 export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
-  const { estado, vista, erro, act: enviar, entrar, espreitar, reagir, toques } = useClient(room, papel)
+  const { estado, vista, erro, act: enviar, entrar, espreitar, reagir, toques, comandar, errPasse } = useClient(room, papel)
   const [aba, setAba] = useState<'comando' | 'eu' | 'grupo'>('comando')
   useEcraLigado()
   const act = (a: Action) => { vibrar(15); enviar(a) }
@@ -93,9 +95,10 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
   }[estado]
   if (!vista) return <main className="grid min-h-dvh place-items-center p-6 text-center"><div className="space-y-4"><p role="status" className="text-xl">{aviso ?? 'A ligar...'}</p>
     <p className="text-suave">Se demorar, liga o telemóvel ao mesmo Wi-Fi da TV ou experimenta os dados móveis.</p><a className="btn" href="#/">Escrever outro código</a></div></main>
-  const { pub, priv, peek, autorizado } = vista
+  const { pub, priv, peek, autorizado, manda, temPasse } = vista
   const eu = pub.players.find(p => p.id === priv?.id)
-  const comando = papel === 'comando'
+  // quem joga e deu a passe tem os mesmos separadores de quem leu o código do comando
+  const comando = papel === 'comando' || manda
   if (!autorizado) return <main className="grid min-h-dvh place-items-center p-6 text-center"><p role="status" className="max-w-sm text-xl">Já há um telemóvel com o comando. Aceita a troca na TV para ficares com ele.</p></main>
   const chamada = eu && ((pub.game?.kind === 'palavras' && ((pub.game.phase === 'escrever' && !pub.game.submitted.includes(eu.id)) || (['pronto', 'turno'].includes(pub.game.phase) && pub.game.performer?.id === eu.id)))
     || (pub.game?.kind === 'cavalos' && pub.game.phase === 'apostas' && !pub.game.bets[eu.id])
@@ -109,8 +112,8 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
   return (
     <div className="min-h-dvh bg-ameixa"><div className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <header className="mb-3 flex items-center justify-between gap-3 bg-rosa px-4 pt-[max(0.9rem,env(safe-area-inset-top))] pb-3 text-lg">
-        <span className="truncate font-bold">{eu ? `${eu.avatar} ${eu.name}` : `Sala ${room}`}</span>
-        {pub.relogio && <span className="rounded-xl bg-ameixa px-3 py-1"><RelogioPequeno /></span>}
+        {eu ? <MeuEmoji key={String(comando)} pub={pub} eu={eu} act={act} pedir={temPasse && !comando ? { comandar, erro: errPasse } : null} /> : <span className="truncate font-bold">Sala {room}</span>}
+        {pub.relogio && <span className="shrink-0 rounded-xl bg-ameixa px-3 py-1"><RelogioPequeno /></span>}
       </header>
       {aviso && <p role="status" className="bg-rubi px-4 py-2 font-semibold text-ameixa">{aviso}</p>}
       {comando && (
@@ -122,12 +125,15 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
         </nav>
       )}
       <main className="flex-1 px-4 py-3">
-        {pub.duelo && priv ? <DueloTelemovel key={`${pub.duelo.id}-${pub.duelo.fase}`} pub={pub} d={pub.duelo} id={priv.id} act={act} toques={toques} />
+        {pub.desafio && priv ? <DesafioTelemovel key={`${pub.desafio.id}-${pub.desafio.fase}`} pub={pub} d={pub.desafio} priv={priv} act={act} />
+          : pub.desafio && aba === 'comando' && comando ? <p className="text-lg">Há um desafio na TV.</p>
+          : pub.duelo && priv ? <DueloTelemovel key={`${pub.duelo.id}-${pub.duelo.fase}`} pub={pub} d={pub.duelo} id={priv.id} act={act} toques={toques} />
           : pub.duelo && aba === 'comando' && comando ? <p className="text-lg">Há um duelo na TV.</p>
           : !comando || aba === 'eu' ? <Eu pub={pub} priv={priv} act={act} entrar={entrar} erro={erro} />
           : aba === 'grupo' ? <div className="space-y-7"><Grupo pub={pub} act={act} /><Opcoes pub={pub} act={act} /></div>
-          : <Comandar pub={pub} act={act} priv={priv} peek={peek} espreitar={espreitar} />}
+          : <div className="space-y-5">{chamada && <button className="btn min-h-16 w-full border-4 border-ciano text-lg" onClick={() => setAba('eu')}>Falta a tua parte neste jogo</button>}<Comandar pub={pub} act={act} priv={priv} peek={peek} espreitar={espreitar} /></div>}
       </main>
+      {priv && eu && <Desafiar pub={pub} priv={priv} act={act} pode={!ocupado && !pub.duelo && !pub.desafio && (!comando || aba !== 'grupo')} />}
       {eu && !ocupado && (!comando || aba === 'eu') && <Reagir reagir={reagir} />}
       {comando && aba === 'comando' && (
         <footer className="sticky bottom-0 border-t-4 border-rosa bg-ameixa px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">

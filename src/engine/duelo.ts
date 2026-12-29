@@ -85,7 +85,7 @@ function intervalo(antes: State, s: State): boolean {
   return (g.kind === 'cavalos' && g.phase === 'apostas') || (g.kind === 'palavras' && g.phase === 'pronto') || (g.kind === 'impostor' && g.phase === 'ver')
 }
 export function surpresa(antes: State, s: State, a: Action, ctx: Ctx): State {
-  if (!s.duelos || s.duelo || antes.duelo || (a.type !== 'next' && a.type !== 'go') || !intervalo(antes, s)) return s
+  if (!s.duelos || s.duelo || s.desafio || antes.desafio || ctx.sossego || antes.duelo || (a.type !== 'next' && a.type !== 'go') || !intervalo(antes, s)) return s
   const ligados = s.players.filter(p => ctx.online?.includes(p.id)).length
   if (ligados < 2) return s
   if (!s.proxDuelo) return { ...s, proxDuelo: proximo(ctx) }

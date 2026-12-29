@@ -61,7 +61,7 @@ export function Botoes({ pub, act, tv }: { pub: Pub; act: Act; tv?: boolean }) {
 export function Grupo({ pub, act }: { pub: Pub; act: Act }) {
   const [nome, setNome] = useState('')
   const linha = (p: Player) => (
-    <li key={p.id} className="flex break-inside-avoid items-center gap-2 py-0.5">
+    <li key={p.id} className="flex break-inside-avoid items-center gap-2 py-0.5 lg:py-0">
       <span aria-hidden="true">{p.avatar}</span>
       <span className="min-w-0 flex-1 truncate">{p.name}{pub.online.includes(p.id) && <span className="ml-2 text-sm text-suave">no telemóvel</span>}</span>
       <button className="min-h-9 min-w-9 rounded-lg text-xl text-suave hover:text-rubi" onClick={() => act({ type: 'player.remove', id: p.id })} aria-label={`Tirar ${p.name} do grupo`}>×</button>
@@ -102,6 +102,7 @@ export function Opcoes({ pub, act }: { pub: Pub; act: Act }) {
       <Interruptor on={pub.som} set={value => act({ type: 'set', key: 'som', value })}>Som</Interruptor>
       <Interruptor on={pub.relogio} set={value => act({ type: 'set', key: 'relogio', value })}>Mostrar relógio</Interruptor>
       <Interruptor on={pub.duelos} set={value => act({ type: 'set', key: 'duelos', value })}>Duelos surpresa</Interruptor>
+      <Interruptor on={pub.desafiar} set={value => act({ type: 'set', key: 'desafiar', value })}>Desafios do grupo</Interruptor>
     </div>
   )
 }

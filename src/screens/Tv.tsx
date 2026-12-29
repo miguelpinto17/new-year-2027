@@ -7,10 +7,12 @@ import { controlos, jogos } from '../lib/jogos'
 import { acordarSom, setSom, somPronto, tocar } from '../lib/sound'
 import { festa, useEcraLigado, useTick } from '../lib/util'
 import { timeLeft } from '../engine/reducer'
+import { MAX_PASSE, MIN_PASSE } from '../net/passe'
 import { useHost } from '../net/useHost'
 import { Botoes, Grupo, Opcoes, Qr, type Act } from '../components/Comuns'
 import { DeMaoEmMao } from '../components/Segredo'
 import { CHEGADA } from '../components/Corrida'
+import { DesafioTv } from '../components/Desafio'
 import { DueloTv } from '../components/Duelo'
 import { JogoTv } from '../components/JogoTv'
 import { MeiaNoite, RelogioGrande, RelogioPequeno } from '../components/Relogio'
@@ -26,6 +28,12 @@ function useSons(pub: Pub) {
     antes.current = pub
     const g = pub.game
     const h = a.game
+    if (pub.desafio?.id !== a.desafio?.id) return tocar(pub.desafio ? 'alarme' : 'clique')
+    if (pub.desafio && pub.desafio !== a.desafio) {
+      if (pub.desafio.fase === a.desafio?.fase) { if (pub.desafio.votaram.length > a.desafio.votaram.length) tocar('clique'); return }
+      if (pub.desafio.fase === 'fim') { tocar('vitoria'); festa(); return }
+      return tocar('carta')
+    }
     if (pub.duelo?.id !== a.duelo?.id) return tocar(pub.duelo ? 'alarme' : 'clique')
     if (pub.duelo && pub.duelo !== a.duelo) {
       if (pub.duelo.fase === a.duelo?.fase) return tocar('clique')
@@ -109,8 +117,24 @@ function Menu({ pub, act }: { pub: Pub; act: Act }) {
   )
 }
 
+/** Escreve-se à frente de todos, por isso aparece em pontinhos. */
+function Passe({ tem, mudar }: { tem: boolean; mudar: (p: string) => boolean }) {
+  const [passe, setPasse] = useState('')
+  const [msg, setMsg] = useState('')
+  const guardar = (p: string) => { const ok = mudar(p); setMsg(!ok ? `Precisa de pelo menos ${MIN_PASSE} letras ou números.` : p ? 'Passe guardada.' : 'Passe apagada.'); if (ok) setPasse('') }
+  return (
+    <form className="painel tv-mini flex flex-wrap items-center gap-x-5 gap-y-2 px-6 py-4" onSubmit={e => { e.preventDefault(); guardar(passe) }}>
+      <label htmlFor="passe" className="min-w-64 flex-1"><strong>Jogar e comandar no mesmo telemóvel.</strong> {tem ? 'Já há uma passe: no telemóvel, toca no teu emoji e escreve-a.' : 'Escolhe uma passe. Evita o teu nome, é a primeira que vão tentar.'}</label>
+      <input id="passe" type="password" className="campo w-56!" autoComplete="new-password" maxLength={MAX_PASSE} placeholder={tem ? 'Nova passe' : 'Passe'} value={passe} onChange={e => { setPasse(e.target.value); setMsg('') }} />
+      <button className="btn" disabled={!passe.trim()}>Guardar</button>
+      {tem && <button type="button" className="btn" onClick={() => guardar('')}>Apagar</button>}
+      <span role="status" className="font-semibold text-amarelo empty:hidden">{msg}</span>
+    </form>
+  )
+}
+
 /** Os códigos só aparecem quando alguém os pede ou quando um jogo precisa deles. */
-function Codigos({ room, rede, comando, pub, fechar }: { room: string; rede: string; comando: boolean; pub: Pub; fechar: () => void }) {
+function Codigos({ room, rede, comando, pub, fechar, temPasse, mudarPasse }: { temPasse: boolean; mudarPasse: (p: string) => boolean; room: string; rede: string; comando: boolean; pub: Pub; fechar: () => void }) {
   return (
     <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-rosa p-6" role="dialog" aria-modal="true" aria-label="Ligar telemóveis">
       <Focos />
@@ -134,6 +158,7 @@ function Codigos({ room, rede, comando, pub, fechar }: { room: string; rede: str
             </div>
           </section>
         </div>
+        <Passe tem={temPasse} mudar={mudarPasse} />
         {rede !== 'ligada' && <p role="status" className="painel tv-texto px-6 py-3">{rede === 'a ligar' ? 'A gerar o código...' : 'Sem ligação aos telemóveis. A tentar de novo; o PC funciona na mesma.'}</p>}
         <button className="btn btn-amarelo tv-texto self-start" autoFocus onClick={fechar}>Fechar</button>
       </div>
@@ -142,7 +167,7 @@ function Codigos({ room, rede, comando, pub, fechar }: { room: string; rede: str
 }
 
 export function Tv() {
-  const { pub, act, ver, room, rede, comando, pedido, autorizar } = useHost()
+  const { pub, act, ver, room, rede, comando, pedido, autorizar, temPasse, mudarPasse } = useHost()
   const [emMao, setEmMao] = useState(false)
   const [quem, setQuem] = useState<string | null>(null)
   const [codigos, setCodigos] = useState(false)
@@ -150,7 +175,8 @@ export function Tv() {
   useSons(pub)
   useTick(1000)
   const g = pub.game
-  const comSegredo = g && !pub.duelo && ((g.kind === 'palavras' && ['escrever', 'pronto', 'turno'].includes(g.phase)) || (g.kind === 'impostor' && g.phase === 'ver'))
+  const interrompido = !!pub.duelo || !!pub.desafio
+  const comSegredo = g && !interrompido && ((g.kind === 'palavras' && ['escrever', 'pronto', 'turno'].includes(g.phase)) || (g.kind === 'impostor' && g.phase === 'ver'))
   const aberto = emMao && !!comSegredo
 
   useEffect(() => {
@@ -169,7 +195,7 @@ export function Tv() {
       const k = e.key === 'Enter' ? ' ' : e.key === 'Escape' && pub.screen === 'game' ? 'm' : e.key.toLowerCase()
       const c = controlos(pub).find(x => x.key === k)
       if (c) { e.preventDefault(); return act(c.action) }
-      if (pub.duelo) return
+      if (interrompido) return
       if (pub.screen === 'menu' && /^\d$/.test(k)) {
         const id = (pub.vote ?? TODOS)[(Number(k) + 9) % 10]
         if (id) act({ type: 'start', id })
@@ -193,22 +219,23 @@ export function Tv() {
           </button>
         </header>
       )}
-      <main className={`flex flex-1 flex-col justify-center ${pub.screen === 'menu' && !pub.duelo ? '' : 'py-[2vh]'}`}>
+      <main className={`flex flex-1 flex-col justify-center ${pub.screen === 'menu' && !interrompido ? '' : 'py-[2vh]'}`}>
         {pub.screen === 'lobby' && <Lobby pub={pub} act={act} />}
+        {pub.desafio && <DesafioTv pub={pub} d={pub.desafio} />}
         {pub.duelo && <DueloTv pub={pub} d={pub.duelo} />}
-        {!pub.duelo && pub.screen === 'menu' && <Menu pub={pub} act={act} />}
-        {!pub.duelo && pub.screen === 'game' && <JogoTv pub={pub} act={act} room={room} />}
+        {!interrompido && pub.screen === 'menu' && <Menu pub={pub} act={act} />}
+        {!interrompido && pub.screen === 'game' && <JogoTv pub={pub} act={act} room={room} />}
       </main>
       <footer className="sticky bottom-0 z-10 -mx-[clamp(1rem,3.2vw,4.5rem)] flex flex-wrap items-center gap-3 px-[clamp(1rem,3.2vw,4.5rem)] py-[3.4vh]">
         <Chao />
         <Botoes pub={pub} act={act} tv />
-        {!pub.duelo && (!g || g.kind === 'card' || (g.kind === 'cavalos' && g.phase === 'apostas')) && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
+        {!interrompido && (!g || g.kind === 'card' || (g.kind === 'cavalos' && g.phase === 'apostas')) && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
         {comSegredo && <button className="btn tv-mini" onClick={() => setEmMao(true)}>Sem telemóvel <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">X</kbd></button>}
         {pub.aviso && <p role="alert" className="tv-mini rounded-xl bg-ameixa px-4 py-2 font-semibold text-amarelo">{pub.aviso}</p>}
       </footer>
 
       <ReacoesTv />
-      {codigos && <Codigos room={room} rede={rede} comando={comando} pub={pub} fechar={() => setCodigos(false)} />}
+      {codigos && <Codigos room={room} rede={rede} comando={comando} pub={pub} temPasse={temPasse} mudarPasse={mudarPasse} fechar={() => setCodigos(false)} />}
       {aberto && (
         <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-ameixa p-6" role="dialog" aria-modal="true" aria-label="Jogar sem telemóvel">
           <div className="w-full max-w-xl space-y-5">
@@ -220,9 +247,9 @@ export function Tv() {
       {pedido && (
         <div className="fixed inset-0 z-40 grid place-items-center bg-ameixa/85 p-6" role="alertdialog" aria-label="Passar o comando">
           <div className="painel max-w-xl space-y-5 border-4 border-amarelo p-8">
-            <h2 className="text-3xl font-semibold">Passar o comando a outro telemóvel?</h2>
-            <p className="text-suave">O telemóvel que manda agora deixa de controlar a TV.</p>
-            <div className="flex gap-3"><button className="btn btn-amarelo" onClick={() => autorizar(pedido)}>Passar o comando</button><button className="btn" onClick={() => autorizar(null)}>Manter como está</button></div>
+            <h2 className="text-3xl font-semibold">{comando ? 'Passar o comando a outro telemóvel?' : 'Dar o comando a este telemóvel?'}</h2>
+            {comando && <p className="text-suave">O telemóvel que manda agora deixa de controlar a TV.</p>}
+            <div className="flex gap-3"><button className="btn btn-amarelo" onClick={() => autorizar(pedido)}>{comando ? 'Passar o comando' : 'Dar o comando'}</button><button className="btn" onClick={() => autorizar(null)}>Manter como está</button></div>
           </div>
         </div>
       )}

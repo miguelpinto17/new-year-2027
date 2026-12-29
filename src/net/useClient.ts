@@ -7,13 +7,14 @@ import { releDisponivel, releTelemovel, type Canal } from './rele'
 import { idDaSala, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
 
 export type Ligado = 'a ligar' | 'ligado' | 'sala não encontrada' | 'sem ligação'
-interface Vista { pub: Pub; priv: Priv | null; peek: Priv | null; autorizado: boolean }
+interface Vista { pub: Pub; priv: Priv | null; peek: Priv | null; autorizado: boolean; manda: boolean; temPasse: boolean }
 
 export function useClient(room: string, papel: Papel) {
   const conn = useRef<Canal | null>(null)
   const [estado, setEstado] = useState<Ligado>('a ligar')
   const [vista, setVista] = useState<Vista | null>(null)
   const [erro, setErro] = useState<string | null>(null)
+  const [errPasse, setErrPasse] = useState<string | null>(null)
   const enviar = useCallback((m: ParaTv) => { if (conn.current?.open) conn.current.send(m) }, [])
 
   useEffect(() => {
@@ -67,6 +68,7 @@ export function useClient(room: string, papel: Papel) {
         visto = Date.now()
         const m = raw as ParaTelemovel
         if (m.t === 'view') { n = m.n; setEstado('ligado'); setErro(null); setVista({ ...m, pub: thawTimer(m.pub, Date.now()) }) }
+        if (m.t === 'passe') setErrPasse(m.msg)
         if (m.t === 'erro') setErro(m.msg)
       }
       const caiu = (c: Canal) => {
@@ -119,8 +121,9 @@ export function useClient(room: string, papel: Papel) {
 
   const act = useCallback((action: Action) => enviar({ t: 'act', action }), [enviar])
   const entrar = useCallback((name: string) => { setErro(null); enviar({ t: 'join', name }) }, [enviar])
+  const comandar = useCallback((passe: string) => { setErrPasse(null); enviar({ t: 'comandar', passe }) }, [enviar])
   const espreitar = useCallback((id: string | null) => enviar({ t: 'peek', id }), [enviar])
   const reagir = useCallback((e: number) => enviar({ t: 'reagir', e }), [enviar])
   const toques = useCallback((v: number) => enviar({ t: 'toques', v }), [enviar])
-  return { estado, vista, erro, reagir, toques, act, entrar, espreitar }
+  return { estado, vista, erro, reagir, toques, act, entrar, espreitar, comandar, errPasse }
 }
