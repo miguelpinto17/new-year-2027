@@ -16,7 +16,7 @@ export function PremiosTv({ pub, g }: { pub: Pub; g: PubPremios }) {
   if (g.n > g.total) return (
     <div className="space-y-[2.4vh]">
       <h2 className="frase-m">Os premiados de 2026</h2>
-      <ul className="grid gap-[1.2vw] sm:grid-cols-2">
+      <ul className={`grid gap-[1.2vw] ${g.total > 8 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         {g.lista.map((p, i) => (
           <li key={p.nome} className="bloco px-[1.4vw] py-[1.3vh]" style={{ background: cores[i % cores.length] }}>
             <p className="tv-mini font-semibold">{p.nome}</p>

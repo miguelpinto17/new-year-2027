@@ -41,7 +41,15 @@ export interface ImpostorGame {
   votes: Record<string, string[]>
 }
 /** O que se vai contando de cada pessoa ao longo da noite. */
-export interface Conta { alvo: number; quiz: number; cavalos: number; treta: number; minoria: number; escapou: number; faro: number }
+export interface Conta { alvo: number; quiz: number; cavalos: number; treta: number; minoria: number; escapou: number; faro: number; duelos: number }
+export type TipoDuelo = 'toques' | 'reflexos' | 'relogio'
+/** Interrompe o jogo que estiver a decorrer, que fica guardado por baixo. */
+export interface Duelo {
+  id: number; fase: 'anuncio' | 'contagem' | 'jogo' | 'fim'; tipo: TipoDuelo; quem: string[]; prontos: string[]
+  /** toques, ou milissegundos; -1 é falsa partida */
+  valores: Record<string, number>
+  vencedor: string | null; espera: number; penalti: number
+}
 export interface Premio { nome: string; quem: string[]; porque: string }
 /** n é o número de prémios já entregues; um a mais mostra a lista toda. */
 export interface PremiosGame { kind: 'premios'; lista: Premio[]; n: number }
@@ -59,6 +67,12 @@ export interface State {
   timer: Timer | null
   game: Game | null
   contas: Record<string, Conta>
+  duelo: Duelo | null
+  /** duelos surpresa ligados, e a hora a partir da qual pode sair o próximo */
+  duelos: boolean
+  proxDuelo: number
+  duelados: Record<string, number>
+  ultimoDuelo: TipoDuelo | null
   /** Última recusa, para mostrar a quem tentou. */
   aviso: string | null
 }
@@ -66,7 +80,7 @@ export interface State {
 export type Action =
   | { type: 'player.add'; name: string }
   | { type: 'player.remove'; id: string }
-  | { type: 'set'; key: 'seco' | 'som' | 'relogio'; value: boolean }
+  | { type: 'set'; key: 'seco' | 'som' | 'relogio' | 'duelos'; value: boolean }
   | { type: 'nivel'; value: Nivel | 'tudo' }
   | { type: 'go'; screen: 'lobby' | 'menu' }
   | { type: 'vote' }
@@ -88,3 +102,7 @@ export type Action =
   | { type: 'imp.seen'; playerId: string }
   | { type: 'imp.vote'; playerId: string; to: string }
   | { type: 'premios' }
+  | { type: 'duelo' }
+  | { type: 'duelo.sair' }
+  | { type: 'duelo.pronto'; playerId: string }
+  | { type: 'duelo.valor'; playerId: string; v: number }

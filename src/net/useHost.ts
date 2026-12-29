@@ -3,11 +3,13 @@ import Peer from 'peerjs'
 import { initial, performer, recuperar, reduce, sameName, timeLeft, ritmo } from '../engine/reducer'
 import type { Action, State } from '../engine/types'
 import { freezeTimer, privateView, publicView } from '../engine/views'
-import { guardar, ler } from '../lib/util'
+import { faltaParaMeiaNoite, guardar, ler } from '../lib/util'
 import { releDisponivel, releTv, type Canal } from './rele'
 import { idDaSala, lerAcao, novaSala, REACOES, type Reacao, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
 
 const CHAVE = 'nye27-mesa'
+/** Nenhum duelo surpresa pode estragar a contagem. */
+const longeDaMeiaNoite = () => Math.abs(faltaParaMeiaNoite()) > 4 * 60_000
 interface Guardado { room: string; state: State; claims: Record<string, string>; cmd: string | null }
 interface Ligacao { conn: Canal; papel: Papel; token: string; peek: string | null; visto: number; reagiu?: number }
 
@@ -68,7 +70,7 @@ export function useHost() {
     const emBreve = () => { breve ??= setTimeout(difundir, 400) }
     const act = (a: Action) => {
       const antes = r.state
-      r.state = reduce(antes, a, { now: Date.now(), rand: Math.random })
+      r.state = reduce(antes, a, { now: Date.now(), rand: Math.random, online: longeDaMeiaNoite() || a.type === 'duelo' ? ligados() : [] })
       if (r.state === antes) return
       guardar(CHAVE, r)
       setState(r.state)
@@ -95,7 +97,7 @@ export function useHost() {
       if (manda(l)) return true
       const eu = jogadorDe(l)
       if (!eu) return false
-      if (a.type === 'words.submit' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return a.playerId === eu
+      if (a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
       const g = r.state.game
       if (g?.kind !== 'palavras' || performer(r.state, g)?.id !== eu) return false
       return a.type === 'word.got' || (a.type === 'next' && g.phase === 'pronto')
@@ -125,6 +127,10 @@ export function useHost() {
         // se a última vista se perdeu pelo caminho, vai outra vez
         if (typeof m.n === 'number' && m.n !== n) mostrar([l])
         else enviar(l, { t: 'pong' })
+      }
+      else if (m.t === 'toques') {
+        const id = jogadorDe(l)
+        if (id && r.state.duelo?.quem.includes(id) && Number.isInteger(m.v)) dispatchEvent(new CustomEvent('nye-toques', { detail: { id, v: Math.max(0, Math.min(300, m.v)) } }))
       }
       else if (m.t === 'reagir') {
         const p = r.state.players.find(x => x.id === jogadorDe(l))
@@ -200,7 +206,7 @@ export function useHost() {
     : jogo?.kind === 'impostor' && jogo.phase === 'apontar' ? Object.fromEntries(Object.entries(jogo.votes).filter(([, v]) => v.length === jogo.impostors.length)) : null
   // quem entrou a meio de uma ronda do Impostor não vota nela
   const votantes = jogo?.kind === 'impostor' ? online.filter(id => jogo.order.includes(id)) : online
-  const todosFeitos = !!feitos && votantes.length >= 2 && votantes.length * 2 >= state.players.length && votantes.every(id => feitos[id])
+  const todosFeitos = !!feitos && !state.duelo && votantes.length >= 2 && votantes.length * 2 >= state.players.length && votantes.every(id => feitos[id])
   useEffect(() => {
     if (!todosFeitos) return
     const id = setTimeout(() => api.act({ type: 'reveal' }), 900)

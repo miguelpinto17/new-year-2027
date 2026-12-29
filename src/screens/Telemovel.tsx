@@ -9,6 +9,7 @@ import type { Papel } from '../net/protocol'
 import { useClient } from '../net/useClient'
 import { Apostas, Botoes, ConfigPalavras, Grupo, Niveis, Opcoes, Temporizador, type Act } from '../components/Comuns'
 import { DeMaoEmMao, Segredo } from '../components/Segredo'
+import { DueloTelemovel } from '../components/Duelo'
 import { Reagir } from '../components/Reacoes'
 import { RelogioPequeno } from '../components/Relogio'
 
@@ -80,7 +81,7 @@ function Comandar({ pub, act, priv, peek, espreitar }: { pub: Pub; act: Act; pri
 }
 
 export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
-  const { estado, vista, erro, act: enviar, entrar, espreitar, reagir } = useClient(room, papel)
+  const { estado, vista, erro, act: enviar, entrar, espreitar, reagir, toques } = useClient(room, papel)
   const [aba, setAba] = useState<'comando' | 'eu' | 'grupo'>('comando')
   useEcraLigado()
   const act = (a: Action) => { vibrar(15); enviar(a) }
@@ -103,7 +104,7 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
 
   // sem reações enquanto há palavras para escrever, segredos à vista ou uma pergunta a contar
   const g = pub.game
-  const ocupado = (g?.kind === 'palavras' && (g.phase === 'escrever' || g.performer?.id === eu?.id)) || (g?.kind === 'impostor' && g.phase === 'ver') || (g?.kind === 'quiz' && g.phase === 'pergunta')
+  const ocupado = (!!eu && !!pub.duelo?.quem.includes(eu.id) && pub.duelo.fase !== 'fim') || (g?.kind === 'palavras' && (g.phase === 'escrever' || g.performer?.id === eu?.id)) || (g?.kind === 'impostor' && g.phase === 'ver') || (g?.kind === 'quiz' && g.phase === 'pergunta')
 
   return (
     <div className="min-h-dvh bg-ameixa"><div className="mx-auto flex min-h-dvh max-w-xl flex-col">
@@ -121,7 +122,9 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
         </nav>
       )}
       <main className="flex-1 px-4 py-3">
-        {!comando || aba === 'eu' ? <Eu pub={pub} priv={priv} act={act} entrar={entrar} erro={erro} />
+        {pub.duelo && priv ? <DueloTelemovel key={`${pub.duelo.id}-${pub.duelo.fase}`} pub={pub} d={pub.duelo} id={priv.id} act={act} toques={toques} />
+          : pub.duelo && aba === 'comando' && comando ? <p className="text-lg">Há um duelo na TV.</p>
+          : !comando || aba === 'eu' ? <Eu pub={pub} priv={priv} act={act} entrar={entrar} erro={erro} />
           : aba === 'grupo' ? <div className="space-y-7"><Grupo pub={pub} act={act} /><Opcoes pub={pub} act={act} /></div>
           : <Comandar pub={pub} act={act} priv={priv} peek={peek} espreitar={espreitar} />}
       </main>

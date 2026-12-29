@@ -34,6 +34,7 @@ const sons = {
   tique: () => nota(1100, 0, 0.05, 'square', 0.06),
   certo: () => { nota(660, 0, 0.12, 'triangle', 0.22); nota(990, 0.1, 0.22, 'triangle', 0.22) },
   passa: () => nota(420, 0, 0.12, 'sine', 0.15, 260),
+  alarme: () => [0, 0.32, 0.64, 0.96].forEach(t => { nota(520, t, 0.16, 'square', 0.12, 780); nota(780, t + 0.16, 0.16, 'square', 0.12, 520) }),
   errado: () => { nota(170, 0, 0.35, 'sawtooth', 0.16, 110) },
   // três passadas de galope, até à carta seguinte
   casco: () => [0, 0.37, 0.74].forEach(t => [0, 0.09, 0.18].forEach((d, i) => nota(200 - i * 25, t + d, 0.05, 'triangle', 0.2))),

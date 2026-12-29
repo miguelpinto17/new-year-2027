@@ -45,9 +45,12 @@ No telemóvel, os seis emojis ao fundo do ecrã voam na TV com o nome de quem os
 | M ou Esc | Voltar ao menu |
 | C | Mostrar os códigos para ligar telemóveis (no início e no menu) |
 | P | No menu: prémios da noite, contados a partir dos votos, do quiz e das apostas. Na última hora do ano o botão fica amarelo |
+| U | No menu: duelo entre duas pessoas ao acaso |
 | X | Jogar sem telemóvel, passando o PC (Palavras e Impostor) |
 
 **Jogo das Palavras:** cada pessoa lê o QR code, escreve o nome e as suas palavras. No ecrã ou no comando escolhes quantas palavras cada um escreve (1 a 10) e o tamanho dos grupos (2, 3 ou 4). O site sorteia os grupos e a ordem de quem explica. As três rondas usam as mesmas palavras: descrever, mímica e uma só palavra. Cada turno dura 1 minuto. Não há opção de passar: a palavra fica até o grupo acertar ou acabar o tempo, e nesse caso volta ao monte.
+
+**Duelos surpresa:** de 5 em 5 a 9 em 9 minutos, entre cartas ou rondas, a TV interrompe e chama duas pessoas com telemóvel ligado para um minijogo de segundos. Quem perder leva penálti, e o jogo continua onde estava. Desligam-se em Duelos surpresa, no ecrã do grupo.
 
 **Isto ou Aquilo e Mais Provável:** cada um vota no seu telemóvel. Os votos só aparecem quando todos os telemóveis ligados votarem, ou quando alguém carregar em Mostrar.
 

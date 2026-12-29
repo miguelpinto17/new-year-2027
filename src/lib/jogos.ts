@@ -44,11 +44,19 @@ const seguinte = (label: string) => c(label, { type: 'next' }, ' ', 'Espaço', '
 
 /** A mesma lista serve o comando, o rato e o teclado do PC. */
 export function controlos(s: Pub): Controlo[] {
+  if (s.duelo) {
+    const fora = c('Cancelar duelo', { type: 'duelo.sair' }, 'm')
+    if (paused(s)) return [c('Continuar', { type: 'pause' }, 'p', 'P', 'principal'), fora]
+    if (s.duelo.fase === 'anuncio') return [seguinte('Começar já'), c('Outras pessoas', { type: 'skip' }, 's'), fora]
+    if (s.duelo.fase === 'fim') return [seguinte(s.game ? 'Voltar ao jogo' : 'Voltar ao menu'), c('Outro duelo', { type: 'duelo' }, 'u')]
+    return [fora]
+  }
   if (s.screen === 'lobby') return [c('Escolher um jogo', { type: 'go', screen: 'menu' }, ' ', 'Espaço', 'principal')]
   if (s.screen === 'menu') return [
     c(s.vote ? 'Outros três' : 'Votação', { type: 'vote' }, 'v'),
     ...(s.vote ? [c('Ver todos', { type: 'go', screen: 'menu' } as Action, 't')] : []),
     c('Grupo', { type: 'go', screen: 'lobby' }, 'g'),
+    c('Duelo', { type: 'duelo' }, 'u'),
     // na última hora do ano, o botão salta à vista
     c('Prémios da noite', { type: 'premios' }, 'p', 'P', faltaParaMeiaNoite() < 3600_000 ? 'principal' : undefined),
   ]

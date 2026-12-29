@@ -1,7 +1,7 @@
 import { factoCartas } from './decks'
 import type { Conta, Premio, State } from './types'
 
-const zero: Conta = { alvo: 0, quiz: 0, cavalos: 0, treta: 0, minoria: 0, escapou: 0, faro: 0 }
+const zero: Conta = { alvo: 0, quiz: 0, cavalos: 0, treta: 0, minoria: 0, escapou: 0, faro: 0, duelos: 0 }
 
 /** Quem é apanhado: os mais votados, até ao número de impostores. Um empate a mais salva os empatados. */
 export function apanhados(votes: Record<string, string[]>, quantos: number): string[] {
@@ -13,6 +13,9 @@ export function apanhados(votes: Record<string, string[]>, quantos: number): str
 
 /** Vai tomando nota do que acontece nos jogos, uma vez por carta, pergunta ou ronda, para os prémios da noite. */
 export function anotar(antes: State, s: State): State {
+  const d = s.duelo
+  if (d?.vencedor && d.fase === 'fim' && antes.duelo?.fase !== 'fim')
+    return { ...s, contas: { ...s.contas, [d.vencedor]: { ...zero, ...s.contas[d.vencedor], duelos: (s.contas[d.vencedor]?.duelos ?? 0) + 1 } } }
   const g = s.game
   const h = antes.game
   if (!g || !h || g === h) return s
@@ -47,6 +50,7 @@ const PREMIOS: { nome: string; campo: keyof Conta; pior?: boolean; porque: (n: n
   { nome: 'Prémio Acredita em Tudo', campo: 'treta', porque: n => `${vezes(n)} ao engano no Facto ou Treta` },
   { nome: 'Prémio Faro de Detetive', campo: 'faro', porque: n => (n === 1 ? '1 voto certeiro num impostor' : `${n} votos certeiros em impostores`) },
   { nome: 'Prémio Cara de Pau', campo: 'escapou', porque: n => `${vezes(n)} impostor sem levar com a culpa` },
+  { nome: 'Prémio Dedo no Gatilho', campo: 'duelos', porque: n => (n === 1 ? '1 duelo ganho' : `${n} duelos ganhos`) },
   { nome: 'Prémio Mais Valia Estar Calado', campo: 'quiz', pior: true, porque: n => `${n} pontos no quiz`.replace('-', '−') },
   { nome: 'Prémio Enciclopédia', campo: 'quiz', porque: n => `${n} pontos no quiz` },
   { nome: 'Prémio Inimigo Público', campo: 'alvo', porque: n => (n === 1 ? '1 voto no Mais Provável' : `${n} votos no Mais Provável`) },

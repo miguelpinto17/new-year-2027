@@ -16,11 +16,11 @@ export type PubQuiz = Omit<QuizGame, 'ordem'> & { index: number; total: number; 
 /** Os prémios por entregar não saem do PC. */
 export type PubPremios = PremiosGame & { total: number }
 export type PubGame = PubCard | PubQuiz | Omit<RaceGame, 'deck' | 'side'> & { side: RaceGame['side'] } | PubWords | PubImpostor | PubPremios
-export type Pub = Omit<State, 'game' | 'used' | 'contas'> & { game: PubGame | null; online: string[] }
+export type Pub = Omit<State, 'game' | 'used' | 'contas' | 'proxDuelo' | 'duelados' | 'ultimoDuelo'> & { game: PubGame | null; online: string[] }
 
 /** O que pode aparecer na TV e em qualquer telemóvel: sem palavras nem impostores. */
 export function publicView(s: State, online: string[] = []): Pub {
-  const { used: _u, contas: _c, game: g, ...rest } = s
+  const { used: _u, contas: _c, proxDuelo: _p, duelados: _d, ultimoDuelo: _ud, game: g, ...rest } = s
   let game: PubGame | null
   if (!g) game = null
   else if (g.kind === 'card') game = { ...g, votes: g.revealed ? g.votes : {}, voted: Object.keys(g.votes) }

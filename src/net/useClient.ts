@@ -121,5 +121,6 @@ export function useClient(room: string, papel: Papel) {
   const entrar = useCallback((name: string) => { setErro(null); enviar({ t: 'join', name }) }, [enviar])
   const espreitar = useCallback((id: string | null) => enviar({ t: 'peek', id }), [enviar])
   const reagir = useCallback((e: number) => enviar({ t: 'reagir', e }), [enviar])
-  return { estado, vista, erro, reagir, act, entrar, espreitar }
+  const toques = useCallback((v: number) => enviar({ t: 'toques', v }), [enviar])
+  return { estado, vista, erro, reagir, toques, act, entrar, espreitar }
 }

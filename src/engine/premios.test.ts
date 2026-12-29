@@ -77,7 +77,7 @@ describe('prémios da noite', () => {
     const quiz = { kind: 'quiz', phase: 'resposta', ordem: [0], n: 0, answers: {}, ganhos: {}, pontos: { [a]: 300, [b]: -100 } } as const
     const s = anotar({ ...m.s, game: { ...quiz, ordem: [0] } }, { ...m.s, game: { ...quiz, ordem: [0], phase: 'fim' } })
     expect(premiosDaNoite(s).map(p => p.quem)).toEqual([[b], [a]])
-    const conta = { alvo: 2, quiz: 0, cavalos: 0, treta: 0, minoria: 0, escapou: 0, faro: 0 }
+    const conta = { alvo: 2, quiz: 0, cavalos: 0, treta: 0, minoria: 0, escapou: 0, faro: 0, duelos: 0 }
     expect(premiosDaNoite({ ...m.s, contas: { [a]: conta, [b]: conta, [c]: conta, [d]: conta } })).toEqual([])
   })
 })

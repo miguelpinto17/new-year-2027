@@ -11,6 +11,7 @@ import { useHost } from '../net/useHost'
 import { Botoes, Grupo, Opcoes, Qr, type Act } from '../components/Comuns'
 import { DeMaoEmMao } from '../components/Segredo'
 import { CHEGADA } from '../components/Corrida'
+import { DueloTv } from '../components/Duelo'
 import { JogoTv } from '../components/JogoTv'
 import { MeiaNoite, RelogioGrande, RelogioPequeno } from '../components/Relogio'
 import { ReacoesTv } from '../components/Reacoes'
@@ -25,6 +26,12 @@ function useSons(pub: Pub) {
     antes.current = pub
     const g = pub.game
     const h = a.game
+    if (pub.duelo?.id !== a.duelo?.id) return tocar(pub.duelo ? 'alarme' : 'clique')
+    if (pub.duelo && pub.duelo !== a.duelo) {
+      if (pub.duelo.fase === a.duelo?.fase) return tocar('clique')
+      if (pub.duelo.fase === 'fim') { tocar(pub.duelo.vencedor ? 'vitoria' : 'errado'); if (pub.duelo.vencedor) festa(); return }
+      return tocar('carta')
+    }
     if (pub.screen !== a.screen || pub.vote !== a.vote) return tocar('clique')
     if (!g || !h || g === h) return
     if (g.kind === 'card' && h.kind === 'card') {
@@ -143,7 +150,7 @@ export function Tv() {
   useSons(pub)
   useTick(1000)
   const g = pub.game
-  const comSegredo = g && ((g.kind === 'palavras' && ['escrever', 'pronto', 'turno'].includes(g.phase)) || (g.kind === 'impostor' && g.phase === 'ver'))
+  const comSegredo = g && !pub.duelo && ((g.kind === 'palavras' && ['escrever', 'pronto', 'turno'].includes(g.phase)) || (g.kind === 'impostor' && g.phase === 'ver'))
   const aberto = emMao && !!comSegredo
 
   useEffect(() => {
@@ -162,6 +169,7 @@ export function Tv() {
       const k = e.key === 'Enter' ? ' ' : e.key === 'Escape' && pub.screen === 'game' ? 'm' : e.key.toLowerCase()
       const c = controlos(pub).find(x => x.key === k)
       if (c) { e.preventDefault(); return act(c.action) }
+      if (pub.duelo) return
       if (pub.screen === 'menu' && /^\d$/.test(k)) {
         const id = (pub.vote ?? TODOS)[(Number(k) + 9) % 10]
         if (id) act({ type: 'start', id })
@@ -185,15 +193,16 @@ export function Tv() {
           </button>
         </header>
       )}
-      <main className={`flex flex-1 flex-col justify-center ${pub.screen === 'menu' ? '' : 'py-[2vh]'}`}>
+      <main className={`flex flex-1 flex-col justify-center ${pub.screen === 'menu' && !pub.duelo ? '' : 'py-[2vh]'}`}>
         {pub.screen === 'lobby' && <Lobby pub={pub} act={act} />}
-        {pub.screen === 'menu' && <Menu pub={pub} act={act} />}
-        {pub.screen === 'game' && <JogoTv pub={pub} act={act} room={room} />}
+        {pub.duelo && <DueloTv pub={pub} d={pub.duelo} />}
+        {!pub.duelo && pub.screen === 'menu' && <Menu pub={pub} act={act} />}
+        {!pub.duelo && pub.screen === 'game' && <JogoTv pub={pub} act={act} room={room} />}
       </main>
       <footer className="sticky bottom-0 z-10 -mx-[clamp(1rem,3.2vw,4.5rem)] flex flex-wrap items-center gap-3 px-[clamp(1rem,3.2vw,4.5rem)] py-[3.4vh]">
         <Chao />
         <Botoes pub={pub} act={act} tv />
-        {(!g || g.kind === 'card' || (g.kind === 'cavalos' && g.phase === 'apostas')) && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
+        {!pub.duelo && (!g || g.kind === 'card' || (g.kind === 'cavalos' && g.phase === 'apostas')) && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
         {comSegredo && <button className="btn tv-mini" onClick={() => setEmMao(true)}>Sem telemóvel <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">X</kbd></button>}
         {pub.aviso && <p role="alert" className="tv-mini rounded-xl bg-ameixa px-4 py-2 font-semibold text-amarelo">{pub.aviso}</p>}
       </footer>
