@@ -11,6 +11,7 @@ import { Apostas, Botoes, ConfigPalavras, Grupo, Niveis, Opcoes, Temporizador, t
 import { DeMaoEmMao, Segredo } from '../components/Segredo'
 import { DueloTelemovel } from '../components/Duelo'
 import { Desafiar, DesafioTelemovel } from '../components/Desafio'
+import { Caixa } from '../components/Caixa'
 import { FormPasse, MeuEmoji } from '../components/Emoji'
 import { Reagir } from '../components/Reacoes'
 import { RelogioPequeno } from '../components/Relogio'
@@ -62,13 +63,15 @@ function Comandar({ pub, act, priv, peek, espreitar }: { pub: Pub; act: Act; pri
   )
   if (!g) return <Grupo pub={pub} act={act} />
   // quem comanda também joga: vota e responde aqui mesmo, sem trocar de separador
-  if (priv && (g.kind === 'quiz' || (g.kind === 'card' && g.deck !== 'euNunca') || g.kind === 'premios' || (g.kind === 'impostor' && (g.phase === 'apontar' || g.phase === 'revelado')))) return <Segredo pub={pub} priv={priv} act={act} />
+  if (priv && (g.kind === 'frases' || g.kind === 'quiz' || (g.kind === 'card' && g.deck !== 'euNunca') || g.kind === 'premios' || (g.kind === 'impostor' && (g.phase === 'apontar' || g.phase === 'revelado')))) return <Segredo pub={pub} priv={priv} act={act} />
+  if (g.kind === 'frases') return <div className="space-y-4"><p className="text-lg">O grupo está a escrever frases. Para também escreveres, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
   if (g.kind === 'quiz') return <div className="space-y-4"><p className="text-lg">O quiz está na TV. Para também responderes, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
   if (g.kind === 'card') return (
     <div className="space-y-5">
       <p className="text-xl font-semibold leading-snug [overflow-wrap:anywhere]">{resumo(g)}</p>
       <Temporizador pub={pub} />
       {g.id === 'euNunca' && <Niveis pub={pub} act={act} />}
+      {priv && g.deck === 'euNunca' && <Caixa decks={g.id === 'surpresa' ? ['euNunca', 'maisProvavel'] : ['euNunca']} priv={priv} act={act} />}
     </div>
   )
   if (g.kind === 'cavalos') return g.phase === 'apostas' ? <div className="space-y-3"><p className="flex flex-wrap gap-x-4 font-semibold">{naipes.map(n => <span key={n.nome} style={{ color: n.cor }}>{n.g} {n.cavalo}</span>)}</p><Apostas pub={pub} g={g} act={act} /></div> : <p className="text-lg">{g.phase === 'fim' ? 'A corrida acabou. Vê na TV quem bebe.' : 'A corrida está na TV.'}</p>
@@ -108,7 +111,7 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
 
   // sem reações enquanto há palavras para escrever, segredos à vista ou uma pergunta a contar
   const g = pub.game
-  const ocupado = (!!eu && !!pub.duelo?.quem.includes(eu.id) && pub.duelo.fase !== 'fim') || (g?.kind === 'palavras' && (g.phase === 'escrever' || g.performer?.id === eu?.id)) || (g?.kind === 'impostor' && g.phase === 'ver') || (g?.kind === 'quiz' && g.phase === 'pergunta')
+  const ocupado = (!!eu && !!pub.duelo?.quem.includes(eu.id) && pub.duelo.fase !== 'fim') || (g?.kind === 'palavras' && (g.phase === 'escrever' || g.performer?.id === eu?.id)) || (g?.kind === 'impostor' && g.phase === 'ver') || (g?.kind === 'quiz' && g.phase === 'pergunta') || g?.kind === 'frases'
 
   return (
     <div className="min-h-dvh bg-ameixa"><div className="mx-auto flex min-h-dvh max-w-xl flex-col">

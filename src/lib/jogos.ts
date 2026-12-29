@@ -84,6 +84,7 @@ export function controlos(s: Pub): Controlo[] {
     const defesa = g.deck === 'maisProvavel' && !s.timer ? [c('Defesa, 30 segundos', { type: 'defend' }, 'd')] : []
     return [seguinte('Próxima carta'), ...defesa, ...(g.revealed ? [] : [saltar]), menu]
   }
+  if (g.kind === 'frases') return [...(paused(s) ? [] : [seguinte('Começar já')]), ...pausa, menu]
   if (g.kind === 'quiz') {
     if (paused(s)) return [...pausa, menu]
     if (g.phase === 'ler') return [...pausa, menu]

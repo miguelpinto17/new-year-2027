@@ -62,4 +62,31 @@ describe('caixa de frases', () => {
     m.go({ type: 'player.remove', id: m.ids[0] })
     expect(m.s.caixa).toHaveLength(0)
   })
+  it('com telemóveis, o jogo começa com um minuto para escrever', () => {
+    let s = initial()
+    let now = 0
+    let telemoveis = 3
+    const go = (a: Action) => (s = reduce(s, a, { now, rand: () => 0.3, telemoveis }))
+    for (const name of ['Ana', 'Rui']) go({ type: 'player.add', name })
+    const [a, b] = s.players.map(p => p.id)
+    go({ type: 'start', id: 'euNunca' })
+    go({ type: 'frase.nova', playerId: a, deck: 'euNunca', texto: 'cantei no carro' })
+    go({ type: 'frase.nova', playerId: a, deck: 'euNunca', texto: 'cantei no banho' })
+    go({ type: 'frase.nova', playerId: b, deck: 'maisProvavel', texto: 'cantar' })
+    const pub = publicView(s)
+    expect(pub.game).toEqual({ kind: 'frases', id: 'euNunca', total: 2, pessoas: 1 })
+    expect(JSON.stringify(pub)).not.toContain('cantei')
+    go({ type: 'timeout' })
+    expect(s.game?.kind).toBe('frases')
+    now = 60_000
+    go({ type: 'timeout' })
+    expect(s).toMatchObject({ game: { kind: 'card', deck: 'euNunca' }, timer: null })
+    go({ type: 'start', id: 'surpresa' })
+    expect(s.game?.kind).toBe('frases')
+    go({ type: 'next' })
+    expect(s.game?.kind).toBe('card')
+    telemoveis = 0
+    go({ type: 'start', id: 'maisProvavel' })
+    expect(s.game?.kind).toBe('card')
+  })
 })

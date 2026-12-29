@@ -64,7 +64,9 @@ export interface Desafio {
 export interface Premio { nome: string; quem: string[]; porque: string }
 /** n é o número de prémios já entregues; um a mais mostra a lista toda. */
 export interface PremiosGame { kind: 'premios'; lista: Premio[]; n: number }
-export type Game = CardGame | QuizGame | RaceGame | WordsGame | ImpostorGame | PremiosGame
+/** Antes da primeira carta, todos escrevem frases ao mesmo tempo. */
+export interface FrasesGame { kind: 'frases'; id: DeckCaixa | 'surpresa' }
+export type Game = CardGame | FrasesGame | QuizGame | RaceGame | WordsGame | ImpostorGame | PremiosGame
 
 export interface State {
   screen: 'lobby' | 'menu' | 'game'

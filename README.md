@@ -56,7 +56,7 @@ No telemóvel, os seis emojis ao fundo do ecrã voam na TV com o nome de quem os
 
 **Jogar e comandar no mesmo telemóvel:** no PC, em Ligar telemóveis, escolhe-se uma passe. No telemóvel, entra-se para jogar, toca-se no emoji do topo e escreve-se a passe. O código Para comandar também a pede. Sem passe definida, nenhum telemóvel comanda. O telemóvel que a escreveu fica lembrado até a passe mudar ou outro a escrever. Só o PC a guarda e cada pessoa tem 5 tentativas.
 
-**Caixa de frases:** enquanto espera, cada pessoa pode escrever frases para o Eu Nunca e o Mais Provável (até 3 à espera). Saem a meio desses jogos ou da Surpresa, uma só vez e sem dizer quem as escreveu. Quem comanda pode saltá-las.
+**Caixa de frases:** o Eu Nunca, o Mais Provável e a Surpresa começam com 1 minuto para toda a gente escrever frases no telemóvel (até 3 à espera por jogo). Saem a meio das outras, uma só vez e sem dizer quem as escreveu. Quem comanda pode começar logo ou saltar uma frase. Sem telemóveis ligados, o jogo começa logo na primeira carta.
 
 **Emoji de cada um:** toca-se no emoji, no topo do telemóvel, para o trocar. Não há dois iguais.
 

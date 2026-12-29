@@ -4,6 +4,7 @@ import {
 } from '../engine/decks'
 import { jogos, regra, rondas } from '../lib/jogos'
 import { Cavalos } from './Corrida'
+import { FrasesTv } from './Caixa'
 import { QuizTv } from './Quiz'
 import { PremiosTv } from './Premios'
 import { FactoTv, ImpostorVotos, IstoTv, JaVotaram, ProvavelTv } from './Votos'
@@ -184,6 +185,7 @@ export function JogoTv({ pub, act, room }: { pub: Pub; act: Act; room: string })
   const g = pub.game
   if (!g) return null
   if (g.kind === 'card') return <Carta pub={pub} g={g} act={act} />
+  if (g.kind === 'frases') return <FrasesTv pub={pub} g={g} room={room} />
   if (g.kind === 'quiz') return <QuizTv pub={pub} g={g} room={room} />
   if (g.kind === 'cavalos') return <Cavalos pub={pub} g={g} act={act} />
   if (g.kind === 'palavras') return <Palavras pub={pub} g={g} room={room} act={act} />

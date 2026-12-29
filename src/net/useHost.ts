@@ -73,7 +73,7 @@ export function useHost() {
     const emBreve = () => { breve ??= setTimeout(difundir, 400) }
     const act = (a: Action) => {
       const antes = r.state
-      r.state = reduce(antes, a, { now: Date.now(), rand: Math.random, online: longeDaMeiaNoite() || a.type === 'duelo' ? ligados() : [], sossego: !longeDaMeiaNoite() })
+      r.state = reduce(antes, a, { now: Date.now(), rand: Math.random, online: longeDaMeiaNoite() || a.type === 'duelo' ? ligados() : [], sossego: !longeDaMeiaNoite(), telemoveis: ligados().length })
       if (r.state === antes) return
       guardar(CHAVE, r)
       setState(r.state)

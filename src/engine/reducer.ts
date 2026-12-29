@@ -1,7 +1,7 @@
 import { AVATARES } from './avatares'
 import { anotar, premiosDaNoite } from './premios'
 import { novoDuelo, passoDuelo, surpresa } from './duelo'
-import { daCaixa, novaFrase } from './caixa'
+import { daCaixa, ESCREVER_S, novaFrase } from './caixa'
 import { chamar, novoDesafio, passoDesafio } from './desafio'
 import { deckSize, euNuncaCartas, quizCartas } from './decks'
 import type {
@@ -9,7 +9,7 @@ import type {
 } from './types'
 
 /** online: quem tem telemóvel ligado; sem isso não há duelos. */
-export interface Ctx { now: number; rand: () => number; online?: string[]; /** perto da meia-noite nada interrompe */ sossego?: boolean }
+export interface Ctx { now: number; rand: () => number; online?: string[]; /** telemóveis ligados; sem nenhum, não há quem escreva frases */ telemoveis?: number; /** perto da meia-noite nada interrompe */ sossego?: boolean }
 
 export const PISTA = 14
 /** Cartas de cada naipe no baralho. Chegam sempre para haver um vencedor. */
@@ -196,6 +196,8 @@ function start(s: State, id: GameId, ctx: Ctx): State {
     const antes = s.game?.kind === 'palavras' ? s.game : null
     return { ...clean, screen: 'game', game: novasPalavras(antes?.porPessoa, antes?.tamanho) }
   }
+  if (ctx.telemoveis && (id === 'euNunca' || id === 'maisProvavel' || id === 'surpresa'))
+    return { ...clean, screen: 'game', timer: startTimer(ESCREVER_S, ctx.now), game: { kind: 'frases', id } }
   return drawCard(clean, id, 1, ctx)
 }
 
@@ -203,6 +205,7 @@ function next(s: State, ctx: Ctx): State {
   const g = s.game
   if (!g) return s
   switch (g.kind) {
+    case 'frases': return drawCard(s, g.id, 1, ctx)
     case 'card': {
       const votou = Object.keys(g.votes).length > 0
       if (!g.revealed && (g.deck === 'facto' || votou)) return { ...s, timer: null, game: { ...g, revealed: true } }
@@ -271,7 +274,7 @@ function timeout(s: State, ctx: Ctx): State {
   const { game: g, timer } = s
   if (!g || !timer || timer.endsAt === null || ctx.now < timer.endsAt) return s
   if (g.kind === 'card') return { ...s, timer: null, game: { ...g, revealed: true } }
-  if (g.kind === 'quiz') return next(s, ctx)
+  if (g.kind === 'quiz' || g.kind === 'frases') return next(s, ctx)
   if (g.kind === 'palavras' && g.phase === 'turno') return endTurn(s, g, ctx)
   if (g.kind === 'impostor' && g.phase === 'discussao') return next(s, ctx)
   return { ...s, timer: null }

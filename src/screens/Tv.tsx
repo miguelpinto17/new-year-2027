@@ -41,6 +41,10 @@ function useSons(pub: Pub) {
       return tocar('carta')
     }
     if (pub.screen !== a.screen || pub.vote !== a.vote) return tocar('clique')
+    if (g?.kind === 'frases' || h?.kind === 'frases') {
+      if (g?.kind === 'frases' && h?.kind === 'frases') { if (g.total > h.total) tocar('clique') } else tocar('carta')
+      return
+    }
     if (!g || !h || g === h) return
     if (g.kind === 'card' && h.kind === 'card') {
       if (g.index !== h.index || g.deck !== h.deck) return tocar('carta')
@@ -228,7 +232,7 @@ export function Tv() {
       <footer className="sticky bottom-0 z-10 -mx-[clamp(1rem,3.2vw,4.5rem)] flex flex-wrap items-center gap-3 px-[clamp(1rem,3.2vw,4.5rem)] py-[3.4vh]">
         <Chao />
         <Botoes pub={pub} act={act} tv />
-        {!interrompido && (!g || g.kind === 'card' || (g.kind === 'cavalos' && g.phase === 'apostas')) && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
+        {!interrompido && (!g || g.kind === 'card' || g.kind === 'frases' || (g.kind === 'cavalos' && g.phase === 'apostas')) && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
         {comSegredo && <button className="btn tv-mini" onClick={() => setEmMao(true)}>Sem telemóvel <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">X</kbd></button>}
         {pub.aviso && <p role="alert" className="tv-mini rounded-xl bg-ameixa px-4 py-2 font-semibold text-amarelo">{pub.aviso}</p>}
       </footer>

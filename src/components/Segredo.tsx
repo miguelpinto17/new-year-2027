@@ -3,7 +3,7 @@ import type { Priv, Pub } from '../engine/views'
 import { rondas } from '../lib/jogos'
 import { vibrar } from '../lib/util'
 import { Temporizador, type Act } from './Comuns'
-import { Caixa } from './Caixa'
+import { Caixa, EscreverFrases } from './Caixa'
 import { MinhaAposta } from './Corrida'
 import { QuizTelemovel } from './Quiz'
 import { PremiosTelemovel } from './Premios'
@@ -99,7 +99,6 @@ export function Segredo({ pub, priv, act }: { pub: Pub; priv: Priv; act: Act }) 
         <h2 className="text-2xl font-semibold">{!aJogar ? 'Olha para a TV' : meu === g.at ? 'Adivinha tu!' : `Joga o Grupo ${g.at + 1}`}</h2>
         {aJogar && <p className="text-lg">Explica {g.performer!.name}. {meu === g.at ? 'Diz tudo o que te vier à cabeça.' : 'Os outros grupos não podem ajudar.'}</p>}
         {meu >= 0 && <p className="text-suave">Estás no Grupo {meu + 1}.</p>}
-        {(!aJogar || meu !== g.at) && <div className="pt-3"><Caixa priv={priv} act={act} /></div>}
       </div>
     )
   }
@@ -110,12 +109,13 @@ export function Segredo({ pub, priv, act }: { pub: Pub; priv: Priv; act: Act }) 
   }
   if (g?.kind === 'quiz') return <QuizTelemovel pub={pub} g={g} priv={priv} act={act} />
   if (g?.kind === 'card' && g.deck !== 'euNunca') return <Votar pub={pub} g={g} priv={priv} act={act} />
+  if (g?.kind === 'frases') return <EscreverFrases pub={pub} g={g} priv={priv} act={act} />
   if (g?.kind === 'premios') return <PremiosTelemovel pub={pub} g={g} priv={priv} />
   if (g?.kind === 'cavalos') return <MinhaAposta pub={pub} g={g} id={priv.id} act={act} />
   return (
     <div className="space-y-5">
       <h2 className="text-2xl font-semibold">{g ? 'Este joga-se em voz alta' : 'Estás dentro. O jogo começa na TV'}</h2>
-      <Caixa priv={priv} act={act} />
+      {g?.kind === 'card' && <Caixa decks={g.id === 'surpresa' ? ['euNunca', 'maisProvavel'] : ['euNunca']} priv={priv} act={act} />}
     </div>
   )
 }

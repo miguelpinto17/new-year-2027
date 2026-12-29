@@ -1,6 +1,7 @@
+import { decksDe } from './caixa'
 import { impostorCartas } from './decks'
 import { performer, timeLeft } from './reducer'
-import type { CardGame, Desafio, Frase, ImpostorGame, Player, PremiosGame, QuizGame, RaceGame, State, WordsGame } from './types'
+import type { CardGame, Desafio, Frase, FrasesGame, ImpostorGame, Player, PremiosGame, QuizGame, RaceGame, State, WordsGame } from './types'
 
 export type PubWords = Omit<WordsGame, 'words' | 'queue' | 'got'> & {
   submitted: string[]; escritas: number; left: number; got: number; gotWords: string[]; performer: Player | null
@@ -15,17 +16,23 @@ export type PubCard = CardGame & { voted: string[] }
 export type PubQuiz = Omit<QuizGame, 'ordem'> & { index: number; total: number; answered: string[] }
 /** Os prémios por entregar não saem do PC. */
 export type PubPremios = PremiosGame & { total: number }
-export type PubGame = PubCard | PubQuiz | Omit<RaceGame, 'deck' | 'side'> & { side: RaceGame['side'] } | PubWords | PubImpostor | PubPremios
+/** Só números: nem as frases nem quem as escreveu saem do PC. */
+export type PubFrases = FrasesGame & { pessoas: number; total: number }
+export type PubGame = PubCard | PubFrases | PubQuiz | Omit<RaceGame, 'deck' | 'side'> & { side: RaceGame['side'] } | PubWords | PubImpostor | PubPremios
 /** Os votos só se sabem no fim. */
 export type PubDesafio = Desafio & { votaram: string[] }
 export type Pub = Omit<State, 'game' | 'used' | 'contas' | 'proxDuelo' | 'duelados' | 'ultimoDuelo' | 'desafio' | 'fila' | 'descanso' | 'caixa'> & { game: PubGame | null; online: string[]; desafio: PubDesafio | null; /** quem tem um desafio à espera */ fila: string[] }
 
 /** O que pode aparecer na TV e em qualquer telemóvel: sem palavras nem impostores. */
 export function publicView(s: State, online: string[] = []): Pub {
-  const { used: _u, contas: _c, proxDuelo: _p, duelados: _d, ultimoDuelo: _ud, descanso: _de, caixa: _cx, desafio, fila, game: g, ...rest } = s
+  const { used: _u, contas: _c, proxDuelo: _p, duelados: _d, ultimoDuelo: _ud, descanso: _de, caixa, desafio, fila, game: g, ...rest } = s
   let game: PubGame | null
   if (!g) game = null
   else if (g.kind === 'card') game = { ...g, votes: g.revealed ? g.votes : {}, voted: Object.keys(g.votes) }
+  else if (g.kind === 'frases') {
+    const minhas = caixa.filter(f => decksDe(g.id).includes(f.deck))
+    game = { ...g, total: minhas.length, pessoas: new Set(minhas.map(f => f.autor)).size }
+  }
   else if (g.kind === 'quiz') {
     const { ordem, ...pub } = g
     game = { ...pub, answers: g.phase === 'resposta' ? g.answers : {}, answered: Object.keys(g.answers), index: ordem[g.n], total: ordem.length }

@@ -1,8 +1,11 @@
 import type { Ctx } from './reducer'
-import type { CardDeck, DeckCaixa, Frase, State } from './types'
+import type { CardDeck, DeckCaixa, Frase, FrasesGame, State } from './types'
 
 export const MAX_FRASE = 90
+/** À espera, por pessoa e por jogo. */
 export const MAX_FRASES = 3
+export const ESCREVER_S = 60
+export const decksDe = (id: FrasesGame['id']): DeckCaixa[] => (id === 'surpresa' ? ['euNunca', 'maisProvavel'] : [id])
 /** Uma frase da caixa sai em quase metade das cartas: às vezes logo, às vezes não, para não denunciar quem a acabou de mandar. */
 const PROBABILIDADE = 0.45
 
@@ -18,7 +21,7 @@ export function limparFrase(deck: DeckCaixa, x: string): string {
 export function novaFrase(s: State, a: { playerId: string; deck: DeckCaixa; texto: string }): State {
   const texto = limparFrase(a.deck, a.texto)
   if (texto.length < 3 || !s.players.some(p => p.id === a.playerId)) return s
-  if (s.caixa.filter(f => f.autor === a.playerId).length >= MAX_FRASES) return s
+  if (s.caixa.filter(f => f.autor === a.playerId && f.deck === a.deck).length >= MAX_FRASES) return s
   if (s.caixa.some(f => f.deck === a.deck && f.texto.toLocaleLowerCase('pt') === texto.toLocaleLowerCase('pt'))) return s
   const id = Math.max(0, ...s.caixa.map(f => f.id)) + 1
   return { ...s, caixa: [...s.caixa, { id, autor: a.playerId, deck: a.deck, texto }] }
