@@ -24,7 +24,8 @@ export function useHost() {
   if (!ref.current) {
     const g = ler<Guardado>(CHAVE)
     guardada.current = g !== null
-    ref.current = g ? { ...g, state: recuperar(g.state) } : { room: novaSala(), state: initial(), claims: {}, cmd: null }
+    // um comando dado por uma versão antiga, sem passe, deixa de valer
+    ref.current = g ? { ...g, cmd: g.passe ? g.cmd : null, state: recuperar(g.state) } : { room: novaSala(), state: initial(), claims: {}, cmd: null }
   }
   const ligs = useRef(new Map<Canal, Ligacao>())
   const [state, setState] = useState(ref.current.state)
@@ -36,7 +37,6 @@ export function useHost() {
   const [online, setOnline] = useState<string[]>([])
   const [comando, setComando] = useState(false)
   const [temPasse, setTemPasse] = useState(!!ref.current.passe)
-  const [pedido, setPedido] = useState<string | null>(null)
 
   const api = useMemo(() => {
     const r = ref.current
@@ -44,7 +44,7 @@ export function useHost() {
     const existe = (id: string | undefined) => r.state.players.some(p => p.id === id)
     const jogadorDe = (l: Ligacao) => (existe(r.claims[l.token]) ? r.claims[l.token] : null)
     const ligados = () => [...new Set(vivas().map(jogadorDe).filter(x => x !== null))]
-    const manda = (l: Ligacao) => l.token === r.cmd
+    const manda = (l: Ligacao) => !!r.passe && l.token === r.cmd
     const falhas = new Map<string, number>()
     const enviar = (l: Ligacao, m: ParaTelemovel) => { if (l.conn.open) try { void l.conn.send(m) } catch { /* fechou entretanto */ } }
 
@@ -79,19 +79,15 @@ export function useHost() {
       setState(r.state)
       difundir()
     }
-    const autorizar = (token: string | null) => {
-      if (token) { r.cmd = token; guardar(CHAVE, r) }
-      setPedido(null)
-      difundir()
-    }
+    const autorizar = (token: string) => { r.cmd = token; guardar(CHAVE, r); difundir() }
     /** Devolve se ficou guardada. Vazia tira a passe. */
     const mudarPasse = (nova: string) => {
       const p = limparPasse(nova)
       if (p && p.length < MIN_PASSE) return false
       r.passe = p || null
       falhas.clear()
-      // passe nova: quem comandava tem de a escrever
-      if (p) { r.cmd = null; setPedido(null) }
+      // passe nova ou apagada: quem comandava perde o comando
+      r.cmd = null
       guardar(CHAVE, r)
       setTemPasse(!!p)
       difundir()
@@ -127,11 +123,7 @@ export function useHost() {
         if (typeof m.token !== 'string' || (m.papel !== 'comando' && m.papel !== 'jogador')) return
         const nova: Ligacao = { conn, papel: m.papel, token: m.token, peek: null, visto: Date.now() }
         ligs.current.set(conn, nova)
-        // com passe, o próprio telemóvel pede-a; sem passe, só a TV pode tirar o comando a quem já o tem
-        if (m.papel === 'comando' && r.cmd !== m.token && !r.passe) {
-          if (r.cmd) setPedido(m.token)
-          else return autorizar(m.token)
-        }
+        // ler o código do comando não dá nada: só a passe o dá, em 'comandar'
         mostrar([nova])
         if (!l) emBreve()
         return
@@ -166,7 +158,7 @@ export function useHost() {
       else if (m.t === 'act') { const a = lerAcao(m.action); if (a && permitido(l, a)) act(a) }
     }
     const largar = (conn: Canal) => { if (ligs.current.delete(conn)) emBreve() }
-    return { act, autorizar, mudarPasse, receber, largar, difundir, vivas }
+    return { act, mudarPasse, receber, largar, difundir, vivas }
   }, [])
 
   useEffect(() => {
@@ -252,5 +244,5 @@ export function useHost() {
 
   const pub = useMemo(() => publicView(state, online), [state, online])
   const ver = useCallback((id: string) => privateView(state, id), [state])
-  return { pub, act: api.act, ver, room, rede: rele ? 'ligada' as const : rede, comando, pedido, autorizar: api.autorizar, temPasse, mudarPasse: api.mudarPasse }
+  return { pub, act: api.act, ver, room, rede: rele ? 'ligada' as const : rede, comando, temPasse, mudarPasse: api.mudarPasse }
 }

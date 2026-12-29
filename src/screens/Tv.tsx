@@ -124,7 +124,7 @@ function Passe({ tem, mudar }: { tem: boolean; mudar: (p: string) => boolean }) 
   const guardar = (p: string) => { const ok = mudar(p); setMsg(!ok ? `Precisa de pelo menos ${MIN_PASSE} letras ou números.` : p ? 'Passe guardada.' : 'Passe apagada.'); if (ok) setPasse('') }
   return (
     <form className="painel tv-mini flex flex-wrap items-center gap-x-5 gap-y-2 px-6 py-4" onSubmit={e => { e.preventDefault(); guardar(passe) }}>
-      <label htmlFor="passe" className="min-w-64 flex-1"><strong>Jogar e comandar no mesmo telemóvel.</strong> {tem ? 'Já há uma passe: no telemóvel, toca no teu emoji e escreve-a. Mudá-la tira o comando a quem o tem.' : 'Escolhe uma passe. Evita o teu nome, é a primeira que vão tentar.'}</label>
+      <label htmlFor="passe" className="min-w-64 flex-1"><strong>Jogar e comandar no mesmo telemóvel.</strong> {tem ? 'Já há uma passe: no telemóvel, toca no teu emoji e escreve-a. Mudá-la ou apagá-la tira o comando a quem o tem.' : 'Escolhe uma passe. Evita o teu nome, é a primeira que vão tentar.'}</label>
       <input id="passe" type="password" className="campo w-56!" autoComplete="new-password" maxLength={MAX_PASSE} placeholder={tem ? 'Nova passe' : 'Passe'} value={passe} onChange={e => { setPasse(e.target.value); setMsg('') }} />
       <button className="btn" disabled={!passe.trim()}>Guardar</button>
       {tem && <button type="button" className="btn" onClick={() => guardar('')}>Apagar</button>}
@@ -153,7 +153,7 @@ function Codigos({ room, rede, comando, pub, fechar, temPasse, mudarPasse }: { t
             <Qr room={room} papel="comando" className="w-[min(40vh,70vw)]" />
             <div className="min-w-48 flex-1 space-y-3">
               <h3 className="titulo text-[clamp(1.6rem,2.6vw,3rem)] leading-none">Para comandar</h3>
-              <p className="tv-texto">{temPasse ? 'Lê este código e escreve a passe no telemóvel.' : 'Sem passe, o primeiro a ler este código fica a mandar na TV.'}</p>
+              <p className="tv-texto">{temPasse ? 'Lê este código e escreve a passe no telemóvel.' : 'Primeiro escolhe uma passe, aqui em baixo. Sem ela, nenhum telemóvel comanda.'}</p>
               <p className="regra tv-texto" aria-live="polite">{comando ? 'Comando ligado' : 'Sem comando'}</p>
             </div>
           </section>
@@ -167,7 +167,7 @@ function Codigos({ room, rede, comando, pub, fechar, temPasse, mudarPasse }: { t
 }
 
 export function Tv() {
-  const { pub, act, ver, room, rede, comando, pedido, autorizar, temPasse, mudarPasse } = useHost()
+  const { pub, act, ver, room, rede, comando, temPasse, mudarPasse } = useHost()
   const [emMao, setEmMao] = useState(false)
   const [quem, setQuem] = useState<string | null>(null)
   const [codigos, setCodigos] = useState(false)
@@ -189,7 +189,6 @@ export function Tv() {
     const f = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.target instanceof HTMLInputElement || (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter'))) return
-      if (pedido) { if (e.key === 'Enter') autorizar(pedido); if (e.key === 'Escape') autorizar(null); return }
       if (aberto) { if (e.key === 'Escape') { setEmMao(false); setQuem(null) } return }
       if (codigos) { if (e.key === 'Escape' || e.key.toLowerCase() === 'c') setCodigos(false); return }
       const k = e.key === 'Enter' ? ' ' : e.key === 'Escape' && pub.screen === 'game' ? 'm' : e.key.toLowerCase()
@@ -205,7 +204,7 @@ export function Tv() {
     }
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
-  }, [pub, act, pedido, autorizar, aberto, comSegredo, codigos])
+  }, [pub, act, aberto, comSegredo, codigos])
 
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip px-[clamp(1rem,3.2vw,4.5rem)]">
@@ -241,15 +240,6 @@ export function Tv() {
           <div className="w-full max-w-xl space-y-5">
             <DeMaoEmMao pub={pub} act={act} ver={quem ? ver(quem) : null} escolhido={quem} aoEscolher={setQuem} />
             <button className="btn w-full" onClick={() => { setEmMao(false); setQuem(null) }}>Voltar ao jogo</button>
-          </div>
-        </div>
-      )}
-      {pedido && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-ameixa/85 p-6" role="alertdialog" aria-label="Passar o comando">
-          <div className="painel max-w-xl space-y-5 border-4 border-amarelo p-8">
-            <h2 className="text-3xl font-semibold">{comando ? 'Passar o comando a outro telemóvel?' : 'Dar o comando a este telemóvel?'}</h2>
-            {comando && <p className="text-suave">O telemóvel que manda agora deixa de controlar a TV.</p>}
-            <div className="flex gap-3"><button className="btn btn-amarelo" onClick={() => autorizar(pedido)}>{comando ? 'Passar o comando' : 'Dar o comando'}</button><button className="btn" onClick={() => autorizar(null)}>Manter como está</button></div>
           </div>
         </div>
       )}

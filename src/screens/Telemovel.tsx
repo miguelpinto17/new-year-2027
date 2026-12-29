@@ -99,8 +99,8 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
   const eu = pub.players.find(p => p.id === priv?.id)
   // quem joga e deu a passe tem os mesmos separadores de quem leu o código do comando
   const comando = papel === 'comando' || manda
-  if (!autorizado && temPasse) return <main className="mx-auto grid min-h-dvh max-w-xl content-center gap-4 p-6"><h1 className="font-letreiro text-3xl text-amarelo">Comandar a TV</h1><p className="text-lg">Escreve a passe que foi escolhida no PC.</p><FormPasse comandar={comandar} erro={errPasse} /><a className="btn" href={`?room=${room}#/jogador`}>Quero só jogar</a></main>
-  if (!autorizado) return <main className="grid min-h-dvh place-items-center p-6 text-center"><p role="status" className="max-w-sm text-xl">Já há um telemóvel com o comando. Aceita a troca na TV para ficares com ele.</p></main>
+  if (!autorizado) return <main className="mx-auto grid min-h-dvh max-w-xl content-center gap-4 p-6"><h1 className="font-letreiro text-3xl text-amarelo">Comandar a TV</h1>{temPasse ? <><p className="text-lg">Escreve a passe que foi escolhida no PC.</p><FormPasse comandar={comandar} erro={errPasse} /></>
+    : <p role="status" className="text-lg">Ainda não há passe. No PC, abre Ligar telemóveis e escolhe uma. Depois escreve-a aqui.</p>}<a className="btn" href={`?room=${room}#/jogador`}>Quero só jogar</a></main>
   const chamada = eu && ((pub.game?.kind === 'palavras' && ((pub.game.phase === 'escrever' && !pub.game.submitted.includes(eu.id)) || (['pronto', 'turno'].includes(pub.game.phase) && pub.game.performer?.id === eu.id)))
     || (pub.game?.kind === 'cavalos' && pub.game.phase === 'apostas' && !pub.game.bets[eu.id])
     || (pub.game?.kind === 'impostor' && pub.game.phase === 'apontar' && pub.game.order.includes(eu.id) && !pub.game.voted.includes(eu.id))

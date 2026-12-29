@@ -54,7 +54,7 @@ No telemóvel, os seis emojis ao fundo do ecrã voam na TV com o nome de quem os
 
 **Desafia alguém:** botão no telemóvel. Escreve-se o desafio, escolhe-se uma ou duas pessoas e o preço da derrota, e aparece logo na TV (ou na próxima pausa, se houver uma pergunta ou um turno a decorrer). No fim, o grupo vota em quem ganhou. Quem for desafiado pode recusar, mas paga. Se só houver uma pessoa desafiada e ela conseguir, paga quem desafiou. Desliga-se em Desafios do grupo.
 
-**Jogar e comandar no mesmo telemóvel:** no PC, em Ligar telemóveis, escolhe-se uma passe. No telemóvel, entra-se para jogar, toca-se no emoji do topo e escreve-se a passe. O código Para comandar também a pede. Sem passe definida, o primeiro a ler esse código fica com o comando. Só o PC a guarda e cada pessoa tem 5 tentativas.
+**Jogar e comandar no mesmo telemóvel:** no PC, em Ligar telemóveis, escolhe-se uma passe. No telemóvel, entra-se para jogar, toca-se no emoji do topo e escreve-se a passe. O código Para comandar também a pede. Sem passe definida, nenhum telemóvel comanda. O telemóvel que a escreveu fica lembrado até a passe mudar ou outro a escrever. Só o PC a guarda e cada pessoa tem 5 tentativas.
 
 **Caixa de frases:** enquanto espera, cada pessoa pode escrever frases para o Eu Nunca e o Mais Provável (até 3 à espera). Saem a meio desses jogos ou da Surpresa, uma só vez e sem dizer quem as escreveu. Quem comanda pode saltá-las.
 
