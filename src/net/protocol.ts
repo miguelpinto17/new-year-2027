@@ -8,9 +8,11 @@ export type ParaTv =
   | { t: 'join'; name: string }
   | { t: 'act'; action: unknown }
   | { t: 'peek'; id: string | null }
-  | { t: 'ping' }
+  | { t: 'ping'; n?: number }
+  /** o telemóvel ficou com outro canal; este já não é preciso */
+  | { t: 'tchau' }
 export type ParaTelemovel =
-  | { t: 'view'; pub: Pub; priv: Priv | null; peek: Priv | null; autorizado: boolean }
+  | { t: 'view'; n: number; pub: Pub; priv: Priv | null; peek: Priv | null; autorizado: boolean }
   | { t: 'erro'; msg: string }
   | { t: 'pong' }
 

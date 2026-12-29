@@ -25,6 +25,9 @@ export function ler<T>(chave: string): T | null {
   try { return JSON.parse(localStorage.getItem(chave) ?? 'null') as T | null } catch { return null }
 }
 
+/** ?via=rele obriga o telemóvel a usar o segundo caminho, para testar. */
+export const soRele = params.get('via') === 'rele'
+
 const aleatorio = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)
 /** ?eu=2 finge ser outro telemóvel no mesmo browser, para testar. */
 export function meuToken() {

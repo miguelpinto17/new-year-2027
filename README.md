@@ -47,7 +47,7 @@ O site fica em `https://miguelpinto17.github.io/new-year-2027/`. A partir daí, 
 
 Deixa o separador da TV aberto. Se o fechares sem querer, volta a abrir o site e carrega em **Continuar a noite**.
 
-**Se os telemóveis não ligarem:** põe tudo no mesmo Wi-Fi, ou experimenta os dados móveis. A ligação passa por um servidor público e gratuito do PeerJS, que pode falhar, e algumas redes de convidados bloqueiam-na. Todos os jogos continuam a funcionar só com o PC.
+**Se os telemóveis não ligarem:** põe tudo no mesmo Wi-Fi, ou experimenta os dados móveis. O site tenta primeiro a ligação direta (PeerJS) e, se ela não abrir em pouco mais de um segundo, passa por servidores públicos e gratuitos (EMQX e HiveMQ), com as mensagens cifradas. Todos os jogos continuam a funcionar só com o PC.
 
 **Ensaiar a meia-noite:** acrescenta `?agora=2026-12-31T23:59:30` ao endereço, antes de `#/tv`.
 

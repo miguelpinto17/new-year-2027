@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Peer, { type DataConnection } from 'peerjs'
+import Peer from 'peerjs'
 import { initial, performer, recuperar, reduce, sameName, timeLeft } from '../engine/reducer'
 import type { Action, State } from '../engine/types'
 import { freezeTimer, privateView, publicView } from '../engine/views'
 import { guardar, ler } from '../lib/util'
+import { releDisponivel, releTv, type Canal } from './rele'
 import { idDaSala, lerAcao, novaSala, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
 
 const CHAVE = 'nye27-mesa'
 interface Guardado { room: string; state: State; claims: Record<string, string>; cmd: string | null }
-interface Ligacao { conn: DataConnection; papel: Papel; token: string; peek: string | null; visto: number }
+interface Ligacao { conn: Canal; papel: Papel; token: string; peek: string | null; visto: number }
 
 export const haMesaGuardada = () => ler<Guardado>(CHAVE) !== null
 export const apagarMesa = () => { try { localStorage.removeItem(CHAVE) } catch { /* nada a apagar */ } }
@@ -22,9 +23,12 @@ export function useHost() {
     guardada.current = g !== null
     ref.current = g ? { ...g, state: recuperar(g.state) } : { room: novaSala(), state: initial(), claims: {}, cmd: null }
   }
-  const ligs = useRef(new Map<DataConnection, Ligacao>())
+  const ligs = useRef(new Map<Canal, Ligacao>())
   const [state, setState] = useState(ref.current.state)
   const [room, setRoom] = useState(ref.current.room)
+  const [rele, setRele] = useState(false)
+  // o segundo caminho só abre quando o código é mesmo desta TV, ou se o servidor do primeiro não responder
+  const [podeRele, setPodeRele] = useState(false)
   const [rede, setRede] = useState<'a ligar' | 'ligada' | 'sem rede'>('a ligar')
   const [online, setOnline] = useState<string[]>([])
   const [comando, setComando] = useState(false)
@@ -39,20 +43,29 @@ export function useHost() {
     const manda = (l: Ligacao) => l.papel === 'comando' && l.token === r.cmd
     const enviar = (l: Ligacao, m: ParaTelemovel) => { if (l.conn.open) try { void l.conn.send(m) } catch { /* fechou entretanto */ } }
 
-    const difundir = () => {
-      const on = ligados()
+    let n = Date.now()
+    let breve: ReturnType<typeof setTimeout> | undefined
+    const mostrar = (ls: Ligacao[], on = ligados()) => {
       const pub = freezeTimer(publicView(r.state, on), Date.now())
-      for (const l of vivas()) {
+      for (const l of ls) {
         const eu = jogadorDe(l)
         const podeVer = manda(l) && l.peek && existe(l.peek) && !on.includes(l.peek)
         enviar(l, {
-          t: 'view', pub, priv: eu ? privateView(r.state, eu) : null,
+          t: 'view', n, pub, priv: eu ? privateView(r.state, eu) : null,
           peek: podeVer ? privateView(r.state, l.peek!) : null, autorizado: l.papel === 'jogador' || manda(l),
         })
       }
+    }
+    const difundir = () => {
+      clearTimeout(breve); breve = undefined
+      n++
+      const on = ligados()
+      mostrar(vivas(), on)
       setOnline(on)
       setComando(vivas().some(manda))
     }
+    /** Junta várias chegadas e saídas num só envio, para não afogar os servidores gratuitos. */
+    const emBreve = () => { breve ??= setTimeout(difundir, 400) }
     const act = (a: Action) => {
       const antes = r.state
       r.state = reduce(antes, a, { now: Date.now(), rand: Math.random })
@@ -87,11 +100,12 @@ export function useHost() {
       if (g?.kind !== 'palavras' || performer(r.state, g)?.id !== eu) return false
       return a.type === 'word.got' || (a.type === 'next' && g.phase === 'pronto')
     }
-    const receber = (conn: DataConnection, raw: unknown) => {
+    const receber = (conn: Canal, raw: unknown) => {
       if (typeof raw !== 'object' || raw === null) return
       const m = raw as ParaTv
       const l = ligs.current.get(conn)
       if (m.t === 'hello') {
+        if (!l && ligs.current.size >= 40) return conn.close()
         if (typeof m.token !== 'string' || (m.papel !== 'comando' && m.papel !== 'jogador')) return
         const nova: Ligacao = { conn, papel: m.papel, token: m.token, peek: null, visto: Date.now() }
         ligs.current.set(conn, nova)
@@ -100,16 +114,23 @@ export function useHost() {
           if (r.cmd) setPedido(m.token)
           else return autorizar(m.token)
         }
-        return difundir()
+        mostrar([nova])
+        if (!l) emBreve()
+        return
       }
       if (!l) return
+      if (m.t === 'tchau') { ligs.current.delete(conn); return }
       l.visto = Date.now()
-      if (m.t === 'ping') enviar(l, { t: 'pong' })
+      if (m.t === 'ping') {
+        // se a última vista se perdeu pelo caminho, vai outra vez
+        if (typeof m.n === 'number' && m.n !== n) mostrar([l])
+        else enviar(l, { t: 'pong' })
+      }
       else if (m.t === 'join' && typeof m.name === 'string') entrar(l, m.name)
       else if (m.t === 'peek') { l.peek = typeof m.id === 'string' ? m.id : null; difundir() }
       else if (m.t === 'act') { const a = lerAcao(m.action); if (a && permitido(l, a)) act(a) }
     }
-    const largar = (conn: DataConnection) => { if (ligs.current.delete(conn)) difundir() }
+    const largar = (conn: Canal) => { if (ligs.current.delete(conn)) emBreve() }
     return { act, autorizar, receber, largar, difundir, vivas }
   }, [])
 
@@ -122,7 +143,7 @@ export function useHost() {
     const abrir = () => {
       peer?.destroy()
       const p = (peer = new Peer(idDaSala(ref.current.room)))
-      p.on('open', () => { ocupada = 0; guardar(CHAVE, ref.current); setRede('ligada') })
+      p.on('open', () => { ocupada = 0; guardar(CHAVE, ref.current); setRede('ligada'); setPodeRele(true) })
       p.on('connection', conn => {
         if (ligs.current.size >= 40) return conn.close()
         conn.on('data', d => api.receber(conn, d))
@@ -136,11 +157,12 @@ export function useHost() {
           // depois de um refresh, o servidor demora uns segundos a libertar o código
           if (guardada.current && ++ocupada < 8) return depois(abrir, 2500)
           ocupada = 0
+          setPodeRele(false)
           ref.current.room = novaSala()
           setRoom(ref.current.room)
           return depois(abrir, 100)
         }
-        if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { setRede('sem rede'); depois(abrir, 4000) }
+        if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { setRede('sem rede'); setPodeRele(true); depois(abrir, 4000) }
       })
     }
     abrir()
@@ -151,6 +173,12 @@ export function useHost() {
     addEventListener('pagehide', fechar)
     return () => { fim = true; clearTimeout(espera); clearInterval(vigia); removeEventListener('pagehide', fechar); fechar() }
   }, [api])
+
+  useEffect(() => {
+    if (!podeRele || !releDisponivel()) return
+    const fechar = releTv(room, api.receber, api.largar, setRele)
+    return () => { fechar(); setRele(false) }
+  }, [api, room, podeRele])
 
   // relógio dos jogos
   useEffect(() => {
@@ -168,5 +196,5 @@ export function useHost() {
 
   const pub = useMemo(() => publicView(state, online), [state, online])
   const ver = useCallback((id: string) => privateView(state, id), [state])
-  return { pub, act: api.act, ver, room, rede, comando, pedido, autorizar: api.autorizar }
+  return { pub, act: api.act, ver, room, rede: rele ? 'ligada' as const : rede, comando, pedido, autorizar: api.autorizar }
 }
