@@ -8,13 +8,13 @@ import ideias from './ideias.json'
 const unicos = (xs: string[]) => expect(new Set(xs.map(x => x.toLocaleLowerCase('pt'))).size).toBe(xs.length)
 
 it('quantidades mínimas', () => {
-  expect(d.euNuncaCartas.length).toBeGreaterThanOrEqual(80)
+  expect(d.euNuncaCartas.length).toBeGreaterThanOrEqual(180)
   expect(d.istoCartas.length).toBeGreaterThanOrEqual(50)
   expect(d.provavelCartas.length).toBeGreaterThanOrEqual(50)
   // três quizzes seguidos sem repetir perguntas
   for (const [nivel, min] of [[0, 9], [1, 12], [2, 9]]) expect(d.quizCartas.filter(c => c.d === nivel).length).toBeGreaterThanOrEqual(min)
-  expect(d.factoCartas.length).toBeGreaterThanOrEqual(30)
-  expect(d.impostorCartas.length).toBeGreaterThanOrEqual(60)
+  expect(d.factoCartas.length).toBeGreaterThanOrEqual(80)
+  expect(d.impostorCartas.length).toBeGreaterThanOrEqual(150)
 })
 it('sem repetidos', () => {
   unicos(d.euNuncaCartas.map(c => c.texto)); unicos(d.istoCartas.map(c => c.join('|'))); unicos(d.provavelCartas)

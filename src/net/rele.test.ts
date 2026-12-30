@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { pacote, separar, texto } from './rele'
+import { describe, expect, it, vi } from 'vitest'
+import { compassado, pacote, separar, texto } from './rele'
 
 describe('MQTT', () => {
   const corpo = new Uint8Array(5000).fill(7)
@@ -15,4 +15,17 @@ describe('MQTT', () => {
     expect(vistos[0].corpo).toHaveLength(5005)
     expect(resto).toHaveLength(0)
   })
+})
+
+it('espaça os envios e só manda a vista mais recente de cada telemóvel', () => {
+  vi.useFakeTimers()
+  const saiu: [string, unknown][] = []
+  const r = compassado((p, m) => saiu.push([p, m]), 25)
+  r.por('a', { t: 'view', n: 1 }); r.por('b', { t: 'view', n: 1 }); r.por('b', { t: 'pong' }); r.por('b', { t: 'view', n: 2 })
+  expect(saiu).toEqual([['a', { t: 'view', n: 1 }]])
+  vi.advanceTimersByTime(100)
+  expect(saiu.slice(1)).toEqual([['b', { t: 'view', n: 2 }], ['b', { t: 'pong' }]])
+  r.por('a', { t: 'view', n: 3 })
+  expect(saiu).toHaveLength(4)
+  vi.useRealTimers()
 })

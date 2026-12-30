@@ -11,6 +11,7 @@ interface Vista { pub: Pub; priv: Priv | null; peek: Priv | null; autorizado: bo
 
 export function useClient(room: string, papel: Papel) {
   const conn = useRef<Canal | null>(null)
+  const confirmar = useRef(() => {})
   const [estado, setEstado] = useState<Ligado>('a ligar')
   const [vista, setVista] = useState<Vista | null>(null)
   const [antigo, setAntigo] = useState<'tv' | 'telemovel' | null>(null)
@@ -100,6 +101,8 @@ export function useClient(room: string, papel: Papel) {
         outra(e.type === 'peer-unavailable' ? 'sala não encontrada' : 'sem ligação', 6000)
       })
     }
+    // depois de cada toque, a TV responde logo; se a resposta se perdeu, pede-se outra vez sem esperar pelo pulso
+    confirmar.current = () => { const antes = Date.now(); setTimeout(() => { if (!fim && visto < antes) enviar({ t: 'ping', n }) }, 700) }
     ligar()
     const pulso = setInterval(() => {
       enviar({ t: 'ping', n })
@@ -121,7 +124,7 @@ export function useClient(room: string, papel: Papel) {
     }
   }, [room, papel, enviar])
 
-  const act = useCallback((action: Action) => enviar({ t: 'act', action }), [enviar])
+  const act = useCallback((action: Action) => { enviar({ t: 'act', action }); confirmar.current() }, [enviar])
   const entrar = useCallback((name: string) => { setErro(null); enviar({ t: 'join', name }) }, [enviar])
   const comandar = useCallback((passe: string) => { setErrPasse(null); enviar({ t: 'comandar', passe }) }, [enviar])
   const espreitar = useCallback((id: string | null) => enviar({ t: 'peek', id }), [enviar])

@@ -1,4 +1,7 @@
+import { Musica, type Clima } from './musica'
+
 let ctx: AudioContext | null = null
+let musica: Musica | null = null
 let ligado = true
 
 export const setSom = (on: boolean) => { ligado = on }
@@ -11,6 +14,17 @@ export function acordarSom() {
     if (ctx.state !== 'running') void ctx.resume()
   } catch { /* sem áudio neste aparelho */ }
 }
+
+/** Sem toque nenhum ainda não há som: fica para a próxima vez que se pedir. */
+export function porMusica(c: Clima) {
+  if (!ctx || ctx.state !== 'running') return
+  musica ??= new Musica(ctx)
+  musica.tocar()
+  musica.por(c)
+}
+export const calarMusica = () => musica?.parar()
+/** Sons que têm de se ouvir por cima da música. */
+const FORTES: Partial<Record<string, number>> = { alarme: 1.3, vitoria: 1.2, errado: 0.5, certo: 0.4, vidro: 0.6, entrada: 0.8, badalada: 2 }
 
 function nota(freq: number, em: number, dura: number, tipo: OscillatorType = 'sine', vol = 0.2, ate?: number) {
   if (!ctx) return
@@ -36,9 +50,15 @@ const sons = {
   passa: () => nota(420, 0, 0.12, 'sine', 0.15, 260),
   alarme: () => [0, 0.32, 0.64, 0.96].forEach(t => { nota(520, t, 0.16, 'square', 0.12, 780); nota(780, t + 0.16, 0.16, 'square', 0.12, 520) }),
   errado: () => { nota(170, 0, 0.35, 'sawtooth', 0.16, 110) },
+  batida: () => { nota(150, 0, 0.16, 'sine', 0.5, 45); nota(1800, 0, 0.03, 'square', 0.03) },
+  vidro: () => { nota(90, 0, 0.4, 'sawtooth', 0.2, 40); for (let i = 0; i < 16; i++) nota(2200 + ((i * 737) % 3100), i * 0.035, 0.12, 'triangle', 0.09, 1200 + ((i * 311) % 900)) },
+  verde: () => { nota(523, 0, 0.09, 'square', 0.1); nota(784, 0.09, 0.16, 'square', 0.1) },
+  vermelha: () => { nota(220, 0, 0.45, 'sawtooth', 0.2, 180); nota(233, 0, 0.45, 'square', 0.1, 190) },
+  ficha: () => { nota(1200, 0, 0.05, 'triangle', 0.16, 700); nota(180, 0.02, 0.08, 'sine', 0.25, 90) },
   // três passadas de galope, até à carta seguinte
   casco: () => [0, 0.37, 0.74].forEach(t => [0, 0.09, 0.18].forEach((d, i) => nota(200 - i * 25, t + d, 0.05, 'triangle', 0.2))),
   vitoria: () => [523, 659, 784, 1047].forEach((f, i) => nota(f, i * 0.13, i === 3 ? 0.6 : 0.18, 'triangle', 0.24)),
+  entrada: () => { [392, 523, 659].forEach((f, i) => nota(f, i * 0.09, 0.14, 'square', 0.08)); nota(784, 0.3, 0.5, 'triangle', 0.24); nota(1568, 0.3, 0.4, 'sine', 0.08) },
   badalada: () => [220, 440, 554, 660].forEach((f, i) => nota(f, 0, 2.2 - i * 0.35, 'sine', 0.26 / (i + 1))),
   meiaNoite: () => {
     ;[523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => nota(f, i * 0.16, 0.4, 'triangle', 0.24))
@@ -46,4 +66,4 @@ const sons = {
   },
 }
 export type Som = keyof typeof sons
-export function tocar(s: Som) { if (ligado && ctx) sons[s]() }
+export function tocar(s: Som) { if (!ligado || !ctx) return; if (FORTES[s]) musica?.baixar(FORTES[s]); sons[s]() }

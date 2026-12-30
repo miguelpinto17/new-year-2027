@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { fatias, textoFatia } from '../engine/roda'
 import type { Roda } from '../engine/types'
 import type { Pub } from '../engine/views'
 import { vibrar } from '../lib/util'
+import { tocar } from '../lib/sound'
+import { Cena3D } from './Cena3D'
 import type { Act } from './Comuns'
+import { usar3D } from './Vista3D'
 
 const CORES = ['#ffe600', '#00d9ff', '#b6f500', '#ff9a1f', '#b98aff', '#ff5fae', '#6cb4ff', '#dbee00']
 const ponto = (graus: number, r: number) => { const a = ((graus - 90) * Math.PI) / 180; return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}` }
@@ -35,6 +38,22 @@ function Disco({ r, seco }: { r: Roda; seco: boolean }) {
   )
 }
 
+/** Em 3D, com a roda desenhada por baixo até estar pronta ou se o PC não aguentar. */
+function Roda3D({ r, seco }: { r: Roda; seco: boolean }) {
+  const { sim, desistir } = usar3D()
+  const [pronta, setPronta] = useState(false)
+  const estado = useMemo(() => ({ fase: r.fase, fatia: r.fatia }), [r.fase, r.fatia])
+  let antes = 0
+  const tique = () => { const t = performance.now(); if (t - antes > 60) { antes = t; tocar('tique') } }
+  return (
+    <div className="relative">
+      <div className={pronta ? 'invisible' : ''}><Disco r={r} seco={seco} /></div>
+      {sim && <Cena3D perto={false} estado={estado} desistir={desistir} pronto={setPronta} className="absolute -inset-[4%]"
+        criar={async o => { const m = await import('../mini3d/roda'); return new m.Roda3D(o, estado, fatias(seco).map(f => f.nome), CORES, tique) }} />}
+    </div>
+  )
+}
+
 export function RodaTv({ pub, r }: { pub: Pub; r: Roda }) {
   const p = pub.players.find(x => x.id === r.quem)
   return (
@@ -46,7 +65,7 @@ export function RodaTv({ pub, r }: { pub: Pub; r: Roda }) {
           ? <p key="fim" role="status" className="vira frase-m">{textoFatia(r, pub.seco)}</p>
           : <p className="tv-texto">{r.fase === 'gira' ? 'Reza baixinho...' : pub.online.includes(r.quem) ? 'Gira a roda no teu telemóvel.' : 'Girem a roda aqui no PC.'}</p>}
       </div>
-      <Disco key={r.id} r={r} seco={pub.seco} />
+      <Roda3D key={r.id} r={r} seco={pub.seco} />
     </div>
   )
 }

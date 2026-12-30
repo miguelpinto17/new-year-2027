@@ -1,8 +1,12 @@
 {
-  "Comida e bebida": ["Francesinha", "Sushi", "Pastel de nata", "Champanhe", "Bacalhau", "Gelado", "Caracóis", "Piza", "Café", "Bolo-rei", "Passas", "Sangria"],
-  "Sítios": ["Praia", "Aeroporto", "Discoteca", "Hospital", "Ginásio", "Cemitério", "Elevador", "Supermercado", "Igreja", "Estádio", "Prisão", "Casino"],
-  "Objetos": ["Guarda-chuva", "Escova de dentes", "Comando da televisão", "Almofada", "Espelho", "Microfone", "Saca-rolhas", "Mala de viagem", "Frigorífico", "Óculos de sol", "Fogo de artifício", "Aspirador"],
-  "Animais": ["Pinguim", "Girafa", "Tubarão", "Gaivota", "Gato", "Elefante", "Mosquito", "Cavalo", "Polvo", "Papagaio", "Coelho", "Crocodilo"],
-  "Profissões": ["Bombeiro", "Dentista", "Cabeleireiro", "Piloto", "Mágico", "Professor", "Padre", "Taxista", "Cozinheiro", "Polícia", "DJ", "Coveiro"],
-  "Festas e vida": ["Casamento", "Ressaca", "Primeiro encontro", "Divórcio", "Karaoke", "Aniversário", "Exame", "Lua de mel", "Mudanças", "Passagem de Ano", "Festival de música", "Entrevista de emprego"]
+  "Comida e bebida": ["Francesinha", "Sushi", "Pastel de nata", "Champanhe", "Bacalhau", "Gelado", "Caracóis", "Piza", "Café", "Bolo-rei", "Passas", "Sangria", "Cozido à portuguesa", "Bifana", "Tremoços", "Gin tónico", "Pipocas", "Hambúrguer", "Leitão", "Queijo da Serra", "Tequila", "Arroz-doce"],
+  "Sítios": ["Praia", "Aeroporto", "Discoteca", "Hospital", "Ginásio", "Cemitério", "Elevador", "Supermercado", "Igreja", "Estádio", "Prisão", "Casino", "Casa de banho", "Metro", "Biblioteca", "Hotel", "Farmácia", "Jardim zoológico", "Miradouro", "Sauna", "Oficina", "Esquadra"],
+  "Objetos": ["Guarda-chuva", "Escova de dentes", "Comando da televisão", "Almofada", "Espelho", "Microfone", "Saca-rolhas", "Mala de viagem", "Frigorífico", "Óculos de sol", "Fogo de artifício", "Aspirador", "Preservativo", "Secador", "Carregador", "Balança", "Mochila", "Isqueiro", "Colchão", "Peruca", "Algemas", "Chinelos"],
+  "Animais": ["Pinguim", "Girafa", "Tubarão", "Gaivota", "Gato", "Elefante", "Mosquito", "Cavalo", "Polvo", "Papagaio", "Coelho", "Crocodilo", "Golfinho", "Cobra", "Caranguejo", "Abelha", "Coruja", "Camelo", "Burro", "Medusa", "Barata", "Canguru"],
+  "Profissões": ["Bombeiro", "Dentista", "Cabeleireiro", "Piloto", "Mágico", "Professor", "Padre", "Taxista", "Cozinheiro", "Polícia", "DJ", "Coveiro", "Empregado de mesa", "Astronauta", "Detetive", "Pescador", "Personal trainer", "Advogado", "Nadador-salvador", "Árbitro", "Tatuador", "Psicólogo"],
+  "Festas e vida": ["Casamento", "Ressaca", "Primeiro encontro", "Divórcio", "Karaoke", "Aniversário", "Exame", "Lua de mel", "Mudanças", "Passagem de Ano", "Festival de música", "Entrevista de emprego", "Despedida de solteiro", "Batizado", "Jantar de Natal", "Santos Populares", "Boleia", "Gravidez", "Férias", "Namoro à distância", "Ginásio em janeiro", "Reunião de condomínio"],
+  "Filmes e séries": ["Titanic", "Harry Potter", "Shrek", "Batman", "A Guerra dos Tronos", "Friends", "Parque Jurássico", "O Rei Leão", "James Bond", "Sozinho em Casa", "Squid Game", "Matrix"],
+  "Famosos": ["Cristiano Ronaldo", "Beyoncé", "Amália Rodrigues", "José Mourinho", "Shakira", "Michael Jackson", "Marcelo Rebelo de Sousa", "Taylor Swift", "Madonna", "Quim Barreiros", "Leonardo DiCaprio", "Lady Gaga"],
+  "Desporto": ["Surf", "Boxe", "Ioga", "Futebol", "Ténis", "Esqui", "Paraquedismo", "Bowling", "Padel", "Natação", "Ciclismo", "Judo"],
+  "Picante": ["Lingerie", "Striptease", "Vibrador", "Strip poker", "Amante", "Motel", "Sex shop", "Kamasutra", "Praia de nudistas", "Chupão", "Ménage", "Massagem"]
 }

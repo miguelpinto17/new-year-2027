@@ -5,8 +5,8 @@ import type { Ctx } from './reducer'
 /** Sem q, a pergunta é geral; 1 é de sexo; 2 é de ex, traições e copos. O texto fala com a pessoa: serve no telemóvel dela e, com o nome antes, na TV. */
 export const conhecerCartas = perguntas as { q?: 1 | 2; p: string; o: string[] }[]
 export const POR_FICHA = 8
-/** Quase todas gerais, mais uma de ex e copos e uma de sexo. */
-export const MISTURA = [[0, 6], [2, 1], [1, 1]] as const
+/** Quantas perguntas de cada tipo (gerais, ex e copos, sexo). Sai uma mistura à sorte a cada pessoa. */
+export const MISTURAS = [[4, 1, 3], [3, 1, 4], [3, 2, 3]] as const
 /** Com menos respostas do que isto, a pessoa não tem ronda. */
 export const MIN_FICHA = 3
 export const MAX_RESPOSTA = 40
@@ -40,25 +40,28 @@ export function pontosJustos(g: Pick<ConhecerGame, 'pontos' | 'feitas'>, id: str
   return jogou ? Math.round(((g.pontos[id] ?? 0) * total) / jogou) : 0
 }
 
-/** Perguntas de um tipo, a começar pelas que menos saíram ao grupo. */
-function escolher(fichas: Record<string, Ficha[]>, tipo: number, n: number, fora: number[], rand: () => number): number[] {
+/** Perguntas de um tipo: primeiro as que ninguém tem neste jogo, e dessas as que ainda não saíram esta noite. */
+function escolher(fichas: Record<string, Ficha[]>, tipo: number, n: number, fora: number[], usadas: number[], rand: () => number): number[] {
   const usos = Object.values(fichas).flat().map(f => f.q)
-  return conhecerCartas.map((c, i) => ({ i, c, n: usos.filter(q => q === i).length + (fora.includes(i) ? 1000 : 0), r: rand() }))
+  const conta = (xs: number[], i: number) => xs.filter(q => q === i).length
+  return conhecerCartas.map((c, i) => ({ i, c, n: conta(usos, i) * 1000 + conta(usadas, i) + (fora.includes(i) ? 1e6 : 0), r: rand() }))
     .filter(x => (x.c.q ?? 0) === tipo).sort((a, b) => a.n - b.n || a.r - b.r).slice(0, n).map(x => x.i)
 }
-export function darFicha(g: ConhecerGame, id: string, rand: () => number, antes: Ficha[] = []): ConhecerGame {
-  const fora = antes.map(f => f.q)
-  const qs = MISTURA.flatMap(([tipo, n]) => escolher(g.fichas, tipo, n, fora, rand))
-  return { ...g, fichas: { ...g.fichas, [id]: baralhar(qs, rand).map(q => ({ q, r: null })) } }
+const anotar = (s: State, qs: number[]): State => ({ ...s, used: { ...s.used, conhecer: [...(s.used.conhecer ?? []), ...qs] } })
+export function darFicha(s: State, g: ConhecerGame, id: string, rand: () => number): State {
+  const [geral, ex, sexo] = MISTURAS[Math.floor(rand() * MISTURAS.length)]
+  const qs = ([[0, geral], [2, ex], [1, sexo]] as const).flatMap(([tipo, n]) => escolher(g.fichas, tipo, n, [], s.used.conhecer ?? [], rand))
+  return { ...anotar(s, qs), game: { ...g, fichas: { ...g.fichas, [id]: baralhar(qs, rand).map(q => ({ q, r: null })) } } }
 }
 export function novoConhecer(s: State, { rand }: Ctx): State {
-  const antes = s.game?.kind === 'conhecer' ? s.game.fichas : {}
-  let g: ConhecerGame = {
+  const g: ConhecerGame = {
     kind: 'conhecer', phase: 'escrever', fichas: {}, ordem: [], at: 0, n: 0, opcoes: [], certa: 0,
     answers: {}, ganhos: {}, ronda: {}, acertos: {}, pontos: {}, feitas: {},
   }
-  for (const p of s.players) g = darFicha(g, p.id, rand, antes[p.id])
-  return { ...s, screen: 'game', timer: null, game: g }
+  let n: State = { ...s, screen: 'game', timer: null, game: g }
+  // à sorte, para não serem sempre os mesmos a ficar com as perguntas repetidas
+  for (const p of baralhar(s.players, rand)) n = darFicha(n, n.game as ConhecerGame, p.id, rand)
+  return n
 }
 
 const respondidas = (g: ConhecerGame, id: string) => (g.fichas[id] ?? []).filter(f => f.r !== null)
@@ -78,8 +81,8 @@ export function trocarPergunta(s: State, g: ConhecerGame, a: { playerId: string;
   const minha = g.fichas[a.playerId]
   const f = minha?.[a.i]
   if (g.phase !== 'escrever' || !f) return s
-  const [q] = escolher(g.fichas, conhecerCartas[f.q].q ?? 0, 1, minha.map(x => x.q), rand)
-  return { ...s, game: { ...g, fichas: { ...g.fichas, [a.playerId]: minha.map((x, i) => (i === a.i ? { q, r: null } : x)) } } }
+  const [q] = escolher(g.fichas, conhecerCartas[f.q].q ?? 0, 1, minha.map(x => x.q), s.used.conhecer ?? [], rand)
+  return { ...anotar(s, [q]), game: { ...g, fichas: { ...g.fichas, [a.playerId]: minha.map((x, i) => (i === a.i ? { q, r: null } : x)) } } }
 }
 
 function pergunta(s: State, g: ConhecerGame, n: number, { now, rand }: Ctx): State {

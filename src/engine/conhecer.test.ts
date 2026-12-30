@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lerAcao } from '../net/protocol'
-import { ADIVINHAR_MS, conhecerCartas, ERRADA, FOLGA_MS, MAX_RESPOSTA, MISTURA, pontosConhecer, pontosJustos, POR_FICHA } from './conhecer'
+import { ADIVINHAR_MS, conhecerCartas, ERRADA, FOLGA_MS, MAX_RESPOSTA, MISTURAS, pontosConhecer, pontosJustos, POR_FICHA } from './conhecer'
 import { initial, reduce } from './reducer'
 import type { Action, ConhecerGame } from './types'
 import { privateView, publicView } from './views'
@@ -26,21 +26,30 @@ describe('Quem Me Conhece', () => {
   it('perguntas bem formadas, e chegam de cada tipo', () => {
     expect(new Set(conhecerCartas.map(c => c.p)).size).toBe(conhecerCartas.length)
     for (const c of conhecerCartas) { expect(new Set(c.o).size, c.p).toBe(8); for (const o of c.o) expect(o.length).toBeLessThanOrEqual(MAX_RESPOSTA) }
-    expect(MISTURA.reduce((t, [, n]) => t + n, 0)).toBe(POR_FICHA)
     // 15 pessoas sem repetições, e ainda sobram 5 de cada tipo para trocar
-    for (const [tipo, n] of MISTURA) expect(conhecerCartas.filter(c => (c.q ?? 0) === tipo).length).toBeGreaterThanOrEqual(15 * n + 5)
+    for (const m of MISTURAS) expect(m[0] + m[1] + m[2]).toBe(POR_FICHA)
+    for (const [i, tipo] of [0, 2, 1].entries()) expect(conhecerCartas.filter(c => (c.q ?? 0) === tipo).length).toBeGreaterThanOrEqual(15 * Math.max(...MISTURAS.map(m => m[i])) + 5)
   })
-  it('cada pessoa recebe 6 gerais e 2 fortes, e 15 pessoas têm todas perguntas diferentes, mesmo com trocas', () => {
+  it('cada pessoa recebe uma das misturas, e 15 pessoas têm todas perguntas diferentes, mesmo com trocas', () => {
     const m = mesa('ABCDEFGHIJKLMNO'.split(''))
     const todas = m.ids.flatMap(id => m.g().fichas[id].map(f => f.q))
     expect(todas).toHaveLength(120)
     expect(new Set(todas).size).toBe(120)
-    for (const id of m.ids) for (const [tipo, n] of MISTURA) expect(m.g().fichas[id].filter(f => (conhecerCartas[f.q].q ?? 0) === tipo)).toHaveLength(n)
+    const saiu = m.ids.map(id => [0, 2, 1].map(t => m.g().fichas[id].filter(f => (conhecerCartas[f.q].q ?? 0) === t).length).join())
+    for (const x of saiu) expect(MISTURAS.map(y => y.join())).toContain(x)
+    expect(new Set(saiu).size).toBeGreaterThan(1)
     const antes = conhecerCartas[m.g().fichas[m.ids[0]][3].q].q
     m.go({ type: 'ficha.trocar', playerId: m.ids[0], i: 3 })
     expect(conhecerCartas[m.g().fichas[m.ids[0]][3].q].q).toBe(antes)
     for (const id of m.ids.slice(1, 5)) m.go({ type: 'ficha.trocar', playerId: id, i: 0 })
     expect(new Set(m.ids.flatMap(id => m.g().fichas[id].map(f => f.q))).size).toBe(120)
+  })
+  it('um segundo jogo na mesma noite traz perguntas novas', () => {
+    const m = mesa('ABCDEFG'.split(''))
+    const todas = () => m.ids.flatMap(id => m.g().fichas[id].map(f => f.q))
+    const antes = todas()
+    m.go({ type: 'start', id: 'conhecer' })
+    expect(todas().filter(q => antes.includes(q))).toHaveLength(0)
   })
   it('joga-se do princípio ao fim, sem dizer a resposta antes do tempo', () => {
     const m = mesa(['Ana', 'Rui', 'Bia'])

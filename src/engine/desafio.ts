@@ -1,11 +1,15 @@
+import { dueloDeDesafio } from './duelo'
+import { JOGOS } from './mini'
 import type { Action, Desafio, State } from './types'
 import type { Ctx } from './reducer'
 
 export const MAX_DESAFIO = 90
 export const MAX_PRECO = 40
 const MAX_FILA = 6
-/** Depois de lançar um, cada pessoa espera um pouco antes do seguinte. */
-export const DESCANSO_MS = 2 * 60_000
+/** Depois de lançar um, cada pessoa espera antes do seguinte. */
+export const DESCANSO_MS = 10 * 60_000
+/** Entre dois desafios ou duelos, sejam de quem forem, joga-se ao resto. */
+export const INTERVALO_MS = 5 * 60_000
 export const MIN_LIMITE = 2
 export const MAX_LIMITE = 100
 const limpar = (t: string, n: number) => t.trim().replace(/\s+/g, ' ').slice(0, n)
@@ -19,29 +23,46 @@ function limparHip(t: string): string {
 /** Aparece logo, exceto se estragasse o que está a acontecer: aí fica à espera da próxima pausa. */
 export function podeInterromper(s: State, ctx: Ctx): boolean {
   const g = s.game
-  return !s.timer && !s.duelo && !s.desafio && !s.cena && !ctx.sossego && s.screen !== 'lobby' && g?.kind !== 'premios' && g?.kind !== 'previsoes'
+  return !s.timer && !s.duelo && !s.desafio && !s.cena && !ctx.sossego && s.screen !== 'lobby' && g?.kind !== 'premios' && g?.kind !== 'torneio' && g?.kind !== 'previsoes'
     && !(g?.kind === 'cavalos' && g.phase === 'corrida') && !((g?.kind === 'palavras' || g?.kind === 'conhecer') && g.phase === 'escrever')
 }
+/** Passa à frente quem ainda lançou menos; dentro disso, quem pediu primeiro. */
+export const porOrdem = (s: State) => [...s.fila].sort((a, b) => (s.lancados[a.autor] ?? 0) - (s.lancados[b.autor] ?? 0))
 export function chamar(antes: State, s: State, a: Action, ctx: Ctx): State {
   // acabado um desafio, volta-se ao jogo: o seguinte espera pela próxima carta
-  if (!s.fila.length || antes.desafio || antes.duelo || antes.cena || !['desafio.novo', 'next', 'go'].includes(a.type) || !podeInterromper(s, ctx)) return s
-  const [desafio, ...fila] = s.fila
-  return { ...s, desafio, fila, vote: null }
+  if (!s.fila.length || antes.desafio || antes.duelo || antes.cena || !['desafio.novo', 'next', 'go', 'desafio.chamar'].includes(a.type) || !podeInterromper(s, ctx)) return s
+  // só quem comanda pode encurtar a espera do grupo
+  if (a.type !== 'desafio.chamar' && ctx.now < s.proxDesafio) return s
+  // quem saiu por um bocado não é chamado: o desafio espera por essa pessoa
+  const desafio = porOrdem(s).find(d => ![d.autor, ...d.quem].some(id => s.fora.includes(id)))
+  if (!desafio) return s
+  const n: State = { ...s, fila: s.fila.filter(d => d !== desafio), proxDesafio: ctx.now + INTERVALO_MS, lancados: { ...s.lancados, [desafio.autor]: (s.lancados[desafio.autor] ?? 0) + 1 } }
+  return desafio.mini ? dueloDeDesafio(n, desafio, ctx) : { ...n, desafio, vote: null }
 }
 
 export function novoDesafio(s: State, a: Extract<Action, { type: 'desafio.novo' }>, ctx: Ctx): State {
   const existe = (id: string) => s.players.some(p => p.id === id)
-  const quem = [...new Set(a.quem)]
-  const texto = a.hip ? limparHip(a.texto) : limpar(a.texto, MAX_DESAFIO)
+  let quem = [...new Set(a.quem)]
+  // ninguém se escolhe a si próprio
+  if (quem.includes(a.playerId)) return s
+  // num minijogo são sempre dois: escolher uma pessoa é jogar contra ela
+  if (a.mini && quem.length === 1) quem = [a.playerId, quem[0]]
+  if (a.mini && (!JOGOS.includes(a.mini) || quem.length !== 2 || a.hip)) return s
+  const texto = a.mini ? 'Minijogo' : a.hip ? limparHip(a.texto) : limpar(a.texto, MAX_DESAFIO)
   const preco = a.hip ? '' : limpar(a.preco, MAX_PRECO)
   if (!s.desafiar || !existe(a.playerId) || !quem.every(existe) || quem.length < 1 || quem.length > 2 || !texto || (!preco && !a.hip)) return s
   if (a.hip && quem.length !== 1) return s
-  // a si próprio, só contra outra pessoa
-  if (quem.length === 1 && quem[0] === a.playerId) return s
+  if (quem.some(id => s.fora.includes(id))) return s
   if (s.fila.length >= MAX_FILA || ctx.now < (s.descanso[a.playerId] ?? 0)) return s
-  if (s.desafio?.autor === a.playerId || s.fila.some(d => d.autor === a.playerId)) return s
-  const d: Desafio = { id: Math.floor(ctx.rand() * 1e9), autor: a.playerId, texto, quem, preco, fase: a.hip ? 'limite' : 'aberto', votos: {}, ganha: [], paga: [], recusou: false, ...(a.hip ? { hip: { limite: null, nums: {} } } : {}) }
+  if (s.desafio?.autor === a.playerId || s.duelo?.autor === a.playerId || s.fila.some(d => d.autor === a.playerId)) return s
+  const d: Desafio = { id: Math.floor(ctx.rand() * 1e9), autor: a.playerId, texto, quem, preco, fase: a.hip ? 'limite' : 'aberto', votos: {}, ganha: [], paga: [], recusou: false, ...(a.mini ? { mini: a.mini } : {}), ...(a.hip ? { hip: { limite: null, nums: {} } } : {}) }
   return { ...s, fila: [...s.fila, d], descanso: { ...s.descanso, [a.playerId]: ctx.now + DESCANSO_MS } }
+}
+
+/** Milissegundos até o desafio desta pessoa poder aparecer; null se não tem nenhum à espera. */
+export function esperaNaFila(s: State, id: string, now: number): number | null {
+  const i = porOrdem(s).findIndex(d => d.autor === id)
+  return i < 0 ? null : Math.max(0, s.proxDesafio - now) + i * INTERVALO_MS
 }
 
 /** v é 0 ou 1: quem ganhou, ou, quando é só uma pessoa, conseguiu ou não. null é empate. */

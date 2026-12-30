@@ -5,7 +5,9 @@
  */
 export interface Canal { readonly open: boolean; send(m: unknown): unknown; close(): void }
 
-const SERVIDORES = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt']
+/** Por ordem de preferência: com 15 telemóveis, o primeiro entregou tudo e o segundo perdeu mais de metade. Esse fica de reserva. */
+const SERVIDORES = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt']
+const RESERVA_MS = 3000
 export const releDisponivel = () => typeof crypto !== 'undefined' && !!crypto.subtle
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -41,6 +43,30 @@ async function topico(room: string) {
 function fila() {
   let f: Promise<unknown> = Promise.resolve()
   return (t: () => Promise<unknown>) => { f = f.then(t).catch(() => { /* mensagem estragada: ignora-se */ }) }
+}
+
+/**
+ * Envia uma de cada vez, com um intervalo: os servidores gratuitos deitam fora parte das rajadas.
+ * Uma vista nova toma o lugar da que ainda não saiu para o mesmo telemóvel.
+ */
+export function compassado(enviar: (para: string, m: unknown) => void, ms: number) {
+  const espera: { para: string; m: unknown }[] = []
+  let relogio: ReturnType<typeof setTimeout> | undefined
+  const vista = (m: unknown) => (m as { t?: unknown }).t === 'view'
+  const sair = () => {
+    const x = espera.shift()
+    relogio = x && setTimeout(sair, ms)
+    if (x) enviar(x.para, x.m)
+  }
+  return {
+    por(para: string, m: unknown) {
+      const velha = vista(m) && espera.find(x => x.para === para && vista(x.m))
+      if (velha) velha.m = m
+      else espera.push({ para, m })
+      if (relogio === undefined) sair()
+    },
+    parar() { clearTimeout(relogio); espera.length = 0 },
+  }
 }
 
 /** O mínimo de MQTT 3.1.1: subscrever um tópico e publicar sem confirmação. Volta a ligar sozinho. */
@@ -114,7 +140,8 @@ export function releTv(room: string, receber: (c: Canal, m: unknown) => void, la
     const minha = await publica(par)
     if (fim) return
     for (const url of SERVIDORES) {
-      const canais = new Map<string, { chave: Promise<CryptoKey>; canal: Canal; entra: ReturnType<typeof fila> }>()
+      const canais = new Map<string, { chave: Promise<CryptoKey>; canal: Canal; entra: ReturnType<typeof fila>; sai: ReturnType<typeof fila> }>()
+      const ritmo = compassado((eu, x) => { const c = canais.get(eu); c?.sai(async () => m.publicar(`${t}/${eu}`, await cifrar(await c.chave, x))) }, 25)
       const m = mqtt(url, `${t}/tv`, e => {
         if (typeof e.id !== 'string' || !/^[0-9a-f]{24}$/.test(e.id)) return
         const eu = e.id
@@ -125,13 +152,12 @@ export function releTv(room: string, receber: (c: Canal, m: unknown) => void, la
             if (canais.size >= 120) { const [velho, v] = canais.entries().next().value!; canais.delete(velho); largar(v.canal) }
             const chave = combinar(par, e.k)
             chave.catch(() => canais.delete(eu))
-            const sai = fila()
             const canal: Canal = {
               get open() { return canais.has(eu) },
-              send: x => sai(async () => responder(await cifrar(await chave, x))),
+              send: x => ritmo.por(eu, x),
               close: () => { canais.delete(eu); responder({ r: 1 }) },
             }
-            c = { chave, canal, entra: fila() }
+            c = { chave, canal, entra: fila(), sai: fila() }
             canais.set(eu, c)
           }
           return responder({ k: minha })
@@ -140,21 +166,23 @@ export function releTv(room: string, receber: (c: Canal, m: unknown) => void, la
         const { chave, canal, entra } = c
         if (e.iv && e.d) entra(async () => receber(canal, await decifrar(await chave, e)))
       }, ok => { if (ok) prontos.add(url); else prontos.delete(url); estado(prontos.size > 0) })
-      fechar.push(m.fechar)
+      fechar.push(() => { ritmo.parar(); m.fechar() })
     }
   })()
   return () => { fim = true; fechar.forEach(f => f()) }
 }
 
-/** Lado do telemóvel: tenta os servidores ao mesmo tempo e entrega cada canal que abrir. */
+/** Lado do telemóvel: tenta o primeiro servidor e, se ele não abrir depressa, também o de reserva. */
 export function releTelemovel(room: string, em: { abriu: (c: Canal) => void; dados: (c: Canal, m: unknown) => void; caiu: (c: Canal) => void }) {
   let fim = false
+  let algum = false
   const fechar: (() => void)[] = []
   void (async () => {
     const [par, t] = await Promise.all([novoPar(), topico(room)])
     const minha = await publica(par)
     if (fim) return
-    for (const url of SERVIDORES) {
+    const abrir = (url: string) => {
+      if (fim || algum) return
       const eu = id()
       let chave: Promise<CryptoKey> | null = null
       let insiste: ReturnType<typeof setInterval> | undefined
@@ -171,6 +199,7 @@ export function releTelemovel(room: string, em: { abriu: (c: Canal) => void; dad
         if (typeof e.k === 'string' && !chave) {
           clearInterval(insiste)
           chave = combinar(par, e.k)
+          algum = true
           return em.abriu(canal)
         }
         const k = chave
@@ -184,6 +213,9 @@ export function releTelemovel(room: string, em: { abriu: (c: Canal) => void; dad
       })
       fechar.push(acabar)
     }
+    abrir(SERVIDORES[0])
+    const reserva = setTimeout(() => SERVIDORES.slice(1).forEach(abrir), RESERVA_MS)
+    fechar.push(() => clearTimeout(reserva))
   })()
   return () => { fim = true; fechar.forEach(f => f()) }
 }

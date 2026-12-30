@@ -13,10 +13,13 @@ import { DueloTelemovel } from '../components/Duelo'
 import { Desafiar, DesafioTelemovel } from '../components/Desafio'
 import { Caixa } from '../components/Caixa'
 import { MandarMissao, MissaoTelemovel, MissoesRecebidas } from '../components/Missao'
+import { TabelaTelemovel } from '../components/Tabela'
 import { RodaTelemovel } from '../components/Roda'
 import { FormPasse, MeuEmoji } from '../components/Emoji'
+import { ConfigTorneio } from '../components/Torneio'
 import { Reagir } from '../components/Reacoes'
-import { ComoApp } from '../components/ComoApp'
+import { BotaoInteiro, ComoApp } from '../components/ComoApp'
+import { useInteiroSozinho } from '../lib/app'
 import { Recado } from '../components/Protecao'
 import { RelogioPequeno } from '../components/Relogio'
 
@@ -41,8 +44,9 @@ function Entrar({ room, pub, entrar, erro }: { room: string; pub: Pub; entrar: (
   )
 }
 
-function Eu({ room, pub, priv, act, entrar, erro }: { room: string; pub: Pub; priv: Priv | null; act: Act; entrar: (n: string) => void; erro: string | null }) {
-  return priv ? <Segredo pub={pub} priv={priv} act={act} /> : <Entrar room={room} pub={pub} entrar={entrar} erro={erro} />
+type Toques = (v: number) => void
+function Eu({ room, pub, priv, act, entrar, erro, toques }: { toques: Toques; room: string; pub: Pub; priv: Priv | null; act: Act; entrar: (n: string) => void; erro: string | null }) {
+  return priv ? <Segredo pub={pub} priv={priv} act={act} toques={toques} /> : <Entrar room={room} pub={pub} entrar={entrar} erro={erro} />
 }
 
 function resumo(g: CardGame) {
@@ -55,7 +59,8 @@ function resumo(g: CardGame) {
   }
 }
 
-function Comandar({ pub, act, priv, peek, espreitar }: { pub: Pub; act: Act; priv: Priv | null; peek: Priv | null; espreitar: (id: string | null) => void }) {
+const DE_TODOS: string[] = ['corda', 'ponte', 'luz']
+function Comandar({ pub, act, priv, peek, espreitar, toques }: { toques: Toques; pub: Pub; act: Act; priv: Priv | null; peek: Priv | null; espreitar: (id: string | null) => void }) {
   const [quem, setQuem] = useState<string | null>(null)
   const g = pub.game
   const escolher = (id: string | null) => { setQuem(id); espreitar(id) }
@@ -67,8 +72,11 @@ function Comandar({ pub, act, priv, peek, espreitar }: { pub: Pub; act: Act; pri
     </ul>
   )
   if (!g) return <Grupo pub={pub} act={act} />
+  if (g.kind === 'torneio' && g.phase === 'preparar') return <ConfigTorneio g={g} act={act} />
+  if (g.kind === 'torneio' && !priv) return <p className="text-lg">O torneio está na TV.</p>
   // quem comanda também joga: vota e responde aqui mesmo, sem trocar de separador
-  if (priv && (g.kind === 'frases' || g.kind === 'conhecer' || g.kind === 'previsoes' || g.kind === 'quiz' || (g.kind === 'card' && g.deck !== 'euNunca') || g.kind === 'premios' || (g.kind === 'impostor' && (g.phase === 'apontar' || g.phase === 'revelado')))) return <Segredo pub={pub} priv={priv} act={act} />
+  if (priv && (g.kind === 'torneio' || g.kind === 'frases' || g.kind === 'conhecer' || g.kind === 'previsoes' || g.kind === 'quiz' || (g.kind === 'card' && g.deck !== 'euNunca') || g.kind === 'premios' || (g.kind === 'impostor' && (g.phase === 'apontar' || g.phase === 'revelado')) || DE_TODOS.includes(g.kind) || (g.kind === 'cavalos' && g.phase !== 'apostas'))) return <Segredo pub={pub} priv={priv} act={act} toques={toques} />
+  if (g.kind === 'corda' || g.kind === 'ponte' || g.kind === 'luz') return <div className="space-y-4"><p className="text-lg">O jogo está na TV. Para também jogares, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
   if (g.kind === 'frases') return <div className="space-y-4"><p className="text-lg">O grupo está a escrever frases. Para também escreveres, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
   if (g.kind === 'previsoes') return <div className="space-y-4"><p className="text-lg">As previsões estão na TV. Para também entrares, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
   if (g.kind === 'conhecer') return <div className="space-y-4"><p className="text-lg">O jogo está na TV. Para também entrares, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
@@ -103,6 +111,7 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
   const { antigo, estado, vista, erro, act: enviar, entrar, espreitar, reagir, toques, comandar, errPasse } = useClient(room, papel)
   const [aba, setAba] = useState<'comando' | 'eu' | 'grupo'>('comando')
   useEcraLigado()
+  useInteiroSozinho()
   const act = (a: Action) => { vibrar(15); enviar(a) }
 
   const aviso = estado === 'ligado' ? null : {
@@ -127,13 +136,16 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
 
   // sem reações enquanto há palavras para escrever, segredos à vista ou uma pergunta a contar
   const g = pub.game
-  const ocupado = !!pub.cena || (g?.kind === 'previsoes' && g.phase === 'escrever') || (!!eu && !!pub.duelo?.quem.includes(eu.id) && pub.duelo.fase !== 'fim') || (g?.kind === 'palavras' && (g.phase === 'escrever' || g.performer?.id === eu?.id)) || (g?.kind === 'impostor' && g.phase === 'ver') || (g?.kind === 'quiz' && g.phase === 'pergunta') || g?.kind === 'frases' || (g?.kind === 'conhecer' && (g.phase === 'escrever' || g.phase === 'pergunta'))
+  const ocupado = !!pub.cena || (!!g && DE_TODOS.includes(g.kind) && 'phase' in g && g.phase !== 'pronto' && g.phase !== 'fim') || (g?.kind === 'previsoes' && g.phase === 'escrever') || (!!eu && !!pub.duelo?.quem.includes(eu.id) && pub.duelo.fase !== 'fim') || (g?.kind === 'palavras' && (g.phase === 'escrever' || g.performer?.id === eu?.id)) || (g?.kind === 'impostor' && g.phase === 'ver') || (g?.kind === 'quiz' && g.phase === 'pergunta') || g?.kind === 'frases' || (g?.kind === 'conhecer' && (g.phase === 'escrever' || g.phase === 'pergunta'))
 
   return (
     <div className="app bg-ameixa"><div className="mx-auto flex h-full max-w-xl flex-col">
       <header className="flex shrink-0 items-center justify-between gap-3 bg-rosa px-4 pt-[max(0.9rem,env(safe-area-inset-top))] pb-3 text-lg">
-        {eu ? <MeuEmoji key={String(comando)} pub={pub} eu={eu} act={act} pedir={temPasse && !comando ? { comandar, erro: errPasse } : null} /> : <span className="truncate font-bold">Sala {room}</span>}
-        {pub.relogio && <span className="shrink-0 rounded-xl bg-ameixa px-3 py-1"><RelogioPequeno /></span>}
+        {eu ? <MeuEmoji key={String(comando)} chama={`${g && 'phase' in g ? g.phase : ''}-${pub.cena?.id ?? pub.duelo?.id ?? pub.desafio?.id ?? ''}`} pontos={priv?.pontos ?? 0} pub={pub} eu={eu} act={act} pedir={temPasse && !comando ? { comandar, erro: errPasse } : null} /> : <span className="truncate font-bold">Sala {room}</span>}
+        <div className="flex shrink-0 items-center gap-2">
+          {pub.relogio && <span className="rounded-xl bg-ameixa px-3 py-1"><RelogioPequeno /></span>}
+          <BotaoInteiro room={room} />
+        </div>
       </header>
       {aviso && <p role="status" className="bg-rubi px-4 py-2 font-semibold text-ameixa">{aviso}</p>}
       {comando && (
@@ -145,19 +157,20 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
         </nav>
       )}
       <Meio marca={`${aba}-${g && 'phase' in g ? g.phase : ''}-${pub.cena?.id ?? pub.duelo?.id ?? pub.desafio?.id ?? ''}`}>
+        {eu && pub.fora.includes(eu.id) && <div role="status" className="mb-5 space-y-3 rounded-3xl bg-ciano p-4 text-ameixa"><p className="text-lg font-semibold">Estás de fora. Ninguém te chama para duelos nem espera pelo teu voto.</p><button className="btn btn-amarelo min-h-14 w-full text-lg" onClick={() => act({ type: 'player.fora', playerId: eu.id, fora: false })}>Já voltei</button></div>}
         {priv && eu && !pub.cena && !pub.duelo && !pub.desafio && !ocupado && (!comando || aba !== 'grupo') && <MissoesRecebidas pub={pub} priv={priv} act={act} />}
-        {pub.cena && priv ? (pub.cena.kind === 'roda' ? <RodaTelemovel key={`${pub.cena.id}-${pub.cena.fase}`} pub={pub} r={pub.cena} id={priv.id} act={act} /> : <MissaoTelemovel key={`${pub.cena.id}-${pub.cena.fase}`} pub={pub} c={pub.cena} priv={priv} act={act} />)
-          : pub.cena && aba === 'comando' && comando ? <p className="text-lg">{pub.cena.kind === 'roda' ? 'A roda dos castigos está na TV.' : 'Há uma missão secreta na TV.'}</p>
+        {pub.cena && priv ? (pub.cena.kind === 'tabela' ? <TabelaTelemovel pub={pub} t={pub.cena} priv={priv} /> : pub.cena.kind === 'roda' ? <RodaTelemovel key={`${pub.cena.id}-${pub.cena.fase}`} pub={pub} r={pub.cena} id={priv.id} act={act} /> : <MissaoTelemovel key={`${pub.cena.id}-${pub.cena.fase}`} pub={pub} c={pub.cena} priv={priv} act={act} />)
+          : pub.cena && aba === 'comando' && comando ? <p className="text-lg">{pub.cena.kind === 'tabela' ? 'A classificação geral está na TV.' : pub.cena.kind === 'roda' ? 'A roda dos castigos está na TV.' : 'Há uma missão secreta na TV.'}</p>
           : pub.desafio && priv ? <DesafioTelemovel key={`${pub.desafio.id}-${pub.desafio.fase}`} pub={pub} d={pub.desafio} priv={priv} act={act} />
           : pub.desafio && aba === 'comando' && comando ? <p className="text-lg">Há um desafio na TV.</p>
-          : pub.duelo && priv ? <DueloTelemovel key={`${pub.duelo.id}-${pub.duelo.fase}`} pub={pub} d={pub.duelo} priv={priv} act={act} toques={toques} />
+          : pub.duelo && priv ? <DueloTelemovel key={`${pub.duelo.id}-${pub.duelo.fase === 'contagem' ? 'jogo' : pub.duelo.fase}`} pub={pub} d={pub.duelo} priv={priv} act={act} toques={toques} />
           : pub.duelo && aba === 'comando' && comando ? <p className="text-lg">Há um duelo na TV.</p>
-          : !comando || aba === 'eu' ? <Eu room={room} pub={pub} priv={priv} act={act} entrar={entrar} erro={erro} />
+          : !comando || aba === 'eu' ? <Eu room={room} pub={pub} priv={priv} act={act} entrar={entrar} erro={erro} toques={toques} />
           : aba === 'grupo' ? <div className="space-y-7"><Grupo pub={pub} act={act} /><Opcoes pub={pub} act={act} /><ApagarTudo act={act} /></div>
-          : <div className="space-y-5">{chamada && <button className="btn min-h-16 w-full border-4 border-ciano text-lg" onClick={() => setAba('eu')}>Falta a tua parte neste jogo</button>}<Comandar pub={pub} act={act} priv={priv} peek={peek} espreitar={espreitar} /></div>}
+          : <div className="space-y-5">{chamada && <button className="btn min-h-16 w-full border-4 border-ciano text-lg" onClick={() => setAba('eu')}>Falta a tua parte neste jogo</button>}<Comandar pub={pub} act={act} priv={priv} peek={peek} espreitar={espreitar} toques={toques} /></div>}
       </Meio>
       {priv && eu && (() => {
-        const pode = !ocupado && !pub.duelo && !pub.desafio && (!comando || aba !== 'grupo')
+        const pode = !ocupado && !(g?.kind === 'cavalos' && g.phase === 'corrida') && !pub.duelo && !pub.desafio && (!comando || aba !== 'grupo')
         return <div className={`barra grid shrink-0 auto-cols-fr grid-flow-col items-center gap-2 px-4 ${pode ? 'pt-2 pb-3' : ''}`}><Desafiar pub={pub} priv={priv} act={act} pode={pode} />{pode && <MandarMissao pub={pub} priv={priv} act={act} />}</div>
       })()}
       {eu && !ocupado && (!comando || aba === 'eu') && <Reagir reagir={reagir} />}

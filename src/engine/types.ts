@@ -1,10 +1,12 @@
+import type { Aspeto } from './aspeto'
+
 export type Suit = 0 | 1 | 2 | 3
 export type Nivel = 'leve' | 'atrevido' | 'semFiltro'
 export type CardDeck = 'euNunca' | 'istoOuAquilo' | 'maisProvavel' | 'facto'
 export type DeckId = CardDeck | 'impostor' | 'quiz'
-export type GameId = CardDeck | 'cavalos' | 'quiz' | 'conhecer' | 'palavras' | 'impostor' | 'surpresa'
+export type GameId = CardDeck | 'cavalos' | 'corda' | 'ponte' | 'luz' | 'quiz' | 'conhecer' | 'palavras' | 'impostor' | 'surpresa' | 'torneio'
 
-export interface Player { id: string; name: string; avatar: string }
+export interface Player { id: string; name: string; avatar: string; /** o boneco dos jogos em 3D, se já o escolheu */ aspeto?: Aspeto }
 /** endsAt está na hora do PC; quando em pausa é null e conta "left". */
 export interface Timer { total: number; endsAt: number | null; left: number }
 
@@ -32,6 +34,23 @@ export interface Bet { suit: Suit; sips: number }
 export interface RaceGame {
   kind: 'cavalos'; phase: 'apostas' | 'corrida' | 'fim'; bets: Record<string, Bet>
   pos: number[]; deck: Suit[]; last: Suit | null; side: Suit[]; flipped: number; back: Suit | null; winner: Suit | null
+  /** toques já contados de cada um, a força de cada cavalo desde o último empurrão e o empurrão mais recente */
+  visto?: Record<string, number>; forca?: number[]; impulso?: { suit: Suit; n: number } | null
+}
+/** Dois lados sorteados só para esta ronda. pos vai de -1 (ganha o primeiro) a 1 (ganha o segundo). */
+export interface CordaGame {
+  kind: 'corda'; phase: 'pronto' | 'contagem' | 'jogo' | 'fim'; ids: string[]; lados: [string[], string[]]
+  pos: number; forca: [number, number]; pontos: Record<string, number>; visto: Record<string, number>; vencedor: 0 | 1 | null
+}
+/** Em cada passo escolhe-se um vidro, 0 ou 1. Os que já caíram também escolhem, para dar azar aos outros. */
+export interface PonteGame {
+  kind: 'ponte'; phase: 'pronto' | 'escolha' | 'salto' | 'fim'; ids: string[]; n: number; vivos: string[]
+  caidos: { id: string; n: number }[]; escolhas: Record<string, 0 | 1>; parte: 0 | 1 | null; aguentou: boolean
+}
+/** n conta as luzes: ímpar é verde, par é vermelha. resta são os passos até mudar. */
+export interface LuzGame {
+  kind: 'luz'; phase: 'pronto' | 'contagem' | 'jogo' | 'fim'; ids: string[]; pos: Record<string, number>; visto: Record<string, number>
+  luz: 'verde' | 'vermelha'; n: number; resta: number; apanhados: Record<string, number>; quedas: Record<string, number>; chegada: string[]; bebem: string[]
 }
 /** ids está pela ordem em que cada um explica. */
 export interface Grupo { ids: string[]; turn: number; round: number; total: number }
@@ -48,8 +67,13 @@ export interface ImpostorGame {
   votes: Record<string, string[]>
 }
 /** O que se vai contando de cada pessoa ao longo da noite. */
-export interface Conta { alvo: number; quiz: number; cavalos: number; treta: number; minoria: number; escapou: number; faro: number; duelos: number; /** vezes em que foi quem melhor conhecia alguém */ conhece?: number }
-export type TipoDuelo = 'toques' | 'reflexos' | 'relogio'
+export interface Conta { alvo: number; quiz: number; cavalos: number; treta: number; minoria: number; escapou: number; faro: number; duelos: number; /** vezes em que foi quem melhor conhecia alguém */ conhece?: number; torneios?: number }
+export type TipoDuelo = 'toques' | 'reflexos' | 'relogio' | 'penaltis' | 'shot' | 'braco' | 'torre' | 'setas' | 'rolha'
+/** Remates alternados: os dois escolhem um lado em segredo (0, 1, 2, como se vê na TV). */
+export interface Penaltis {
+  n: number; fase: 'escolha' | 'remate'; escolhas: Record<string, number>; golos: [number, number]
+  lances: { quem: 0 | 1; r: number; d: number; golo: boolean }[]
+}
 /** Interrompe o jogo que estiver a decorrer, que fica guardado por baixo. */
 export interface Duelo {
   id: number; fase: 'apostas' | 'anuncio' | 'contagem' | 'jogo' | 'fim'; tipo: TipoDuelo; quem: string[]; prontos: string[]
@@ -58,6 +82,13 @@ export interface Duelo {
   /** toques, ou milissegundos; -1 é falsa partida */
   valores: Record<string, number>
   vencedor: string | null; espera: number; penalti: number
+  /** nos minijogos com várias jogadas, o que cada um já fez */
+  jogadas: Record<string, number[]>
+  pen?: Penaltis
+  /** já jogaram os dois: é só dar tempo à TV de mostrar a última jogada */
+  fechado?: boolean
+  /** quando nasce de um desafio: quem o lançou e o que paga quem perder, em vez da roda */
+  autor?: string; preco?: string; recusou?: boolean
 }
 /** Escrito por alguém no telemóvel: o quê, a quem e o que paga quem perder. */
 export interface Desafio {
@@ -66,24 +97,34 @@ export interface Desafio {
   ganha: string[]; paga: string[]; recusou: boolean
   /** “Quais são as hipóteses?”: o desafiado escolhe o limite, os dois escolhem um número e, se forem iguais, tem de o fazer. */
   hip?: { limite: number | null; nums: Record<string, number> }
+  /** desafio para um minijogo: quando chega a vez dele, passa a duelo */
+  mini?: TipoDuelo
 }
 /** Aparece na TV por cima do jogo; quem tem de girar é uma só pessoa. */
 export interface Roda { kind: 'roda'; id: number; quem: string; fase: 'espera' | 'gira' | 'fim'; fatia: number; /** escolhe o desafio, se calhar essa fatia */ sorte: number }
 /** Enviada em segredo de um telemóvel para outro. ate é o fim do prazo. */
-export interface Missao { id: number; autor: string; alvo: string; texto: string; ate: number; fase: 'ativa' | 'feita' | 'recusada' }
+export interface Missao { id: number; autor: string; alvo: string; texto: string; ate: number; fase: 'ativa' | 'feita' | 'recusada'; /** a dois: quem a cumpre com o alvo */ par?: string; /** 5 minutos em vez de 20 */ relampago?: boolean; /** escolhida pela TV: não tem autor */ agente?: boolean }
 export interface CenaMissao {
   kind: 'missao'; id: number; autor: string; alvo: string; texto: string
-  fase: 'reparou' | 'dizer' | 'fim'; respostas: Record<string, 0 | 1>
-  fim: 'ganhou' | 'apanhado' | 'recusou' | 'expirou' | null; /** quem descobriu */ por: string | null
+  fase: 'reparou' | 'dizer' | 'escolher' | 'fim'; respostas: Record<string, 0 | 1>
+  fim: 'ganhou' | 'apanhado' | 'recusou' | 'expirou' | 'falsa' | null; /** quem descobriu, ou quem acusou */ por: string | null
+  par?: string; relampago?: boolean; agente?: boolean
+  /** nas missões da TV: quatro hipóteses e o que cada um escolheu */
+  opcoes?: string[]; escolhas?: Record<string, number>
+  /** veio de uma acusação; se falhar, a missão original continua */
+  acusacao?: boolean; original?: Missao
 }
-export type Cena = Roda | CenaMissao
+export interface LinhaTabela { id: string; pontos: number; lugar: number; /** o lugar da última vez que se mostrou */ antes: number | null }
+/** A classificação geral, por cima do jogo e só nas pausas. */
+export interface Tabela { kind: 'tabela'; id: number; fase: 'mostra'; linhas: LinhaTabela[] }
+export type Cena = Roda | CenaMissao | Tabela
 export interface Previsao { id: number; autor: string; sobre: string; texto: string }
 /** volta é o jogo de cartas interrompido, para retomar no fim. */
 export interface PrevisoesGame {
   kind: 'previsoes'; phase: 'aviso' | 'escrever' | 'guardadas' | 'ler' | 'quem' | 'fim'
   atual: number | null; n: number; votos: Record<string, string>; volta: CardGame | null
 }
-export interface Premio { nome: string; quem: string[]; porque: string }
+export interface Premio { nome: string; quem: string[]; porque: string; /** no último: quem ficou em primeiro, segundo e terceiro */ podio?: string[][] }
 /** n é o número de prémios já entregues; um a mais mostra a lista toda. */
 export interface PremiosGame { kind: 'premios'; lista: Premio[]; n: number }
 /** Antes da primeira carta, todos escrevem frases ao mesmo tempo. */
@@ -98,7 +139,20 @@ export interface ConhecerGame {
   ronda: Record<string, number>; acertos: Record<string, number>
   pontos: Record<string, number>; feitas: Record<string, number>
 }
-export type Game = CardGame | ConhecerGame | FrasesGame | QuizGame | RaceGame | WordsGame | ImpostorGame | PremiosGame | PrevisoesGame
+export type Game = TorneioGame | CordaGame | PonteGame | LuzGame | CardGame | ConhecerGame | FrasesGame | QuizGame | RaceGame | WordsGame | ImpostorGame | PremiosGame | PrevisoesGame
+
+export type TipoTorneio = 'rapidos' | 'todos'
+/** Vários jogos seguidos; ganha quem chegar primeiro às vitórias combinadas, sozinho à frente. */
+export interface Torneio {
+  alvo: number; tipo: TipoTorneio; vitorias: Record<string, number>
+  /** já jogados nesta volta, o seguinte e quantos já se fizeram */
+  feitos: GameId[]; proximo: GameId; n: number
+  /** o último jogo e quem o ganhou */
+  ultimo: { jogo: GameId; ganhou: string[] } | null
+  /** o jogo que está na TV conta para o torneio */
+  aDecorrer: boolean
+}
+export interface TorneioGame { kind: 'torneio'; phase: 'preparar' | 'placar' | 'fim'; alvo: number; tipo: TipoTorneio }
 
 export interface State {
   screen: 'lobby' | 'menu' | 'game'
@@ -107,17 +161,29 @@ export interface State {
   som: boolean
   relogio: boolean
   nivel: Nivel | 'tudo'
-  used: Partial<Record<DeckId, number[]>>
+  used: Partial<Record<DeckId | 'conhecer' | 'missoes', number[]>>
   vote: GameId[] | null
   timer: Timer | null
   game: Game | null
   contas: Record<string, Conta>
+  /** classificação geral, e em quantos duelos e desafios já entrou cada pessoa */
+  pontos: Record<string, number>
+  contados: Record<string, number>
+  /** os lugares da última vez que a classificação se mostrou, e a partir de quando se volta a mostrar */
+  lugares: Record<string, number>
+  proxTabela: number
   duelo: Duelo | null
   desafio: Desafio | null
   /** roda ou missão que está agora na TV */
   cena: Cena | null
   rodas: boolean
   missoes: Missao[]
+  /** à espera de uma pausa, e a partir de quando cada pessoa pode voltar a acusar */
+  acusacoes: { por: string; alvo: string }[]
+  acusou: Record<string, number>
+  /** agente secreto: quantas vezes calhou a cada pessoa e a partir de quando pode sair outro */
+  agentes: Record<string, number>
+  proxAgente: number
   previsoes: Previsao[]
   previsoesFeitas: boolean
   /** a partir de quando pode voltar a aparecer o aviso */
@@ -128,6 +194,14 @@ export interface State {
   caixa: Frase[]
   /** a partir de quando cada pessoa pode voltar a desafiar */
   descanso: Record<string, number>
+  /** a partir de quando pode aparecer outro desafio ou duelo, seja de quem for, e quantos já teve cada pessoa */
+  proxDesafio: number
+  lancados: Record<string, number>
+  /** saíram por um bocado: ninguém os chama nem espera por eles */
+  fora: string[]
+  /** 0 desligada, 1 baixinha, 2 normal */
+  musica: 0 | 1 | 2
+  torneio: Torneio | null
   /** duelos surpresa ligados, e a hora a partir da qual pode sair o próximo */
   duelos: boolean
   proxDuelo: number
@@ -140,7 +214,12 @@ export interface State {
 export type Action =
   | { type: 'player.add'; name: string }
   | { type: 'player.avatar'; playerId: string; avatar: string }
+  | { type: 'player.aspeto'; playerId: string; aspeto: Aspeto }
   | { type: 'player.remove'; id: string }
+  | { type: 'player.fora'; playerId: string; fora: boolean }
+  | { type: 'musica'; v: 0 | 1 | 2 }
+  | { type: 'torneio.config'; alvo: number; tipo: TipoTorneio }
+  | { type: 'torneio.sair' }
   /** apaga pessoas, pontos e frases; as opções ficam */
   | { type: 'zerar' }
   | { type: 'set'; key: 'seco' | 'som' | 'relogio' | 'duelos' | 'desafiar' | 'rodas'; value: boolean }
@@ -161,7 +240,14 @@ export type Action =
   /** acabar já, com a classificação até aqui */
   | { type: 'ficha.acabar' }
   | { type: 'bet'; playerId: string; bet: Bet | null }
-  | { type: 'race.step' }
+  /** v são os toques de cada telemóvel até agora; só a própria TV manda estas duas */
+  | { type: 'race.step'; v?: Record<string, number> }
+  | { type: 'grupo.passo'; v: Record<string, number> }
+  | { type: 'ponte.escolher'; playerId: string; v: 0 | 1 }
+  /** tocou na luz vermelha número n, quando já ia em v toques */
+  | { type: 'luz.apanhado'; playerId: string; n: number; v: number }
+  /** quem comanda chama já o próximo desafio da fila */
+  | { type: 'desafio.chamar' }
   | { type: 'words.submit'; playerId: string; words: string[] }
   | { type: 'words.config'; porPessoa: number; tamanho: number }
   | { type: 'groups.shuffle' }
@@ -169,22 +255,25 @@ export type Action =
   | { type: 'imp.seen'; playerId: string }
   | { type: 'imp.vote'; playerId: string; to: string }
   | { type: 'premios' }
+  | { type: 'tabela' }
   | { type: 'duelo' }
   | { type: 'duelo.aposta'; playerId: string; em: string }
   | { type: 'roda' }
   | { type: 'roda.girar'; playerId: string }
   | { type: 'cena.sair' }
-  | { type: 'missao.nova'; playerId: string; alvo: string; texto: string }
+  | { type: 'missao.nova'; playerId: string; alvo: string; texto: string; par?: string; relampago?: boolean }
   | { type: 'missao.feita' | 'missao.recusar' | 'missao.tirar'; playerId: string; id: number }
   | { type: 'missao.reparei'; playerId: string; v: 0 | 1 }
   /** quem mandou a missão diz quem acertou; quem comanda pode decidir por ele */
+  | { type: 'missao.acusar'; playerId: string; alvo: string }
+  | { type: 'missao.escolher'; playerId: string; o: number }
   | { type: 'missao.julgar'; playerId: string; quem: string | null }
   | { type: 'missao.decidir'; v: 0 | 1 }
   | { type: 'previsoes' }
   | { type: 'previsao.nova'; playerId: string; sobre: string; texto: string }
   | { type: 'previsao.tirar'; playerId: string; id: number }
   | { type: 'previsao.votar'; playerId: string; em: string }
-  | { type: 'desafio.novo'; playerId: string; texto: string; quem: string[]; preco: string; hip?: boolean }
+  | { type: 'desafio.novo'; playerId: string; texto: string; quem: string[]; preco: string; hip?: boolean; mini?: TipoDuelo }
   | { type: 'desafio.limite' | 'desafio.numero'; playerId: string; n: number }
   | { type: 'frase.nova'; playerId: string; deck: DeckCaixa; texto: string }
   | { type: 'frase.tirar'; playerId: string; id: number }
@@ -195,4 +284,6 @@ export type Action =
   | { type: 'desafio.sair' }
   | { type: 'duelo.sair' }
   | { type: 'duelo.pronto'; playerId: string }
+  | { type: 'duelo.recusar'; playerId: string }
+  | { type: 'duelo.jogada'; playerId: string; v: number }
   | { type: 'duelo.valor'; playerId: string; v: number }

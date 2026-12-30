@@ -5,8 +5,10 @@ import {
 import { jogos, regra, rondas } from '../lib/jogos'
 import { Cavalos } from './Corrida'
 import { FrasesTv } from './Caixa'
+import { GrupoTv } from './GrupoJogo'
 import { ConhecerTv } from './Conhecer'
 import { QuizTv } from './Quiz'
+import { TorneioTv } from './Torneio'
 import { PremiosTv } from './Premios'
 import { PrevisoesTv } from './Previsoes'
 import { FactoTv, ImpostorVotos, IstoTv, JaVotaram, ProvavelTv } from './Votos'
@@ -69,14 +71,14 @@ function Palavras({ pub, g, room, act }: { pub: Pub; g: G<'palavras'>; room: str
   const pessoa = (id: string) => pub.players.find(p => p.id === id)
   const colegas = g.groups[g.at]?.ids.filter(id => id !== g.performer?.id).map(id => pessoa(id)?.name).filter(Boolean).join(', ')
   if (g.phase === 'escrever') {
-    const faltam = pub.players.filter(p => !g.submitted.includes(p.id))
+    const faltam = pub.players.filter(p => !g.submitted.includes(p.id) && !pub.fora.includes(p.id))
     return (
       <div className="grid items-center gap-[4vw] md:grid-cols-[1fr_auto]">
         <Centro>
           <h2 className="frase-m">Lê o código e escreve {g.porPessoa === 1 ? '1 palavra' : `${g.porPessoa} palavras`}</h2>
           <p className="tv-texto max-w-[52ch]">Entra com o teu nome no telemóvel. Jogamos três rondas com as mesmas palavras: descrição, mímica e uma só palavra.</p>
           <div className="painel tv-mini px-6 py-5"><ConfigPalavras pub={pub} g={g} act={act} /></div>
-          <p className="tv-texto"><strong className="text-amarelo">{g.submitted.length} de {pub.players.length} prontos, {g.escritas === 1 ? '1 palavra' : `${g.escritas} palavras`}.</strong>{faltam.length > 0 && ` ${faltam.length === 1 ? 'Falta' : 'Faltam'}: ${faltam.map(p => p.name).join(', ')}`}</p>
+          <p className="tv-texto"><strong className="text-amarelo">{g.submitted.length} de {faltam.length + g.submitted.length} prontos, {g.escritas === 1 ? '1 palavra' : `${g.escritas} palavras`}.</strong>{faltam.length > 0 && ` ${faltam.length === 1 ? 'Falta' : 'Faltam'}: ${faltam.map(p => p.name).join(', ')}`}</p>
         </Centro>
         <Qr room={room} papel="jogador" className="w-[min(50vh,80vw)]" />
       </div>
@@ -188,11 +190,13 @@ export function JogoTv({ pub, act, room }: { pub: Pub; act: Act; room: string })
   if (!g) return null
   if (g.kind === 'card') return <Carta pub={pub} g={g} act={act} />
   if (g.kind === 'frases') return <FrasesTv pub={pub} g={g} room={room} />
+  if (g.kind === 'corda' || g.kind === 'ponte' || g.kind === 'luz') return <GrupoTv key={g.kind} pub={pub} g={g} />
   if (g.kind === 'conhecer') return <ConhecerTv pub={pub} g={g} room={room} />
   if (g.kind === 'quiz') return <QuizTv pub={pub} g={g} room={room} />
   if (g.kind === 'cavalos') return <Cavalos pub={pub} g={g} act={act} />
   if (g.kind === 'palavras') return <Palavras pub={pub} g={g} room={room} act={act} />
   if (g.kind === 'previsoes') return <PrevisoesTv pub={pub} g={g} room={room} />
+  if (g.kind === 'torneio') return <TorneioTv pub={pub} g={g} act={act} />
   if (g.kind === 'premios') return <PremiosTv pub={pub} g={g} />
   return <Impostor pub={pub} g={g} room={room} />
 }

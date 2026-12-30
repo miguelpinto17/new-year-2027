@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DESCANSO_MS } from './desafio'
+import { DESCANSO_MS, INTERVALO_MS } from './desafio'
 import { initial, reduce } from './reducer'
 import type { Action, State } from './types'
 import { privateView, publicView } from './views'
@@ -43,9 +43,9 @@ describe('desafios do grupo', () => {
     m.lanca(0, [1]); m.go({ type: 'desafio.decidir', v: 0 })
     expect(m.s.desafio).toMatchObject({ ganha: [m.ids[1]], paga: [m.ids[0]] })
     m.go({ type: 'next' })
-    m.lanca(2, [3]); m.go({ type: 'desafio.recusar', playerId: m.ids[3] })
+    m.passa(INTERVALO_MS); m.lanca(2, [3]); m.go({ type: 'desafio.recusar', playerId: m.ids[3] })
     expect(m.s.desafio).toMatchObject({ fase: 'fim', recusou: true, paga: [m.ids[3]] })
-    m.go({ type: 'next' })
+    m.go({ type: 'next' }); m.passa(INTERVALO_MS)
     m.lanca(4, [5, 1]); m.go({ type: 'desafio.recusar', playerId: m.ids[5] })
     expect(m.s.desafio).toMatchObject({ ganha: [m.ids[1]], paga: [m.ids[5]] })
   })
@@ -60,11 +60,32 @@ describe('desafios do grupo', () => {
     m.go({ type: 'desafio.sair' })
     expect(m.s.desafio).toBeNull()
     m.go({ type: 'start', id: 'euNunca' }); m.go({ type: 'next' })
+    // o grupo joga cinco minutos ao resto antes do seguinte
+    expect(m.s.desafio).toBeNull()
+    expect(privateView(m.s, m.ids[3], 1000).naFila).toBe(INTERVALO_MS)
+    m.passa(INTERVALO_MS); m.go({ type: 'next' })
     expect(m.s.desafio!.autor).toBe(m.ids[3])
+  })
+  it('passa à frente quem lançou menos, e quem comanda pode chamar já o próximo', () => {
+    const m = mesa()
+    m.lanca(0, [1]); m.go({ type: 'desafio.sair' }); m.passa(DESCANSO_MS)
+    m.go({ type: 'start', id: 'quiz' }); m.go({ type: 'next' })
+    m.lanca(0, [1]); m.lanca(2, [1]); m.lanca(3, [1])
+    m.go({ type: 'desafio.chamar' })
+    expect(m.s.desafio).toBeNull()
+    expect(publicView(m.s).chamavel).toBe(false)
+    m.go({ type: 'go', screen: 'menu' })
+    expect(m.s.desafio!.autor).toBe(m.ids[2])
+    m.go({ type: 'desafio.sair' })
+    expect(publicView(m.s).chamavel).toBe(true)
+    m.go({ type: 'desafio.chamar' })
+    expect(m.s.desafio!.autor).toBe(m.ids[3])
+    m.go({ type: 'desafio.sair' })
+    expect(privateView(m.s, m.ids[0], 1000 + DESCANSO_MS).naFila).toBe(INTERVALO_MS)
   })
   it('recusa pedidos inválidos, repetidos e perto da meia-noite', () => {
     const m = mesa()
-    m.lanca(0, [0]); m.lanca(0, []); m.lanca(0, [1, 2, 3]); m.lanca(0, [1], '   ')
+    m.lanca(0, [0]); m.lanca(0, [0, 1]); m.lanca(0, []); m.lanca(0, [1, 2, 3]); m.lanca(0, [1], '   ')
     expect(m.s.desafio).toBeNull()
     m.lanca(0, [1], 'x'.repeat(300))
     expect(m.s.desafio!.texto).toHaveLength(90)

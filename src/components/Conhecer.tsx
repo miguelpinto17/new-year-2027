@@ -115,7 +115,7 @@ export function ConhecerTv({ pub, g, room }: { pub: Pub; g: PubConhecer; room: s
             })}
           </ol>}
       {!fim && <Temporizador pub={pub} className="tv-texto w-full" />}
-      {g.phase === 'pergunta' && <p className="tv-texto"><strong className="text-amarelo">{g.answered.length} de {pub.online.filter(id => id !== alvo.id).length || pub.players.length - 1}</strong> já responderam</p>}
+      {g.phase === 'pergunta' && <p className="tv-texto"><strong className="text-amarelo">{g.answered.length} de {Math.max(g.answered.length, pub.online.filter(id => id !== alvo.id && !pub.fora.includes(id)).length || pub.players.length - 1)}</strong> já responderam</p>}
       {fim && (
         <ol className="painel tv-texto grid grid-cols-5 gap-[1vw] px-[1.4vw] py-[1.2vh]" aria-label={"Os cinco primeiros desta ronda"}>
           {daRonda(pub, g).slice(0, 5).map(({ p, v, lugar }) => (

@@ -1,5 +1,8 @@
 import { melhores } from './conhecer'
 import { factoCartas } from './decks'
+import { podioDe } from './podio'
+import { linhas } from './pontos'
+import { campeao } from './torneio'
 import type { Conta, Premio, State } from './types'
 
 const zero: Conta = { alvo: 0, quiz: 0, cavalos: 0, treta: 0, minoria: 0, escapou: 0, faro: 0, duelos: 0 }
@@ -14,6 +17,8 @@ export function apanhados(votes: Record<string, string[]>, quantos: number): str
 
 /** Vai tomando nota do que acontece nos jogos, uma vez por carta, pergunta ou ronda, para os prémios da noite. */
 export function anotar(antes: State, s: State): State {
+  const t = s.game?.kind === 'torneio' && s.game.phase === 'fim' && antes.game?.kind !== 'torneio' && s.torneio ? campeao(s.torneio) : null
+  if (t) return { ...s, contas: { ...s.contas, [t]: { ...zero, ...s.contas[t], torneios: (s.contas[t]?.torneios ?? 0) + 1 } } }
   const d = s.duelo
   if (d?.vencedor && d.fase === 'fim' && antes.duelo?.fase !== 'fim')
     return { ...s, contas: { ...s.contas, [d.vencedor]: { ...zero, ...s.contas[d.vencedor], duelos: (s.contas[d.vencedor]?.duelos ?? 0) + 1 } } }
@@ -62,16 +67,27 @@ const PREMIOS: { nome: string; campo: keyof Conta; pior?: boolean; porque: (n: n
   { nome: 'Prémio Mais Valia Estar Calado', campo: 'quiz', pior: true, porque: n => `${n} pontos no quiz`.replace('-', '−') },
   { nome: 'Prémio Enciclopédia', campo: 'quiz', porque: n => `${n} pontos no quiz` },
   { nome: 'Prémio Melhor Amigo', campo: 'conhece', porque: n => (n === 1 ? '1 ronda ganha no Quem Me Conhece' : `${n} rondas ganhas no Quem Me Conhece`) },
+  { nome: 'Prémio Campeão do Torneio', campo: 'torneios', porque: n => (n === 1 ? '1 torneio ganho' : `${n} torneios ganhos`) },
   { nome: 'Prémio Inimigo Público', campo: 'alvo', porque: n => (n === 1 ? '1 voto no Mais Provável' : `${n} votos no Mais Provável`) },
 ]
 
+/** O último a entregar: quem tem mais pontos na classificação geral. */
+function vencedor(s: State): Premio[] {
+  const l = linhas(s)
+  if (!l[0]?.pontos) return []
+  const nome = (id: string) => s.players.find(p => p.id === id)!.name
+  const quem = l.filter(x => x.lugar === 1).map(x => x.id)
+  const resto = l.slice(quem.length, 3).filter(x => x.pontos).map(x => `${nome(x.id)} (${x.pontos})`)
+  return [{ nome: 'Vencedor da Noite', quem, podio: podioDe(l.map(x => ({ id: x.id, n: x.pontos }))), porque: `${l[0].pontos} pontos na classificação geral${resto.length ? `. Logo a seguir: ${resto.join(' e ')}` : ''}` }]
+}
+
 /** Só há prémio quando alguém se destaca: com mais de três empatados, fica por entregar. */
 export function premiosDaNoite(s: State): Premio[] {
-  return PREMIOS.flatMap(({ nome, campo, pior, porque }) => {
+  return [...PREMIOS.flatMap(({ nome, campo, pior, porque }) => {
     const lista = s.players.map(p => ({ id: p.id, n: s.contas[p.id]?.[campo] ?? 0 })).filter(x => (pior ? x.n < 0 : x.n > 0))
     if (!lista.length) return []
     const melhor = (pior ? Math.min : Math.max)(...lista.map(x => x.n))
     const quem = lista.filter(x => x.n === melhor).map(x => x.id)
     return quem.length > 3 ? [] : [{ nome, quem, porque: porque(melhor) }]
-  })
+  }), ...vencedor(s)]
 }

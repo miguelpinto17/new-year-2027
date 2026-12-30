@@ -40,7 +40,7 @@
   @media (hover: hover) { .btn:hover:not(:disabled) { background: #742098; } }
   .btn:active:not(:disabled) { transform: translateY(2px); }
   /* telemóvel: cabeçalho e botões fixos, só o meio desliza */
-  .app { position: fixed; inset: 0; height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .app { position: fixed; inset: 0; height: var(--alto, 100dvh); overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .app :is(input, textarea) { user-select: text; -webkit-user-select: text; }
   .app button:active:not(:disabled) { filter: brightness(1.15); }
   .btn-amarelo, .btn-amarelo:hover:not(:disabled) { background: var(--color-amarelo); color: var(--color-ameixa); font-weight: 700; }
@@ -133,3 +133,9 @@
 /* roda dos castigos: trava devagar, dentro dos 6 s que a TV espera */
 .roda-disco { transition: transform 5.2s cubic-bezier(0.12, 0.7, 0.1, 1); }
 @media (prefers-reduced-motion: reduce) { .roda-disco { transition: none; } }
+
+/* minijogos: o dedo joga, não seleciona texto nem desliza a página */
+.janela, .janela * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.entrada { animation: entrada 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); box-shadow: 0 0 0 5px var(--color-amarelo); }
+.entrada-dir { --de: 110%; }
+@keyframes entrada { from { transform: translateX(var(--de, -110%)); } }

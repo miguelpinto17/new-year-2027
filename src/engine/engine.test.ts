@@ -16,7 +16,7 @@ function mesa(n: number, seed = 1) {
   const rand = rng(seed)
   let now = 1000
   let s: State = initial()
-  const go = (a: Action) => (s = reduce(s, a, { now, rand }))
+  const go = (a: Action) => (s = reduce(s, a, { now, rand, ligados: s.players.map(p => p.id) }))
   for (let i = 0; i < n; i++) go({ type: 'player.add', name: `Pessoa ${i}` })
   return { get s() { return s }, go, espera: (ms: number) => { now += ms }, get now() { return now } }
 }

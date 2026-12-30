@@ -1,5 +1,6 @@
 import { goles } from '../engine/decks'
 import { ABRE_MS } from '../engine/previsoes'
+import { jogoAcabou } from '../engine/torneio'
 import { paused } from '../engine/reducer'
 import type { Action, CardDeck, GameId } from '../engine/types'
 import type { Pub } from '../engine/views'
@@ -8,7 +9,10 @@ import { faltaParaMeiaNoite } from './util'
 export const jogos: Record<GameId, { nome: string; desc: string; tempo: string; cor: string; telemoveis?: boolean }> = {
   euNunca: { nome: 'Eu Nunca', desc: 'Quem já o fez bebe', tempo: 'à vontade', cor: '#ff5fae' },
   cavalos: { nome: 'Corrida de Cavalos', desc: 'Escolhe o teu cavalo e grita', tempo: '5 min', cor: '#ff6f52', telemoveis: true },
-  istoOuAquilo: { nome: 'Isto ou Aquilo', desc: 'Escolhe um lado. A minoria bebe', tempo: 'à vontade', cor: '#ff9a1f', telemoveis: true },
+  corda: { nome: 'Puxar a Corda', desc: 'Dois lados à sorte, um só ritmo', tempo: '1 min', cor: '#ff7d3c', telemoveis: true },
+  ponte: { nome: 'Ponte de Vidro', desc: 'Esquerda ou direita? Um parte-se', tempo: '2 min', cor: '#ff8a2c', telemoveis: true },
+  luz: { nome: 'Luz Verde, Luz Vermelha', desc: 'Corre e para a tempo', tempo: '1 min', cor: '#ff941f', telemoveis: true },
+  istoOuAquilo: { nome: 'Isto ou Aquilo', desc: 'Escolhe um lado. A minoria bebe', tempo: 'à vontade', cor: '#ffa51c', telemoveis: true },
   maisProvavel: { nome: 'Mais Provável', desc: 'Vota em quem merece', tempo: 'à vontade', cor: '#ffbf1f', telemoveis: true },
   quiz: { nome: 'Quem Sabe, Sabe', desc: 'Dez perguntas que valem pontos', tempo: '8 min', cor: '#ffe600', telemoveis: true },
   conhecer: { nome: 'Quem Me Conhece', desc: 'Um quiz sobre cada um de vocês', tempo: '3 min por pessoa', cor: '#dbee00', telemoveis: true },
@@ -16,6 +20,7 @@ export const jogos: Record<GameId, { nome: string; desc: string; tempo: string; 
   palavras: { nome: 'Jogo das Palavras', desc: 'Descrição, mímica e uma só palavra', tempo: '30 min', cor: '#00d9ff', telemoveis: true },
   impostor: { nome: 'Impostor', desc: 'Alguém não sabe a palavra', tempo: '5 min', cor: '#6cb4ff', telemoveis: true },
   surpresa: { nome: 'Surpresa', desc: 'Cartas de vários jogos, sem escolher', tempo: 'à vontade', cor: '#b98aff' },
+  torneio: { nome: 'Torneio', desc: 'Vários jogos, um só vencedor', tempo: '20 min', cor: '#d9a6ff', telemoveis: true },
 }
 
 export const rondas = [
@@ -46,14 +51,18 @@ const seguinte = (label: string) => c(label, { type: 'next' }, ' ', 'Espaço', '
 
 /** A mesma lista serve o comando, o rato e o teclado do PC. */
 export function controlos(s: Pub): Controlo[] {
+  const lista = doJogo(s)
+  return s.chamavel ? [...lista, c(s.fila.length > 1 ? `Chamar desafio (${s.fila.length} à espera)` : 'Chamar o desafio à espera', { type: 'desafio.chamar' }, 'n')] : lista
+}
+function doJogo(s: Pub): Controlo[] {
   const volta = s.game ? 'Voltar ao jogo' : 'Voltar ao menu'
   if (s.cena) {
     const x = s.cena
     const fora = c('Cancelar', { type: 'cena.sair' }, 'm')
     if (paused(s)) return [c('Continuar', { type: 'pause' }, 'p', 'P', 'principal'), fora]
-    if (x.fase === 'fim') return [seguinte(volta)]
+    if (x.kind === 'tabela' || x.fase === 'fim') return [seguinte(volta)]
     if (x.kind === 'roda') return x.fase === 'espera' ? [seguinte('Girar a roda'), fora] : [fora]
-    return x.fase === 'reparou' ? [seguinte('Fechar as respostas'), fora]
+    return x.fase === 'reparou' || x.fase === 'escolher' ? [seguinte('Fechar as respostas'), fora]
       : [c('Alguém acertou', { type: 'missao.decidir', v: 1 }, '1'), c('Ninguém acertou', { type: 'missao.decidir', v: 0 }, '2'), fora]
   }
   if (s.desafio) {
@@ -70,8 +79,10 @@ export function controlos(s: Pub): Controlo[] {
   if (s.duelo) {
     const fora = c('Cancelar duelo', { type: 'duelo.sair' }, 'm')
     if (paused(s)) return [c('Continuar', { type: 'pause' }, 'p', 'P', 'principal'), fora]
-    if (s.duelo.fase === 'apostas') return [seguinte('Fechar as apostas'), c('Outras pessoas', { type: 'skip' }, 's'), fora]
-    if (s.duelo.fase === 'anuncio') return [seguinte('Começar já'), c('Outras pessoas', { type: 'skip' }, 's'), fora]
+    const outras = s.duelo.autor ? [] : [c('Outras pessoas', { type: 'skip' }, 's')]
+    if (s.duelo.fase === 'apostas') return [seguinte('Fechar as apostas'), ...outras, fora]
+    if (s.duelo.fase === 'anuncio') return [seguinte('Começar já'), ...outras, fora]
+    if (s.duelo.fase === 'fim' && s.duelo.autor) return [seguinte(volta)]
     if (s.duelo.fase === 'fim') return [seguinte(s.duelo.vencedor && s.rodas ? 'Ir à roda' : volta), c('Outro duelo', { type: 'duelo' }, 'u')]
     return [fora]
   }
@@ -82,6 +93,7 @@ export function controlos(s: Pub): Controlo[] {
     c('Grupo', { type: 'go', screen: 'lobby' }, 'g'),
     c('Duelo', { type: 'duelo' }, 'u'),
     c('Roda', { type: 'roda' }, 'r'),
+    c('Classificação', { type: 'tabela' }, 'l'),
     // escrevem-se a partir das 23h20 e abrem-se depois da meia-noite; só então os prémios saltam à vista
     ...(faltaParaMeiaNoite() > 0 ? (faltaParaMeiaNoite() <= ABRE_MS ? [c('Previsões', { type: 'previsoes' }, 'o')] : [])
       : s.previsoes ? [c('Abrir as previsões', { type: 'previsoes' }, 'o', 'O', 'principal')] : []),
@@ -90,6 +102,13 @@ export function controlos(s: Pub): Controlo[] {
   const g = s.game
   const menu = c('Menu', { type: 'go', screen: 'menu' }, 'm')
   if (!g) return [menu]
+  if (g.kind === 'torneio') {
+    const t = s.torneio
+    if (g.phase === 'preparar' || !t) return [seguinte('Começar o torneio'), menu]
+    if (g.phase === 'fim') return [seguinte('Voltar aos jogos')]
+    return [seguinte(`Jogar: ${jogos[t.proximo].nome}`), c('Outro jogo', { type: 'skip' }, 's'), c('Acabar o torneio', { type: 'torneio.sair' }, 'f'), menu]
+  }
+  if (s.torneio?.aDecorrer && jogoAcabou(g)) return [seguinte('Ver o torneio'), menu]
   const pausa = s.timer && g.kind !== 'card'
     ? [c(paused(s) ? 'Continuar' : 'Pausa', { type: 'pause' }, 'p', 'P', paused(s) ? 'principal' : undefined)] : []
   if (g.kind === 'card') {
@@ -100,6 +119,12 @@ export function controlos(s: Pub): Controlo[] {
     if (g.deck === 'istoOuAquilo' && !g.revealed && votos) return [seguinte('Mostrar as escolhas'), saltar, menu]
     const defesa = g.deck === 'maisProvavel' && !s.timer ? [c('Defesa, 30 segundos', { type: 'defend' }, 'd')] : []
     return [seguinte('Próxima carta'), ...defesa, ...(g.revealed ? [] : [saltar]), menu]
+  }
+  if (g.kind === 'corda' || g.kind === 'ponte' || g.kind === 'luz') {
+    if (g.phase === 'pronto') return [seguinte('Começar'), menu]
+    if (g.phase === 'fim') return [seguinte('Jogar outra vez'), menu]
+    if (g.phase === 'contagem' || g.phase === 'salto') return [...(paused(s) ? pausa : []), menu]
+    return [...(g.phase === 'escolha' && !paused(s) ? [seguinte('Saltar já')] : []), ...pausa, menu]
   }
   if (g.kind === 'frases') return [...(paused(s) ? [] : [seguinte('Começar já')]), ...pausa, menu]
   if (g.kind === 'previsoes') {

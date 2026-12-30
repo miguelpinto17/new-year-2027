@@ -1,9 +1,14 @@
+import { useEffect, useMemo, useState } from 'react'
+import { aspetoDe } from '../engine/aspeto'
 import { factoCartas, goles, istoCartas, textoProvavel } from '../engine/decks'
 import type { Player } from '../engine/types'
 import { apanhados } from '../engine/premios'
 import type { Pub, PubCard, PubImpostor, Priv } from '../engine/views'
+import { tocar } from '../lib/sound'
 import { vibrar } from '../lib/util'
+import { Cena3D } from './Cena3D'
 import { Temporizador, type Act } from './Comuns'
+import { usar3D } from './Vista3D'
 
 export const juntar = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs.at(-1)}`)
 const castigo = (n: number, plural: boolean, seco: boolean) =>
@@ -11,7 +16,7 @@ const castigo = (n: number, plural: boolean, seco: boolean) =>
 
 export function JaVotaram({ pub, g }: { pub: Pub; g: { voted: string[]; order?: string[] } }) {
   if (!g.voted.length) return null
-  const faltam = pub.players.filter(p => pub.online.includes(p.id) && !g.voted.includes(p.id) && (!g.order || g.order.includes(p.id)))
+  const faltam = pub.players.filter(p => pub.online.includes(p.id) && !pub.fora.includes(p.id) && !g.voted.includes(p.id) && (!g.order || g.order.includes(p.id)))
   return <p className="tv-texto"><strong className="text-amarelo">{g.voted.length === 1 ? '1 pessoa já votou.' : `${g.voted.length} pessoas já votaram.`}</strong>
     {faltam.length > 0 && ` ${faltam.length === 1 ? 'Falta' : 'Faltam'}: ${juntar(faltam.map(p => p.name))}`}</p>
 }
@@ -71,20 +76,61 @@ function Contagem({ linhas, marca, quantas = 5 }: { linhas: Linha[]; marca?: str
   )
 }
 
+/** Tempo entre votos, e o que demora tudo até se saber quem ganhou. Os telemóveis esperam o mesmo. */
+const entreVotos = (n: number) => Math.min(650, Math.max(260, 5200 / n))
+const suspense = (n: number) => 1200 + n * entreVotos(n) + 700
+const COLUNAS = 6
+
+function Podio({ pub, linhas, acabou }: { pub: Pub; linhas: Linha[]; acabou: () => void }) {
+  const { sim, desistir } = usar3D()
+  const [pronto, setPronto] = useState(false)
+  const [n, setN] = useState(0)
+  const [fim, setFim] = useState(false)
+  const { gente, votos } = useMemo(() => {
+    // as colunas ficam pela ordem do grupo, para não se adivinhar quem vai à frente
+    const topo = linhas.slice(0, COLUNAS)
+    const cols = pub.players.filter(p => topo.some(l => l.p.id === p.id))
+    const votos = topo.flatMap(l => l.de.map(d => ({ avatar: d.avatar, de: d.id, em: cols.findIndex(p => p.id === l.p.id), r: Math.random() }))).sort((a, b) => a.r - b.r)
+    // o último voto é sempre de quem ganha
+    const lider = cols.findIndex(p => p.id === linhas[0].p.id), i = votos.findIndex(v => v.em === lider)
+    votos.push(votos.splice(i, 1)[0])
+    return { gente: cols.map(p => ({ id: p.id, nome: p.name, avatar: p.avatar, aspeto: aspetoDe(p) })), votos }
+  }, [])
+  const total = votos.length
+  useEffect(() => {
+    let k = 0, id: ReturnType<typeof setTimeout>
+    const cai = () => {
+      if (k < total) { setN(++k); setTimeout(() => tocar('ficha'), 400); id = setTimeout(cai, entreVotos(total)) }
+      else id = setTimeout(() => { setFim(true); tocar('certo'); acabou() }, 700)
+    }
+    id = setTimeout(cai, 1200)
+    return () => clearTimeout(id)
+  }, [])
+  const estado = useMemo(() => ({ gente, votos, n, fim }), [n, fim])
+  const parcial = contagem(pub, (de, em) => votos.slice(0, n).some(v => v.de === de && gente[v.em].id === em))
+  return <div className={`relative w-full ${sim ? (pub.seco ? 'h-[28vh]' : 'h-[32vh]') : 'min-h-[30vh]'}`}>
+    {sim && <Cena3D perto={false} estado={estado} desistir={desistir} pronto={setPronto} className="absolute inset-0" criar={async o => new (await import('../mini3d/podio')).Podio3D(o, estado)} />}
+    {!sim && <Contagem linhas={fim ? linhas : parcial} quantas={pub.seco ? 4 : 5} />}
+    {sim && pronto && <p className="sr-only">{parcial.map(l => `${l.p.name}: ${l.de.length}`).join(', ')}</p>}
+  </div>
+}
+
 export function ProvavelTv({ pub, g }: { pub: Pub; g: PubCard }) {
   const linhas = contagem(pub, (de, em) => g.votes[de] === em)
   const mostra = g.revealed && linhas.length > 0
+  const [contado, setContado] = useState(false)
+  useEffect(() => { if (!mostra) setContado(false) }, [mostra])
   const max = linhas[0]?.de.length ?? 0
   const topo = linhas.filter(l => l.de.length === max).map(l => l.p.name)
   return (
     <>
       <p className={`${mostra ? (textoProvavel(g).length > 60 ? 'titulo text-[clamp(1.3rem,min(2.7vw,4.8vh),3.4rem)] leading-tight' : 'frase-m max-w-none!') : (g.texto?.length ?? 0) > 60 ? 'frase-m' : 'frase'} [overflow-wrap:anywhere]`}>{textoProvavel(g)}</p>
       {mostra ? <>
-        {/* sem álcool há mais uma linha de texto por baixo */}
-        <Contagem linhas={linhas} quantas={pub.seco ? 4 : 5} />
-        {pub.timer ? <Temporizador pub={pub} className="tv-texto w-full" />
+        <Podio key={`${g.n}-${g.index}`} pub={pub} linhas={linhas} acabou={() => setContado(true)} />
+        {!contado ? <p className="tv-texto font-semibold">Os votos estão a cair…</p> : pub.timer ? <Temporizador pub={pub} className="tv-texto w-full" />
           : g.roda ? <p className="regra tv-texto">{topo[0]} vai à roda dos castigos. Defende-te, se tiveres coragem.</p>
           : <p className="regra tv-texto">{juntar(topo)} {castigo(2, topo.length > 1, pub.seco)}. {topo.length > 1 ? 'Defendam-se.' : 'Defende-te, se tiveres coragem.'}</p>}
+        {contado && !pub.timer && topo.length === 1 && <p className="tv-mini max-w-full truncate">Culpa de {juntar(linhas[0].de.map(x => x.name))}</p>}
       </> : <>
         {pub.timer && <Temporizador pub={pub} className="tv-texto w-full max-w-xl" />}
         {g.revealed && <p className="titulo text-[clamp(2.5rem,7vw,7rem)] leading-none text-amarelo">Apontem!</p>}
@@ -167,6 +213,15 @@ export function Votar({ pub, g, priv, act }: { pub: Pub; g: PubCard; priv: Priv;
   const isto = g.deck === 'istoOuAquilo' || facto
   const opcoes = facto ? ['Treta', 'Verdade'] : istoCartas[g.index]
   const nome = (x: string) => pub.players.find(p => p.id === x)?.name ?? ''
+  // no Mais Provável, o telemóvel não estraga o suspense da TV
+  const espera = g.revealed && g.deck === 'maisProvavel' && g.voted.length > 0
+  const [contado, setContado] = useState(false)
+  useEffect(() => {
+    if (!espera) return setContado(false)
+    const id = setTimeout(() => setContado(true), suspense(g.voted.length))
+    return () => clearTimeout(id)
+  }, [espera, g.n])
+  if (espera && !contado) return <h2 role="status" className="font-letreiro text-3xl leading-tight text-amarelo">Olha para a TV: os votos estão a cair</h2>
   if (g.revealed) {
     const contra = pub.players.filter((p: Player) => g.votes[p.id] === priv.id)
     const iguais = pub.players.filter(p => p.id !== priv.id && g.votes[p.id] === g.votes[priv.id])

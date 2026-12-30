@@ -1,4 +1,5 @@
 import type { Priv, Pub, PubPremios } from '../engine/views'
+import { Festa3D } from './Festa'
 import { juntar } from './Votos'
 
 const cores = ['#ffe600', '#00d9ff', '#b6f500', '#ff9a1f', '#b98aff', '#ff5fae', '#6cb4ff', '#ffbf1f']
@@ -26,6 +27,17 @@ export function PremiosTv({ pub, g }: { pub: Pub; g: PubPremios }) {
     </div>
   )
   const p = g.lista[g.n - 1]
+  // o último prémio é o da noite toda: pódio, coroa e o grupo inteiro a dançar
+  if (p.podio?.length) return (
+    <div className="flex flex-1 flex-col gap-[1.6vh]">
+      <Festa3D pub={pub} lugares={p.podio} resto coroa className="fixed inset-0 -z-10" />
+      <div className="space-y-[1vh]">
+        <p className="tv-texto font-semibold">{p.nome}</p>
+        <h2 className="duelo-entra titulo text-[clamp(2.2rem,min(6.4vw,12vh),7.6rem)] leading-none text-amarelo [overflow-wrap:anywhere]">{nomes(pub, p.quem)}!</h2>
+      </div>
+      <p className="regra tv-texto">{p.porque}.</p>
+    </div>
+  )
   return (
     <div className="space-y-[3vh]">
       <p className="tv-texto font-semibold">Prémio {g.n} de {g.total}</p>

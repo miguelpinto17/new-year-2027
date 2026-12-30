@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Peer from 'peerjs'
 import { initial, performer, recuperar, reduce, sameName, timeLeft, ritmo } from '../engine/reducer'
+import { eGrupo, PASSO_MS } from '../engine/grupo'
 import type { Action, State } from '../engine/types'
 import { freezeTimer, privateView, publicView } from '../engine/views'
 import { faltaParaMeiaNoite, guardar, ler } from '../lib/util'
 import { releDisponivel, releTv, type Canal } from './rele'
 import { conferir, limparPasse, MIN_PASSE } from './passe'
+import { fazerCopia, lerCopia } from '../engine/copia'
 import { VERSAO, idDaSala, lerAcao, novaSala, REACOES, type Reacao, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
 
 const CHAVE = 'nye27-mesa'
@@ -19,6 +21,13 @@ export const haMesaGuardada = () => ler<Guardado>(CHAVE) !== null
 export const podeApagarMesa = (tentativa: string) => { const p = ler<Guardado>(CHAVE)?.passe; return !p || limparPasse(tentativa) === p }
 export const temPasseGuardada = () => !!ler<Guardado>(CHAVE)?.passe
 export const apagarMesa = () => { try { localStorage.removeItem(CHAVE) } catch { /* nada a apagar */ } }
+
+/** Troca a sala deste computador pela da cópia. Sem palavra-passe nem telemóveis: esses voltam a entrar com o mesmo código. */
+export function abrirCopia(texto: string): boolean {
+  const c = lerCopia(texto)
+  if (c) guardar(CHAVE, { ...c, claims: {}, cmd: null } satisfies Guardado)
+  return !!c
+}
 
 /** O PC é a única fonte de verdade: guarda o estado e responde aos telemóveis. */
 export function useHost() {
@@ -47,6 +56,8 @@ export function useHost() {
     const existe = (id: string | undefined) => r.state.players.some(p => p.id === id)
     const jogadorDe = (l: Ligacao) => (existe(r.claims[l.token]) ? r.claims[l.token] : null)
     const ligados = () => [...new Set(vivas().map(jogadorDe).filter(x => x !== null))]
+    /** quem está ligado e não disse “Já venho”: só estes são chamados e só por estes se espera */
+    const ativos = () => ligados().filter(id => !r.state.fora.includes(id))
     const manda = (l: Ligacao) => !!r.passe && l.token === r.cmd
     const falhas = new Map<string, number>()
     const enviar = (l: Ligacao, m: ParaTelemovel) => { if (l.conn.open) try { void l.conn.send(m) } catch { /* fechou entretanto */ } }
@@ -74,10 +85,14 @@ export function useHost() {
     }
     /** Junta várias chegadas e saídas num só envio, para não afogar os servidores gratuitos. */
     const emBreve = () => { breve ??= setTimeout(difundir, 400) }
+    /** o que cada telemóvel já tocou nesta ronda; não passa pelo estado para não obrigar a um envio por toque */
+    let tocados: Record<string, number> = {}
+    const aTocar = (s: State) => (eGrupo(s.game) && s.game.phase === 'jogo') || (s.game?.kind === 'cavalos' && s.game.phase === 'corrida')
     const act = (a: Action) => {
       const antes = r.state
-      r.state = reduce(antes, a, { now: Date.now(), rand: Math.random, online: longeDaMeiaNoite() || a.type === 'duelo' ? ligados() : [], sossego: !longeDaMeiaNoite(), falta: faltaParaMeiaNoite(), telemoveis: ligados().length })
+      r.state = reduce(antes, a, { now: Date.now(), rand: Math.random, online: longeDaMeiaNoite() || a.type === 'duelo' ? ativos() : [], sossego: !longeDaMeiaNoite(), falta: faltaParaMeiaNoite(), telemoveis: ativos().length, ligados: ativos() })
       if (r.state === antes) return
+      if (!aTocar(antes)) tocados = {}
       guardar(CHAVE, r)
       setState(r.state)
       difundir()
@@ -106,13 +121,14 @@ export function useHost() {
       for (const [t, id] of Object.entries(r.claims)) if (id === p.id) delete r.claims[t]
       r.claims[l.token] = p.id
       guardar(CHAVE, r)
-      difundir()
+      if (r.state.fora.includes(p.id)) act({ type: 'player.fora', playerId: p.id, fora: false })
+      else difundir()
     }
     const permitido = (l: Ligacao, a: Action) => {
       if (manda(l)) return true
       const eu = jogadorDe(l)
       if (!eu) return false
-      if (['duelo.aposta', 'roda.girar', 'missao.nova', 'missao.feita', 'missao.recusar', 'missao.tirar', 'missao.reparei', 'missao.julgar', 'previsao.nova', 'previsao.tirar', 'previsao.votar', 'ficha.responder', 'ficha.trocar', 'frase.nova', 'frase.tirar', 'player.avatar', 'desafio.novo', 'desafio.votar', 'desafio.voto', 'desafio.recusar', 'desafio.limite', 'desafio.numero'].includes(a.type) || a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
+      if (['ponte.escolher', 'luz.apanhado', 'duelo.aposta', 'duelo.jogada', 'duelo.recusar', 'roda.girar', 'missao.nova', 'missao.feita', 'missao.recusar', 'missao.tirar', 'missao.reparei', 'missao.julgar', 'missao.acusar', 'missao.escolher', 'previsao.nova', 'previsao.tirar', 'previsao.votar', 'ficha.responder', 'ficha.trocar', 'frase.nova', 'frase.tirar', 'player.avatar', 'player.aspeto', 'player.fora', 'desafio.novo', 'desafio.votar', 'desafio.voto', 'desafio.recusar', 'desafio.limite', 'desafio.numero'].includes(a.type) || a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
       const g = r.state.game
       if (g?.kind !== 'palavras' || performer(r.state, g)?.id !== eu) return false
       return a.type === 'word.got' || (a.type === 'next' && g.phase === 'pronto')
@@ -141,6 +157,7 @@ export function useHost() {
       }
       else if (m.t === 'toques') {
         const id = jogadorDe(l)
+        if (id && !r.state.duelo && aTocar(r.state) && Number.isInteger(m.v)) tocados[id] = Math.max(0, Math.min(3000, m.v))
         if (id && r.state.duelo?.quem.includes(id) && Number.isInteger(m.v)) dispatchEvent(new CustomEvent('nye-toques', { detail: { id, v: Math.max(0, Math.min(300, m.v)) } }))
       }
       else if (m.t === 'reagir') {
@@ -161,7 +178,7 @@ export function useHost() {
       else if (m.t === 'act') { const a = lerAcao(m.action); if (a && permitido(l, a)) act(a) }
     }
     const largar = (conn: Canal) => { if (ligs.current.delete(conn)) emBreve() }
-    return { act, mudarPasse, receber, largar, difundir, vivas }
+    return { act, tocados: () => ({ ...tocados }), mudarPasse, receber, largar, difundir, vivas }
   }, [])
 
   useEffect(() => {
@@ -219,19 +236,20 @@ export function useHost() {
   }, [state.timer, api])
   // quando já toda a gente respondeu no telemóvel, revela sem ser preciso carregar em nada
   const jogo = state.game
-  const feitos = jogo?.kind === 'card' && !jogo.revealed ? jogo.votes : jogo?.kind === 'quiz' && jogo.phase === 'pergunta' ? jogo.answers
+  const presentes = useMemo(() => online.filter(id => !state.fora.includes(id)), [online, state.fora])
+  const feitos: Record<string, unknown> | null = jogo?.kind === 'ponte' && jogo.phase === 'escolha' ? jogo.escolhas : jogo?.kind === 'card' && !jogo.revealed ? jogo.votes : jogo?.kind === 'quiz' && jogo.phase === 'pergunta' ? jogo.answers
     : jogo?.kind === 'previsoes' && jogo.phase === 'ler' ? jogo.votos
     : jogo?.kind === 'impostor' && jogo.phase === 'apontar' ? Object.fromEntries(Object.entries(jogo.votes).filter(([, v]) => v.length === jogo.impostors.length)) : null
   // quem entrou a meio de uma ronda do Impostor não vota nela
-  const votantes = jogo?.kind === 'impostor' ? online.filter(id => jogo.order.includes(id)) : online
-  const todosFeitos = !!feitos && !state.duelo && !state.desafio && !state.cena && votantes.length >= 2 && votantes.length * 2 >= state.players.length && votantes.every(id => feitos[id])
+  const votantes = jogo?.kind === 'ponte' ? presentes.filter(id => jogo.vivos.includes(id)) : jogo?.kind === 'impostor' ? presentes.filter(id => jogo.order.includes(id)) : presentes
+  const todosFeitos = !!feitos && !state.duelo && !state.desafio && !state.cena && votantes.length >= 2 && (jogo?.kind === 'ponte' || votantes.length * 2 >= state.players.length - state.fora.length) && votantes.every(id => feitos[id] !== undefined)
   useEffect(() => {
     if (!todosFeitos) return
     const id = setTimeout(() => api.act({ type: 'reveal' }), 900)
     return () => clearTimeout(id)
   }, [todosFeitos, api])
   const d = state.desafio
-  const juizes = d?.fase === 'voto' ? online.filter(id => !d.quem.includes(id)) : []
+  const juizes = d?.fase === 'voto' ? presentes.filter(id => !d.quem.includes(id)) : []
   const todosJulgaram = juizes.length > 0 && juizes.every(id => d!.votos[id] !== undefined)
   useEffect(() => {
     if (!todosJulgaram) return
@@ -248,7 +266,7 @@ export function useHost() {
   // apostas do duelo e “alguém reparou?”: fecham logo que todos os ligados tenham respondido
   const du = state.duelo
   const ce = state.cena
-  const plateia = du?.fase === 'apostas' ? online.filter(id => !du.quem.includes(id)) : ce?.kind === 'missao' && ce.fase === 'reparou' ? online.filter(id => id !== ce.alvo && id !== ce.autor) : []
+  const plateia = du?.fase === 'apostas' ? presentes.filter(id => !du.quem.includes(id)) : ce?.kind === 'missao' && ce.fase === 'reparou' ? presentes.filter(id => id !== ce.alvo && id !== ce.par && id !== ce.autor) : []
   const respostas: Record<string, unknown> = du?.fase === 'apostas' ? du.apostas : ce?.kind === 'missao' ? ce.respostas : {}
   const plateiaPronta = plateia.length > 0 && plateia.every(id => respostas[id] !== undefined)
   useEffect(() => {
@@ -260,11 +278,19 @@ export function useHost() {
   const ritmoCorrida = state.game?.kind === 'cavalos' && aCorrer ? ritmo(state.game) : 0
   useEffect(() => {
     if (!aCorrer) return
-    const id = setInterval(() => api.act({ type: 'race.step' }), ritmoCorrida)
+    const id = setInterval(() => api.act({ type: 'race.step', v: api.tocados() }), ritmoCorrida)
     return () => clearInterval(id)
   }, [aCorrer, ritmoCorrida, api])
 
+  const aSomar = eGrupo(state.game) && state.game.phase === 'jogo' && state.timer?.endsAt != null && !state.duelo && !state.desafio && !state.cena
+  useEffect(() => {
+    if (!aSomar) return
+    const id = setInterval(() => api.act({ type: 'grupo.passo', v: api.tocados() }), PASSO_MS)
+    return () => clearInterval(id)
+  }, [aSomar, api])
+
   const pub = useMemo(() => publicView(state, online), [state, online])
   const ver = useCallback((id: string) => privateView(state, id), [state])
-  return { pub, act: api.act, ver, room, rede: rele ? 'ligada' as const : rede, comando, temPasse, mudarPasse: api.mudarPasse }
+  const copia = () => fazerCopia(ref.current.room, ref.current.state, new Date().toISOString())
+  return { copia, pub, act: api.act, ver, room, rede: rele ? 'ligada' as const : rede, comando, temPasse, mudarPasse: api.mudarPasse }
 }

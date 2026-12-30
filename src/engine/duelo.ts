@@ -1,7 +1,9 @@
 import penaltis from '../data/penaltis.json'
 import { desafioCartas } from './decks'
-import type { Action, Duelo, State, TipoDuelo, Timer } from './types'
+import type { Action, Desafio, Duelo, Penaltis, State, TipoDuelo, Timer } from './types'
 import type { Ctx } from './reducer'
+import { BRACO_MS, esgotou, JOGOS, MAX_COPOS, novosPenaltis, penaltisAcabados, TORRE_MS, valorDe } from './mini'
+import { eGrupo } from './grupo'
 import { novaRoda } from './roda'
 
 export const PENALTIS = penaltis as string[]
@@ -10,9 +12,11 @@ export const TOQUES_MS = 10000
 export const APOSTAR_S = 15
 /** Tempo para se ver quem apostou em quem, mesmo que os dois já estejam a postos. */
 const VER_APOSTAS_S = 6
-const TIPOS: TipoDuelo[] = ['toques', 'reflexos', 'relogio']
 /** Tempo máximo de cada jogo, com folga para a resposta chegar à TV. */
-const LIMITE: Record<TipoDuelo, number> = { toques: 13, reflexos: 14, relogio: 15 }
+const LIMITE: Record<TipoDuelo, number> = { toques: 13, reflexos: 14, relogio: 15, penaltis: 10, shot: 30, braco: BRACO_MS / 1000 + 3, torre: TORRE_MS / 1000, setas: 32, rolha: 20 }
+/** Para a TV acabar de mostrar a última jogada antes de dizer quem ganhou. */
+const MOSTRAR: Partial<Record<TipoDuelo, number>> = { shot: 3.4, setas: 2, torre: 2.6, rolha: 2.6, braco: 2.2 }
+export const REMATE_S = 3.6
 const MIN = 60_000
 const timer = (s: number, now: number): Timer => ({ total: s * 1000, endsAt: now + s * 1000, left: s * 1000 })
 /** Entre 5 e 9 minutos, para ninguém adivinhar quando vem o próximo. */
@@ -24,26 +28,55 @@ export function novoDuelo(s: State, ctx: Ctx, fora: string[] = []): State {
   // joga primeiro quem jogou menos; dentro disso, ao acaso
   const peso = (id: string) => (s.duelados[id] ?? 0) + (fora.includes(id) ? 100 : 0)
   const [a, b] = ligados.map(p => ({ id: p.id, n: peso(p.id), r: ctx.rand() })).sort((x, y) => x.n - y.n || x.r - y.r)
-  const outros = TIPOS.filter(t => t !== s.ultimoDuelo)
-  const tipo = outros[Math.floor(ctx.rand() * outros.length)]
-  const plateia = ligados.length > 2
+  const outros = JOGOS.filter(t => t !== s.ultimoDuelo)
+  return montar(s, [a.id, b.id], outros[Math.floor(ctx.rand() * outros.length)], ligados.length > 2, ctx)
+}
+/** Um desafio para um minijogo, quando chega a vez dele. */
+export function dueloDeDesafio(s: State, d: Desafio, ctx: Ctx): State {
+  const plateia = !!ctx.online?.some(id => !d.quem.includes(id))
+  return montar(s, [d.quem[0], d.quem[1]], d.mini!, plateia, ctx, { autor: d.autor, preco: d.preco })
+}
+function montar(s: State, quem: string[], tipo: TipoDuelo, plateia: boolean, ctx: Ctx, extra: Pick<Duelo, 'autor' | 'preco'> = {}): State {
   const duelo: Duelo = {
-    id: Math.floor(ctx.rand() * 1e9), fase: plateia ? 'apostas' : 'anuncio', tipo, quem: [a.id, b.id], prontos: [], apostas: {}, valores: {}, vencedor: null,
-    espera: 2000 + Math.round(ctx.rand() * 4000), penalti: Math.floor(ctx.rand() * 1e6),
+    id: Math.floor(ctx.rand() * 1e9), fase: plateia ? 'apostas' : 'anuncio', tipo, quem, prontos: [], jogadas: {}, apostas: {}, valores: {}, vencedor: null,
+    espera: 2000 + Math.round(ctx.rand() * 4000), penalti: Math.floor(ctx.rand() * 1e6), ...extra,
   }
-  return { ...s, timer: plateia ? timer(APOSTAR_S, ctx.now) : null, vote: null, ultimoDuelo: tipo, duelo }
+  return { ...s, timer: plateia ? timer(APOSTAR_S, ctx.now) : null, vote: null, ultimoDuelo: tipo, duelo, proxDesafio: ctx.now + 5 * MIN }
 }
 
 /** Quanto maior, melhor. Sem resposta ou falsa partida é o pior possível. */
 export function merito(tipo: TipoDuelo, v: number | undefined): number {
   if (v === undefined || v < 0) return -Infinity
-  return tipo === 'toques' ? v : tipo === 'reflexos' ? -v : -Math.abs(v - ALVO_MS)
+  return tipo === 'reflexos' || tipo === 'shot' ? -v : tipo === 'relogio' ? -Math.abs(v - ALVO_MS) : v
 }
 export const textoPenalti = (d: Duelo, seco: boolean) => { const l = seco ? desafioCartas : PENALTIS; return l[d.penalti % l.length] }
 
 function acabar(s: State, d: Duelo): State {
+  const valores = { ...d.valores }
+  for (const [i, id] of d.quem.entries()) {
+    const v = d.pen ? d.pen.golos[i] : valorDe(d.tipo, d.jogadas[id], d.penalti)
+    if (v !== undefined) valores[id] = v
+  }
+  d = { ...d, valores }
   const [x, y] = d.quem.map(id => merito(d.tipo, d.valores[id]))
   return { ...s, timer: null, duelo: { ...d, fase: 'fim', vencedor: x === y ? null : d.quem[x > y ? 0 : 1] } }
+}
+/** A última jogada ainda vai no ar: só depois se diz quem ganhou. */
+function fechar(s: State, d: Duelo, now: number): State {
+  const t = MOSTRAR[d.tipo]
+  return t ? { ...s, timer: timer(t, now), duelo: { ...d, fechado: true } } : acabar(s, d)
+}
+/** Quem não escolheu a tempo vai para onde calhar. */
+function rematar(s: State, d: Duelo, p: Penaltis, ctx: Ctx): State {
+  const quem = (p.n % 2) as 0 | 1
+  const lado = (i: number) => p.escolhas[d.quem[i]] ?? Math.floor(ctx.rand() * 3)
+  const r = lado(quem), g = lado(1 - quem), golo = r !== g
+  const golos: [number, number] = [p.golos[0] + (golo && quem === 0 ? 1 : 0), p.golos[1] + (golo && quem === 1 ? 1 : 0)]
+  return { ...s, timer: timer(REMATE_S, ctx.now), duelo: { ...d, pen: { ...p, fase: 'remate', golos, lances: [...p.lances, { quem, r, d: g, golo }] } } }
+}
+function seguinteRemate(s: State, d: Duelo, p: Penaltis, now: number): State {
+  const n: Penaltis = { ...p, n: p.n + 1, fase: 'escolha', escolhas: {} }
+  return penaltisAcabados(n) ? acabar(s, { ...d, pen: n }) : { ...s, timer: timer(LIMITE.penaltis, now), duelo: { ...d, pen: n } }
 }
 function comecar(s: State, d: Duelo, now: number): State {
   const duelados = { ...s.duelados }
@@ -61,6 +94,7 @@ export function passoDuelo(s: State, d: Duelo, a: Action, ctx: Ctx): State | nul
       if (d.fase === 'apostas') return fecharApostas(s, d, ctx.now)
       if (d.fase === 'anuncio') return comecar(s, d, ctx.now)
       if (d.fase !== 'fim') return s
+      if (d.autor) return sair(s, ctx)
       // quem perde vai à roda; num empate cumprem os dois o mesmo penálti
       const perde = d.vencedor && d.quem.find(id => id !== d.vencedor)
       return perde && s.rodas ? novaRoda(sair(s, ctx), perde, ctx) : sair(s, ctx)
@@ -69,7 +103,7 @@ export function passoDuelo(s: State, d: Duelo, a: Action, ctx: Ctx): State | nul
       if (d.fase !== 'apostas' || parado || d.quem.includes(a.playerId) || !d.quem.includes(a.em) || !s.players.some(p => p.id === a.playerId)) return s
       return { ...s, duelo: { ...d, apostas: { ...d.apostas, [a.playerId]: a.em } } }
     }
-    case 'skip': return d.fase === 'anuncio' || d.fase === 'apostas' ? novoDuelo(s, ctx, d.quem) : s
+    case 'skip': return !d.autor && (d.fase === 'anuncio' || d.fase === 'apostas') ? novoDuelo(s, ctx, d.quem) : s
     case 'duelo': return d.fase === 'fim' ? novoDuelo(s, ctx) : s
     case 'duelo.sair': return sair(s, ctx)
     case 'duelo.pronto': {
@@ -77,17 +111,36 @@ export function passoDuelo(s: State, d: Duelo, a: Action, ctx: Ctx): State | nul
       const n = { ...d, prontos: [...d.prontos, a.playerId] }
       return n.prontos.length === 2 && d.fase === 'anuncio' && !s.timer ? comecar(s, n, ctx.now) : { ...s, duelo: n }
     }
+    case 'duelo.recusar': {
+      if (!d.autor || a.playerId === d.autor || !d.quem.includes(a.playerId) || (d.fase !== 'apostas' && d.fase !== 'anuncio')) return s
+      // sem jogo não há apostas a pagar
+      return { ...s, timer: null, duelo: { ...d, fase: 'fim', recusou: true, apostas: {}, vencedor: d.quem.find(id => id !== a.playerId)! } }
+    }
+    case 'duelo.jogada': {
+      const js = d.jogadas[a.playerId] ?? []
+      if (d.fase !== 'jogo' || d.fechado || parado || !d.quem.includes(a.playerId) || !Number.isInteger(a.v)) return s
+      if (d.pen) {
+        if (d.pen.fase !== 'escolha' || a.v < 0 || a.v > 2 || d.pen.escolhas[a.playerId] !== undefined) return s
+        const pen = { ...d.pen, escolhas: { ...d.pen.escolhas, [a.playerId]: a.v } }
+        return Object.keys(pen.escolhas).length === 2 ? rematar(s, d, pen, ctx) : { ...s, duelo: { ...d, pen } }
+      }
+      if (!['shot', 'setas', 'torre'].includes(d.tipo) || js.length >= MAX_COPOS || esgotou(d.tipo, js) || Math.abs(a.v) > 900_000) return s
+      const n = { ...d, jogadas: { ...d.jogadas, [a.playerId]: [...js, a.v] } }
+      return d.quem.every(id => esgotou(d.tipo, n.jogadas[id])) ? fechar(s, n, ctx.now) : { ...s, duelo: n }
+    }
     case 'duelo.valor': {
-      if (d.fase !== 'jogo' || parado || !d.quem.includes(a.playerId) || d.valores[a.playerId] !== undefined) return s
-      const v = Math.max(-1, Math.min(d.tipo === 'toques' ? 300 : 60000, Math.round(a.v)))
+      if (d.pen || ['shot', 'setas', 'torre'].includes(d.tipo)) return s
+      if (d.fase !== 'jogo' || d.fechado || parado || !d.quem.includes(a.playerId) || d.valores[a.playerId] !== undefined) return s
+      const v = Math.max(-1, Math.min(d.tipo === 'toques' || d.tipo === 'braco' ? 300 : 60000, Math.round(a.v)))
       const n = { ...d, valores: { ...d.valores, [a.playerId]: v } }
-      return Object.keys(n.valores).length === 2 ? acabar(s, n) : { ...s, duelo: n }
+      return Object.keys(n.valores).length === 2 ? fechar(s, n, ctx.now) : { ...s, duelo: n }
     }
     case 'timeout':
       if (!s.timer || parado || ctx.now < s.timer.endsAt!) return s
       if (d.fase === 'apostas') return fecharApostas(s, d, ctx.now)
       if (d.fase === 'anuncio' && d.prontos.length === 2) return comecar(s, d, ctx.now)
-      return d.fase === 'contagem' ? { ...s, timer: timer(LIMITE[d.tipo], ctx.now), duelo: { ...d, fase: 'jogo' } } : d.fase === 'jogo' ? acabar(s, d) : { ...s, timer: null }
+      if (d.fase === 'jogo' && d.pen) return d.pen.fase === 'escolha' ? rematar(s, d, d.pen, ctx) : seguinteRemate(s, d, d.pen, ctx.now)
+      return d.fase === 'contagem' ? { ...s, timer: timer(LIMITE[d.tipo], ctx.now), duelo: { ...d, fase: 'jogo', ...(d.tipo === 'penaltis' ? { pen: novosPenaltis() } : {}) } } : d.fase === 'jogo' ? acabar(s, d) : { ...s, timer: null }
     case 'reveal': return d.fase === 'apostas' && !parado ? fecharApostas(s, d, ctx.now) : s
     case 'defend': case 'race.step': return s
     default: return null
@@ -95,19 +148,20 @@ export function passoDuelo(s: State, d: Duelo, a: Action, ctx: Ctx): State | nul
 }
 
 /** Só interrompe em pausas naturais: nunca a meio de um turno, de uma pergunta ou de uma votação. */
-function intervalo(antes: State, s: State): boolean {
+export function intervalo(antes: State, s: State): boolean {
   const g = s.game
   const h = antes.game
   if (s.timer || s.screen === 'lobby') return false
   if (!g) return h !== null && h.kind !== 'premios' && h.kind !== 'previsoes'
   if (g === h || h?.kind !== g.kind) return false
   if (g.kind === 'card') return h.kind === 'card' && g.n !== h.n
-  return (g.kind === 'cavalos' && g.phase === 'apostas') || (g.kind === 'palavras' && g.phase === 'pronto') || (g.kind === 'impostor' && g.phase === 'ver')
+  return (eGrupo(g) && g.phase === 'pronto') || (g.kind === 'cavalos' && g.phase === 'apostas') || (g.kind === 'palavras' && g.phase === 'pronto') || (g.kind === 'impostor' && g.phase === 'ver')
 }
 export function surpresa(antes: State, s: State, a: Action, ctx: Ctx): State {
   if (!s.duelos || s.duelo || s.desafio || antes.desafio || s.cena || antes.cena || s.game?.kind === 'previsoes' || ctx.sossego || antes.duelo || (a.type !== 'next' && a.type !== 'go') || !intervalo(antes, s)) return s
   const ligados = s.players.filter(p => ctx.online?.includes(p.id)).length
   if (ligados < 2) return s
   if (!s.proxDuelo) return { ...s, proxDuelo: proximo(ctx) }
-  return ctx.now < s.proxDuelo ? s : novoDuelo(s, ctx)
+  if (ctx.now < Math.max(s.proxDuelo, s.proxDesafio)) return s
+  return novoDuelo(s, ctx)
 }

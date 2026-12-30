@@ -4,20 +4,23 @@ import { factoCartas } from '../engine/decks'
 import type { GameId } from '../engine/types'
 import type { Pub } from '../engine/views'
 import { controlos, jogos } from '../lib/jogos'
-import { acordarSom, setSom, somPronto, tocar } from '../lib/sound'
-import { festa, useEcraLigado, useTick } from '../lib/util'
+import { climaDe } from '../lib/clima'
+import { acordarSom, calarMusica, porMusica, setSom, somPronto, tocar } from '../lib/sound'
+import { faltaParaMeiaNoite, festa, useEcraLigado, useTick } from '../lib/util'
 import { timeLeft } from '../engine/reducer'
 import { MAX_PASSE, MIN_PASSE } from '../net/passe'
 import { useHost } from '../net/useHost'
-import { Botoes, Grupo, Opcoes, Qr, type Act } from '../components/Comuns'
+import { Botoes, Grupo, Musica, Opcoes, Qr, type Act } from '../components/Comuns'
 import { DeMaoEmMao } from '../components/Segredo'
 import { CHEGADA } from '../components/Corrida'
 import { MissaoTv } from '../components/Missao'
+import { TabelaTv } from '../components/Tabela'
 import { RodaTv } from '../components/Roda'
 import { DesafioTv } from '../components/Desafio'
 import { DueloTv } from '../components/Duelo'
 import { JogoTv } from '../components/JogoTv'
 import { MeiaNoite, RelogioGrande, RelogioPequeno } from '../components/Relogio'
+import { Entradas } from '../components/Festa'
 import { ReacoesTv } from '../components/Reacoes'
 import { Chao, Focos } from '../components/Pista'
 
@@ -30,10 +33,10 @@ function useSons(pub: Pub) {
     antes.current = pub
     const g = pub.game
     const h = a.game
-    if (pub.cena?.id !== a.cena?.id) return tocar(pub.cena ? 'alarme' : 'clique')
+    if (pub.cena?.id !== a.cena?.id) return tocar(!pub.cena ? 'clique' : pub.cena.kind === 'tabela' ? 'vitoria' : 'alarme')
     if (pub.cena && pub.cena !== a.cena) {
       if (pub.cena.fase === a.cena?.fase) { if (pub.cena.kind === 'missao' && a.cena.kind === 'missao' && pub.cena.responderam.length > a.cena.responderam.length) tocar('clique'); return }
-      if (pub.cena.fase === 'fim') { tocar('vitoria'); if (pub.cena.kind === 'roda' || pub.cena.fim === 'ganhou') festa(); return }
+      if (pub.cena.fase === 'fim') { tocar('vitoria'); if (pub.cena.kind !== 'missao' || pub.cena.fim === 'ganhou' || pub.cena.fim === 'apanhado') festa(); return }
       return tocar('carta')
     }
     if (pub.desafio?.id !== a.desafio?.id) return tocar(pub.desafio ? 'alarme' : 'clique')
@@ -46,7 +49,12 @@ function useSons(pub: Pub) {
     }
     if (pub.duelo?.id !== a.duelo?.id) return tocar(pub.duelo ? 'alarme' : 'clique')
     if (pub.duelo && pub.duelo !== a.duelo) {
-      if (pub.duelo.fase === a.duelo?.fase) return tocar('clique')
+      if (pub.duelo.fase === a.duelo?.fase) {
+        const l = pub.duelo.pen?.lances
+        // o som do golo ou da defesa espera que a bola lá chegue
+        if (l && l.length > (a.duelo.pen?.lances.length ?? 0)) { setTimeout(() => tocar(l[l.length - 1].golo ? 'certo' : 'errado'), 1700); return }
+        return tocar('clique')
+      }
       if (pub.duelo.fase === 'fim') { tocar(pub.duelo.vencedor ? 'vitoria' : 'errado'); if (pub.duelo.vencedor) festa(); return }
       return tocar('carta')
     }
@@ -65,7 +73,8 @@ function useSons(pub: Pub) {
     if (g.kind === 'card' && h.kind === 'card') {
       if (g.index !== h.index || g.deck !== h.deck) return tocar('carta')
       if (g.voted.length > h.voted.length) tocar('clique')
-      if (g.revealed && !h.revealed) tocar(g.deck === 'facto' && !factoCartas[g.index].v ? 'errado' : 'certo')
+      // no Mais Provável, o som vem com os votos a cair
+      if (g.revealed && !h.revealed && !(g.deck === 'maisProvavel' && g.voted.length)) tocar(g.deck === 'facto' && !factoCartas[g.index].v ? 'errado' : 'certo')
     } else if (g.kind === 'quiz' && h.kind === 'quiz') {
       if (g.phase === h.phase) { if (g.answered.length > h.answered.length) tocar('clique') }
       else if (g.phase === 'fim') { tocar('vitoria'); festa() }
@@ -92,7 +101,7 @@ function useSons(pub: Pub) {
   }, [pub])
   useEffect(() => {
     // enquanto se vê a resposta, o tempo corre sem contagem
-    if (!pub.timer || pub.timer.endsAt === null || (pub.game?.kind === 'conhecer' && pub.game.phase !== 'pergunta')) return
+    if (!pub.timer || pub.timer.endsAt === null || (pub.game?.kind === 'conhecer' && pub.game.phase !== 'pergunta') || pub.cena?.kind === 'tabela' || pub.duelo?.fechado || pub.duelo?.pen?.fase === 'remate') return
     const t = pub.timer
     const id = setInterval(() => {
       const s = Math.ceil(timeLeft(t, Date.now()) / 1000)
@@ -103,21 +112,58 @@ function useSons(pub: Pub) {
   }, [pub.timer])
 }
 
-function Lobby({ pub, act, comando }: { pub: Pub; act: Act; comando: boolean }) {
+/** Para quem chega a meio da festa saber sempre por onde entrar. */
+const Codigo = ({ room }: { room: string }) => <span className="rounded-xl bg-ameixa px-4 py-2 font-semibold">Entra em {location.host}{location.pathname.replace(/\/$/, '')} com o código <strong className="ml-1 text-[1.25em] tracking-widest text-amarelo">{room}</strong></span>
+
+function descarregar(nome: string, texto: string) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([texto], { type: 'application/json' }))
+  a.download = nome
+  document.body.append(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+}
+function Copia({ room, copia }: { room: string; copia: () => string }) {
+  const [feita, setFeita] = useState('')
+  const guardar = () => { const h = new Date(), hora = `${String(h.getHours()).padStart(2, '0')}h${String(h.getMinutes()).padStart(2, '0')}`; descarregar(`nye-party-hub-${room}-${hora}.json`, copia()); setFeita(`Cópia das ${hora} guardada nas transferências. Noutro computador, usa “Abrir uma cópia” na página inicial.`) }
+  return <div className="tv-mini flex flex-wrap items-center gap-x-4 gap-y-2"><button className="btn min-h-10 px-3 py-1" onClick={guardar}>Guardar cópia do grupo e dos pontos</button><span role="status" className="flex-1 text-suave empty:hidden">{feita}</span></div>
+}
+
+/** A música acompanha o jogo; meio segundo chega para a tensão subir a tempo. */
+function useMusica(pub: Pub) {
+  const p = useRef(pub)
+  p.current = pub
+  useEffect(() => {
+    let antes = ''
+    const ver = () => {
+      if (document.hidden) { antes = ''; return calarMusica() }
+      const c = climaDe(p.current, Date.now(), faltaParaMeiaNoite()), k = `${c.ambiente}${c.tensao.toFixed(2)}${c.volume.toFixed(2)}${somPronto()}`
+      if (k !== antes) { antes = k; porMusica(c) }
+    }
+    const id = setInterval(ver, 500)
+    document.addEventListener('visibilitychange', ver)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', ver); calarMusica() }
+  }, [])
+}
+
+function Lobby({ pub, act, comando, room, copia }: { pub: Pub; act: Act; comando: boolean; room: string; copia: () => string }) {
   return (
     <div className="grid items-center gap-x-[4vw] gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       <RelogioGrande className="mx-auto w-[min(62vh,86vw)] text-[clamp(1rem,min(1.7vw,3vh),2rem)]" />
       <div className="space-y-[3vh]">
         <h1 className="titulo text-[clamp(2.6rem,5.2vw,7rem)] leading-none">NYE Party Hub</h1>
+        <p className="tv-mini"><Codigo room={room} /></p>
         <div className="painel space-y-[1.8vh] p-[clamp(1.1rem,min(2vw,3vh),2.2rem)]">
           <Grupo pub={pub} act={act} tirar={!comando} />
           <Opcoes pub={pub} act={act} />
+          {pub.players.length > 0 && <Copia room={room} copia={copia} />}
         </div>
       </div>
     </div>
   )
 }
 
+/** Uma tecla para cada jogo do menu; nenhuma é usada pelos botões. */
+const TECLAS = '1234567890qwet'
 function Menu({ pub, act }: { pub: Pub; act: Act }) {
   return (
     <div className="-mx-[clamp(1rem,3.2vw,4.5rem)] flex flex-1 flex-col">
@@ -128,11 +174,11 @@ function Menu({ pub, act }: { pub: Pub; act: Act }) {
           return (
             <li key={id} className="flex flex-1">
               <button onClick={() => act({ type: 'start', id })} style={{ background: j.cor }}
-                className="faixa flex min-h-12 w-full items-center gap-[1.6vw] px-[clamp(1rem,3.2vw,4.5rem)] text-left text-ameixa">
-                <span className={`flex shrink-0 grow items-center gap-[1.6vw] whitespace-nowrap font-letreiro leading-none ${pub.vote ? 'text-[clamp(1.8rem,min(6vw,12vh),7rem)]' : 'text-[clamp(1.4rem,min(3.7vw,6vh),4.4rem)]'}`}>
-                  <span className="w-[1em]">{(i + 1) % 10}</span>{j.nome}
+                className="faixa flex min-h-10 w-full items-center gap-[1.6vw] px-[clamp(1rem,3.2vw,4.5rem)] text-left text-ameixa">
+                <span className={`flex shrink-0 grow items-center gap-[1.6vw] whitespace-nowrap font-letreiro leading-none ${pub.vote ? 'text-[clamp(1.8rem,min(6vw,12vh),7rem)]' : 'text-[clamp(1.2rem,min(3vw,4.6vh),3.6rem)]'}`}>
+                  <span className="w-[1em]">{TECLAS[i].toUpperCase()}</span>{j.nome}
                 </span>
-                <span className="hidden text-right text-[clamp(0.9rem,min(1.6vw,2.9vh),1.9rem)] font-semibold leading-tight sm:block">{j.desc}{j.telemoveis && ' (com telemóveis)'}</span>
+                <span className="hidden text-right text-[clamp(0.85rem,min(1.5vw,2.5vh),1.8rem)] font-semibold leading-tight sm:block">{j.desc}{j.telemoveis && ' (com telemóveis)'}</span>
               </button>
             </li>
           )
@@ -192,12 +238,21 @@ function Codigos({ room, rede, comando, pub, fechar, temPasse, mudarPasse }: { t
 }
 
 export function Tv() {
-  const { pub, act, ver, room, rede, comando, temPasse, mudarPasse } = useHost()
+  const { copia, pub, act, ver, room, rede, comando, temPasse, mudarPasse } = useHost()
   const [emMao, setEmMao] = useState(false)
   const [quem, setQuem] = useState<string | null>(null)
   const [codigos, setCodigos] = useState(false)
   useEcraLigado()
+  // fechar este separador para o jogo de toda a gente: o browser pergunta primeiro
+  const haGente = pub.players.length > 0
+  useEffect(() => {
+    if (!haGente) return
+    const f = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    addEventListener('beforeunload', f)
+    return () => removeEventListener('beforeunload', f)
+  }, [haGente])
   useSons(pub)
+  useMusica(pub)
   useTick(1000)
   const g = pub.game
   const interrompido = !!pub.duelo || !!pub.desafio || !!pub.cena
@@ -220,8 +275,8 @@ export function Tv() {
       const c = controlos(pub).find(x => x.key === k)
       if (c) { e.preventDefault(); return act(c.action) }
       if (interrompido) return
-      if (pub.screen === 'menu' && /^\d$/.test(k)) {
-        const id = (pub.vote ?? TODOS)[(Number(k) + 9) % 10]
+      if (pub.screen === 'menu' && k.length === 1 && TECLAS.includes(k)) {
+        const id = (pub.vote ?? TODOS)[TECLAS.indexOf(k)]
         if (id) act({ type: 'start', id })
       }
       if (k === 'x' && comSegredo) setEmMao(true)
@@ -237,29 +292,33 @@ export function Tv() {
       {pub.screen !== 'lobby' && (
         <header className="tv-mini flex flex-wrap items-center gap-x-8 gap-y-2 py-[2vh]">
           {pub.relogio && <span className="rounded-xl bg-ameixa px-4 py-2"><RelogioPequeno /></span>}
+          {pub.agente && !interrompido && <span className="rounded-xl bg-ciano px-4 py-2 font-semibold text-ameixa">Há um agente secreto entre vocês</span>}
+          {pub.screen === 'menu' && !interrompido && <Codigo room={room} />}
           <span className="ml-auto font-semibold">{comando && 'Comando ligado'}</span>
+          <Musica pub={pub} act={act} />
           <button className="btn min-h-10 px-3 py-1" aria-pressed={pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'set', key: 'som', value: !pub.som }) }}>
             {pub.som ? (somPronto() ? 'Som ligado' : 'Clica para ativar o som') : 'Som desligado'}
           </button>
         </header>
       )}
       <main className={`flex flex-1 flex-col justify-center ${pub.screen === 'menu' && !interrompido ? '' : 'py-[2vh]'}`}>
-        {pub.screen === 'lobby' && <Lobby pub={pub} act={act} comando={comando} />}
-        {pub.cena && (pub.cena.kind === 'roda' ? <RodaTv pub={pub} r={pub.cena} /> : <MissaoTv pub={pub} c={pub.cena} />)}
+        {pub.screen === 'lobby' && <Lobby pub={pub} act={act} comando={comando} room={room} copia={copia} />}
+        {pub.cena && (pub.cena.kind === 'tabela' ? <TabelaTv pub={pub} t={pub.cena} /> : pub.cena.kind === 'roda' ? <RodaTv pub={pub} r={pub.cena} /> : <MissaoTv pub={pub} c={pub.cena} />)}
         {pub.desafio && <DesafioTv pub={pub} d={pub.desafio} />}
-        {pub.duelo && <DueloTv pub={pub} d={pub.duelo} />}
+        {pub.duelo && <DueloTv pub={pub} d={pub.duelo} act={act} />}
         {!interrompido && pub.screen === 'menu' && <Menu pub={pub} act={act} />}
         {!interrompido && pub.screen === 'game' && <JogoTv pub={pub} act={act} room={room} />}
       </main>
       <footer className="sticky bottom-0 z-10 -mx-[clamp(1rem,3.2vw,4.5rem)] flex flex-wrap items-center gap-3 px-[clamp(1rem,3.2vw,4.5rem)] py-[3.4vh]">
         <Chao />
         <Botoes pub={pub} act={act} tv />
-        {!interrompido && (!g || g.kind === 'card' || g.kind === 'frases' || (g.kind === 'cavalos' && g.phase === 'apostas')) && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
+        {!interrompido && (!g || g.kind === 'card' || g.kind === 'frases' || ('phase' in g && (g.phase === 'apostas' || ((g.kind === 'corda' || g.kind === 'ponte' || g.kind === 'luz') && g.phase === 'pronto')))) && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
         {comSegredo && <button className="btn tv-mini" onClick={() => setEmMao(true)}>Sem telemóvel <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">X</kbd></button>}
         {pub.aviso && <p role="alert" className="tv-mini rounded-xl bg-ameixa px-4 py-2 font-semibold text-amarelo">{pub.aviso}</p>}
       </footer>
 
       <ReacoesTv />
+      <Entradas pub={pub} pode={(pub.screen === 'lobby' || pub.screen === 'menu') && !interrompido && !codigos} />
       {codigos && <Codigos room={room} rede={rede} comando={comando} pub={pub} temPasse={temPasse} mudarPasse={mudarPasse} fechar={() => setCodigos(false)} />}
       {aberto && (
         <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-ameixa p-6" role="dialog" aria-modal="true" aria-label="Jogar sem telemóvel">

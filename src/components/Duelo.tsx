@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { ALVO_MS, textoPenalti, TOQUES_MS } from '../engine/duelo'
+import { TEM_3D } from '../engine/mini'
 import type { TipoDuelo } from '../engine/types'
 import { goles } from '../engine/decks'
 import type { Priv, Pub, PubDuelo } from '../engine/views'
 import { useTick, vibrar } from '../lib/util'
 import { Temporizador, type Act } from './Comuns'
+import { Festa3D } from './Festa'
+import { pode3D } from './Vista3D'
+import { INFO, MiniTelemovel, MiniTv, preparar, resultadoMini } from './Mini'
 import { juntar } from './Votos'
 
-const jogos: Record<TipoDuelo, { nome: string; regra: string; tv: string }> = {
-  toques: { nome: 'Dedo furioso', regra: 'Quem tocar mais vezes no ecrã em 10 segundos ganha.', tv: 'Toquem! Toquem! Toquem!' },
-  reflexos: { nome: 'Reflexos', regra: 'O ecrã vai ficar verde. O primeiro a tocar ganha. Quem tocar antes perde.', tv: 'Esperem pelo verde...' },
-  relogio: { nome: 'Relógio na cabeça', regra: `Parem o relógio exatamente aos ${ALVO_MS / 1000} segundos, sem o verem.`, tv: 'Silêncio, estão a contar...' },
-}
+const jogos = INFO
 const segundos = (ms: number) => `${(ms / 1000).toFixed(2).replace('.', ',')} s`
 function resultado(tipo: TipoDuelo, v: number | undefined) {
   if (v === undefined) return 'Sem resposta'
+  if (TEM_3D.includes(tipo)) return resultadoMini(tipo, v)
   if (v < 0) return 'Tocou demasiado cedo'
   return tipo === 'toques' ? `${v} ${v === 1 ? 'toque' : 'toques'}` : tipo === 'reflexos' ? `${v} ms` : segundos(v)
 }
@@ -28,7 +29,13 @@ function apostas(pub: Pub, d: PubDuelo) {
   return [certos.length > 0 && `${certos.length > 1 ? 'Acertaram' : 'Acertou'} ${juntar(certos)}.`, errados.length > 0 && `${juntar(errados)} ${errados.length > 1 ? 'falharam e' : 'falhou e'} ${pub.seco ? (errados.length > 1 ? 'fazem 5 agachamentos' : 'faz 5 agachamentos') : `${errados.length > 1 ? 'bebem' : 'bebe'} ${goles(1)}`}.`].filter(Boolean).join(' ')
 }
 
-export function DueloTv({ pub, d }: { pub: Pub; d: PubDuelo }) {
+/** O que paga quem perde: o preço do desafio, a roda ou um penálti. */
+function castigo(pub: Pub, d: PubDuelo, perde: string | null | undefined, nome: (id: string) => string) {
+  if (d.autor) return perde ? `Paga ${nome(perde)}: ${d.preco}` : `Pagam os dois: ${d.preco}`
+  return perde && pub.rodas ? `${nome(perde)} vai à roda dos castigos.` : `${textoPenalti(d, pub.seco)}.`
+}
+
+export function DueloTv({ pub, d, act }: { pub: Pub; d: PubDuelo; act: Act }) {
   const [vivos, setVivos] = useState<Record<string, number>>({})
   useEffect(() => {
     setVivos({})
@@ -41,13 +48,30 @@ export function DueloTv({ pub, d }: { pub: Pub; d: PubDuelo }) {
   const nome = (id: string) => pub.players.find(p => p.id === id)?.name ?? ''
   const perde = d.vencedor && d.quem.find(id => id !== d.vencedor)
   const max = Math.max(60, ...Object.values(vivos))
+  useEffect(() => { preparar(d.tipo) }, [d.tipo])
+  const ganhou = d.recusou ? `${nome(perde!)} não quis arriscar` : !perde ? (d.autor ? 'Empate!' : 'Empate! Penálti para os dois!') : pub.rodas || d.autor ? `Ganhou ${nome(d.vencedor!)}!` : `Penálti para ${nome(perde)}!`
+  const aCumprir = <div className="space-y-[1vh]"><p className="regra mx-auto text-[clamp(1.2rem,min(2.4vw,4.6vh),3rem)] [overflow-wrap:anywhere]">{castigo(pub, d, perde, nome)}</p>{apostas(pub, d) && <p className="tv-texto rounded-2xl bg-ameixa/85 px-4 py-2">{apostas(pub, d)}</p>}</div>
+  // quem ganhou sobe ao pódio, com quem perdeu ao lado, a lamentar-se
+  if (d.fase === 'fim' && d.vencedor && !d.recusou && pode3D()) return (
+    <div className="flex flex-1 flex-col justify-between gap-[2vh]">
+      <Festa3D pub={pub} lugares={[[d.vencedor]]} triste={perde} coroa className="fixed inset-0 -z-10" />
+      <h2 className="duelo-entra titulo text-center text-[clamp(2rem,min(5.4vw,10vh),6.4rem)] leading-none text-amarelo [overflow-wrap:anywhere]" style={{ transformOrigin: '50% 0' }}>{ganhou}</h2>
+      <div className="flex items-center justify-between gap-[34vw]">{[d.vencedor, perde!].map((id, i) => <div key={id} className={`bloco min-w-0 flex-1 px-[1.1vw] py-[1.2vh] text-center ${i ? 'bg-ciano' : 'bg-laranja'}`}><p className="truncate font-letreiro text-[clamp(1.1rem,min(2vw,4vh),2.6rem)] leading-tight">{nome(id)}</p><p className="tv-texto font-bold">{resultado(d.tipo, d.valores[id])}</p></div>)}</div>
+      <div className="self-center text-center">{aCumprir}</div>
+    </div>
+  )
+  if (TEM_3D.includes(d.tipo) && !d.recusou && ['contagem', 'jogo', 'fim'].includes(d.fase)) return (
+    <MiniTv key={d.id} pub={pub} d={d} act={act} vivos={vivos} titulo={d.fase === 'fim' ? ganhou : d.fase === 'contagem' ? j.nome : j.tv}
+      rodape={d.fase === 'contagem' ? <div className="painel space-y-[1vh] px-[1.6vw] py-[1.6vh]"><p className="tv-texto">{j.regra}</p><Temporizador pub={pub} className="tv-texto mx-auto w-[min(30rem,60vw)]" /></div>
+        : <div className="space-y-[1vh]"><p className="regra mx-auto text-[clamp(1.2rem,min(2.4vw,4.6vh),3rem)] [overflow-wrap:anywhere]">{castigo(pub, d, perde, nome)}</p>{apostas(pub, d) && <p className="tv-texto rounded-2xl bg-ameixa/85 px-4 py-2">{apostas(pub, d)}</p>}</div>} />
+  )
   return (
-    <div className="space-y-[2.6vh]">
-      {d.fase === 'apostas' && <h2 className="duelo-entra titulo text-[clamp(2.2rem,min(6.4vw,12vh),7.4rem)] leading-none text-amarelo">Duelo! Quem ganha?</h2>}
-      {d.fase === 'anuncio' && <h2 className="duelo-entra titulo text-[clamp(2.2rem,min(6.4vw,12vh),7.4rem)] leading-none text-amarelo">{d.apostaram.length ? 'Apostas fechadas!' : 'Pausa! Duelo!'}</h2>}
+    <div className={d.autor ? 'space-y-[1.8vh]' : 'space-y-[2.6vh]'}>
+      {d.fase === 'apostas' && <h2 className={`duelo-entra titulo ${d.autor ? 'text-[clamp(1.7rem,min(4vw,7.4vh),5rem)]' : 'text-[clamp(2.2rem,min(6.4vw,12vh),7.4rem)]'} leading-none text-amarelo`}>{d.autor ? `${d.quem.includes(d.autor) ? `${nome(d.autor)} desafia ${nome(d.quem.find(x => x !== d.autor)!)}` : `${nome(d.autor)} desafia ${juntar(d.quem.map(nome))}`}!` : 'Duelo! Quem ganha?'}</h2>}
+      {d.fase === 'anuncio' && <h2 className="duelo-entra titulo text-[clamp(2.2rem,min(6.4vw,12vh),7.4rem)] leading-none text-amarelo">{d.apostaram.length ? 'Apostas fechadas!' : d.autor ? `Desafio de ${nome(d.autor)}!` : 'Pausa! Duelo!'}</h2>}
       {d.fase === 'contagem' && <h2 className="frase-m">Preparem os dedos</h2>}
       {d.fase === 'jogo' && <h2 className="frase-m">{j.tv}</h2>}
-      {d.fase === 'fim' && <h2 className="duelo-entra titulo text-[clamp(2rem,min(5.4vw,10vh),6.4rem)] leading-none text-amarelo">{perde ? (pub.rodas ? `Ganhou ${nome(d.vencedor!)}!` : `Penálti para ${nome(perde)}!`) : 'Empate! Penálti para os dois!'}</h2>}
+      {d.fase === 'fim' && <h2 className="duelo-entra titulo text-[clamp(2rem,min(5.4vw,10vh),6.4rem)] leading-none text-amarelo">{ganhou}</h2>}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-[1.6vw]">
         {ps.map((p, i) => {
           const id = d.quem[i]
@@ -59,7 +83,7 @@ export function DueloTv({ pub, d }: { pub: Pub; d: PubDuelo }) {
               <p className="mt-[1vh] truncate font-letreiro text-[clamp(1.3rem,min(2.8vw,5.4vh),3.6rem)] leading-tight">{p?.name}</p>
               <p className="tv-texto font-bold">{
                 d.fase === 'anuncio' || d.fase === 'apostas' ? (d.prontos.includes(id) ? 'Está a postos' : 'Pega no telemóvel!')
-                  : d.fase === 'fim' ? resultado(d.tipo, d.valores[id])
+                  : d.fase === 'fim' ? (d.recusou ? '' : resultado(d.tipo, d.valores[id]))
                     : d.fase === 'jogo' && d.tipo === 'toques' ? `${d.valores[id] ?? vivos[id] ?? 0}`
                       : d.valores[id] !== undefined ? 'Já está' : '...'}</p>
               {d.fase !== 'apostas' && d.fase !== 'jogo' && d.apostaram.length > 0 && (() => {
@@ -77,7 +101,8 @@ export function DueloTv({ pub, d }: { pub: Pub; d: PubDuelo }) {
       {d.fase === 'apostas' && <><Temporizador pub={pub} className="tv-texto w-full max-w-3xl" /><p className="tv-texto">Votem no telemóvel em quem vai ganhar. {d.apostaram.length === 1 ? '1 pessoa já votou.' : `${d.apostaram.length} pessoas já votaram.`} {pub.seco ? 'Quem falhar faz 5 agachamentos.' : 'Quem falhar bebe 1 gole.'}</p></>}
       {d.fase === 'anuncio' && <p className="tv-texto"><strong className="text-amarelo">{j.nome}.</strong> {j.regra} {d.prontos.length < 2 ? 'Começa quando os dois carregarem em “Estou a postos”.' : 'Estão os dois a postos: vai começar.'}</p>}
       {d.fase === 'contagem' && <Temporizador pub={pub} className="tv-texto w-full max-w-xl" />}
-      {d.fase === 'fim' && <p className="regra text-[clamp(1.2rem,min(2.4vw,4.6vh),3rem)]">{perde && pub.rodas ? `${nome(perde)} vai à roda dos castigos.` : `${textoPenalti(d, pub.seco)}.`}</p>}
+      {d.fase === 'fim' && <p className="regra text-[clamp(1.2rem,min(2.4vw,4.6vh),3rem)]">{castigo(pub, d, perde, nome)}</p>}
+      {d.autor && (d.fase === 'apostas' || d.fase === 'anuncio') && <p className="regra tv-texto max-w-full [overflow-wrap:anywhere]">{j.nome}. Preço da derrota: {d.preco}</p>}
       {d.fase === 'fim' && apostas(pub, d) && <p className="tv-texto">{apostas(pub, d)}</p>}
     </div>
   )
@@ -133,6 +158,7 @@ export function DueloTelemovel({ pub, d, priv, act, toques }: { pub: Pub; d: Pub
   const [feito, setFeito] = useState(false)
   const nomes = d.quem.map(x => pub.players.find(p => p.id === x)?.name ?? '')
   const outro = nomes[d.quem[0] === id ? 1 : 0]
+  useEffect(() => { if (eu && (d.fase === 'apostas' || d.fase === 'anuncio')) preparar(d.tipo) }, [])
   useEffect(() => { if (eu && d.fase === 'apostas') vibrar([120, 60, 120, 60, 300]) }, [])
   if (!eu && d.fase === 'apostas') return (
     <div className="space-y-4">
@@ -146,8 +172,8 @@ export function DueloTelemovel({ pub, d, priv, act, toques }: { pub: Pub; d: Pub
   )
   if (!eu) return (
     <div className="space-y-5">
-      <h2 className="font-letreiro text-3xl leading-tight text-amarelo">{d.fase === 'fim' ? (d.vencedor ? `Ganhou ${nomes[d.quem.indexOf(d.vencedor)]}` : 'Empate') : `Duelo! ${nomes.join(' contra ')}`}</h2>
-      {priv.aposta ? <p className="text-lg">{d.fase !== 'fim' ? `Apostaste em ${nomes[d.quem.indexOf(priv.aposta)]}. Faz barulho.` : !d.vencedor ? 'Com o empate, ninguém paga a aposta.' : d.vencedor === priv.aposta ? 'Acertaste na aposta!' : pub.seco ? 'Falhaste a aposta: faz 5 agachamentos.' : 'Falhaste a aposta: bebe 1 gole.'}</p>
+      <h2 className="font-letreiro text-3xl leading-tight text-amarelo">{d.fase === 'fim' ? (d.recusou ? `${nomes[d.quem.findIndex(x => x !== d.vencedor)]} não quis arriscar` : d.vencedor ? `Ganhou ${nomes[d.quem.indexOf(d.vencedor)]}` : 'Empate') : `Duelo! ${nomes.join(' contra ')}`}</h2>
+      {priv.aposta ? <p className="text-lg">{d.recusou ? 'Não houve jogo, ninguém paga a aposta.' : d.fase !== 'fim' ? `Apostaste em ${nomes[d.quem.indexOf(priv.aposta)]}. Faz barulho.` : !d.vencedor ? 'Com o empate, ninguém paga a aposta.' : d.vencedor === priv.aposta ? 'Acertaste na aposta!' : pub.seco ? 'Falhaste a aposta: faz 5 agachamentos.' : 'Falhaste a aposta: bebe 1 gole.'}</p>
         : d.fase !== 'fim' && <p className="text-lg">Desta vez safaste-te. Faz barulho.</p>}
     </div>
   )
@@ -155,22 +181,24 @@ export function DueloTelemovel({ pub, d, priv, act, toques }: { pub: Pub; d: Pub
     const pronto = d.prontos.includes(id)
     return (
       <div className="space-y-4">
-        <h2 className="font-letreiro text-4xl leading-tight text-amarelo">Duelo contra {outro}!</h2>
+        <h2 className="font-letreiro text-4xl leading-tight text-amarelo">{!d.autor ? `Duelo contra ${outro}!` : d.autor === id ? `Desafiaste ${outro}!` : d.quem.includes(d.autor) ? `${outro} desafia-te!` : `Contra ${outro}!`}</h2>
         <p className="text-lg"><strong>{jogos[d.tipo].nome}.</strong> {jogos[d.tipo].regra}</p>
         <button className="btn btn-amarelo min-h-28 w-full text-2xl" disabled={pronto} onClick={() => { vibrar(40); act({ type: 'duelo.pronto', playerId: id }) }}>{!pronto ? 'Estou a postos' : d.fase === 'apostas' ? 'O grupo está a apostar' : d.prontos.length < 2 ? `À espera de ${outro}` : 'Vai começar'}</button>
-        <p className="text-suave">{pub.rodas ? 'Quem perder vai à roda dos castigos.' : 'Quem perder leva um penálti.'}</p>
+        <p className="text-suave [overflow-wrap:anywhere]">{d.autor ? <>Preço da derrota: <strong className="text-claro">{d.preco}</strong></> : pub.rodas ? 'Quem perder vai à roda dos castigos.' : 'Quem perder leva um penálti.'}</p>
+        {d.autor && d.autor !== id && <button className="btn min-h-14 w-full" onClick={() => act({ type: 'duelo.recusar', playerId: id })}>Não arrisco, pago já</button>}
       </div>
     )
   }
+  const fim = (v: number) => { if (feito) return; setFeito(true); act({ type: 'duelo.valor', playerId: id, v }) }
+  if (TEM_3D.includes(d.tipo) && (d.fase === 'contagem' || d.fase === 'jogo')) return <MiniTelemovel pub={pub} d={d} id={id} act={act} fim={fim} toques={toques} />
   if (d.fase === 'contagem') return <div className="space-y-4"><h2 className="font-letreiro text-4xl text-amarelo">{jogos[d.tipo].nome}</h2><p className="text-lg">{jogos[d.tipo].regra}</p><Temporizador pub={pub} className="text-3xl" /></div>
   if (d.fase === 'fim') return (
     <div role="status" className={`space-y-2 rounded-3xl p-6 text-ameixa ${d.vencedor === id ? 'bg-lima' : 'bg-rubi'}`}>
-      <h2 className="font-letreiro text-4xl leading-tight">{d.vencedor === id ? 'Ganhaste!' : d.vencedor ? (pub.rodas ? 'Perdeste!' : 'Penálti!') : 'Empate! Penálti para os dois!'}</h2>
-      <p className="text-lg font-semibold">Tu: {resultado(d.tipo, d.valores[id])}. {outro}: {resultado(d.tipo, d.valores[d.quem.find(x => x !== id)!])}.</p>
-      {d.vencedor !== id && <p className="text-xl font-bold">{d.vencedor && pub.rodas ? 'Vais à roda dos castigos.' : `${textoPenalti(d, pub.seco)}.`}</p>}
+      <h2 className="font-letreiro text-4xl leading-tight">{d.recusou ? (d.vencedor === id ? `${outro} não quis arriscar` : 'Não quiseste arriscar') : d.vencedor === id ? 'Ganhaste!' : d.vencedor ? (pub.rodas || d.autor ? 'Perdeste!' : 'Penálti!') : d.autor ? 'Empate!' : 'Empate! Penálti para os dois!'}</h2>
+      {!d.recusou && <p className="text-lg font-semibold">Tu: {resultado(d.tipo, d.valores[id])}. {outro}: {resultado(d.tipo, d.valores[d.quem.find(x => x !== id)!])}.</p>}
+      {d.vencedor !== id && <p className="text-xl font-bold">{d.autor ? `${d.vencedor ? 'Pagas tu' : 'Pagam os dois'}: ${d.preco}` : d.vencedor && pub.rodas ? 'Vais à roda dos castigos.' : `${textoPenalti(d, pub.seco)}.`}</p>}
     </div>
   )
-  const fim = (v: number) => { if (feito) return; setFeito(true); act({ type: 'duelo.valor', playerId: id, v }) }
   if (feito || d.valores[id] !== undefined) return <p role="status" className="grid min-h-[55dvh] place-items-center rounded-3xl bg-botao p-6 text-center font-letreiro text-3xl">Já está. Olha para a TV!</p>
   if (d.tipo === 'toques') return <Toques fim={fim} toques={toques} />
   return d.tipo === 'reflexos' ? <Reflexos espera={d.espera} fim={fim} /> : <Relogio fim={fim} />

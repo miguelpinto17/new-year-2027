@@ -4,9 +4,11 @@ import { rondas } from '../lib/jogos'
 import { vibrar } from '../lib/util'
 import { Temporizador, type Act } from './Comuns'
 import { Caixa, EscreverFrases } from './Caixa'
+import { GrupoTelemovel } from './GrupoJogo'
 import { MinhaAposta } from './Corrida'
 import { ConhecerTelemovel } from './Conhecer'
 import { QuizTelemovel } from './Quiz'
+import { TorneioTelemovel } from './Torneio'
 import { PremiosTelemovel } from './Premios'
 import { PrevisoesTelemovel } from './Previsoes'
 import { Votar, VotarImpostor } from './Votos'
@@ -64,7 +66,7 @@ function VerPapel({ priv, act }: { priv: Priv; act: Act }) {
 }
 
 /** Tudo o que só uma pessoa pode ver, no telemóvel dela ou num aparelho passado de mão em mão. */
-export function Segredo({ pub, priv, act }: { pub: Pub; priv: Priv; act: Act }) {
+export function Segredo({ pub, priv, act, toques = () => {} }: { pub: Pub; priv: Priv; act: Act; toques?: (v: number) => void }) {
   const g = pub.game
   const minhaVez = g?.kind === 'palavras' && g.performer?.id === priv.id && (g.phase === 'pronto' || g.phase === 'turno')
   const antes = useRef(minhaVez)
@@ -114,8 +116,10 @@ export function Segredo({ pub, priv, act }: { pub: Pub; priv: Priv; act: Act }) 
   if (g?.kind === 'card' && g.deck !== 'euNunca') return <Votar pub={pub} g={g} priv={priv} act={act} />
   if (g?.kind === 'frases') return <EscreverFrases pub={pub} g={g} priv={priv} act={act} />
   if (g?.kind === 'previsoes') return <PrevisoesTelemovel key={g.phase} pub={pub} g={g} priv={priv} act={act} />
+  if (g?.kind === 'torneio') return <TorneioTelemovel pub={pub} g={g} priv={priv} />
   if (g?.kind === 'premios') return <PremiosTelemovel pub={pub} g={g} priv={priv} />
-  if (g?.kind === 'cavalos') return <MinhaAposta pub={pub} g={g} id={priv.id} act={act} />
+  if (g?.kind === 'corda' || g?.kind === 'ponte' || g?.kind === 'luz') return <GrupoTelemovel pub={pub} g={g} priv={priv} act={act} toques={toques} />
+  if (g?.kind === 'cavalos') return <MinhaAposta pub={pub} g={g} id={priv.id} act={act} toques={toques} />
   return (
     <div className="space-y-5">
       <h2 className="text-2xl font-semibold">{g ? 'Este jogo faz-se em voz alta' : 'Já entraste. O jogo começa na TV'}</h2>

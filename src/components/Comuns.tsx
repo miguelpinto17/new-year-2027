@@ -67,7 +67,8 @@ export function Grupo({ pub, act, tirar = true }: { pub: Pub; act: Act; tirar?: 
   const linha = (p: Player) => (
     <li key={p.id} className="flex break-inside-avoid items-center gap-2 min-h-9 py-0.5 lg:py-0">
       <span aria-hidden="true">{p.avatar}</span>
-      <span className="min-w-0 flex-1 truncate">{p.name}{pub.online.includes(p.id) && <span className="ml-2 text-sm text-suave">no telemóvel</span>}</span>
+      <span className="min-w-0 flex-1 truncate">{p.name}{pub.online.includes(p.id) && <span className="ml-2 text-sm text-suave">{pub.fora.includes(p.id) ? 'já vem' : 'no telemóvel'}</span>}</span>
+      {tirar && pub.fora.includes(p.id) && <button className="btn min-h-9 px-2 py-0 text-sm" aria-label={`${p.name} já voltou`} onClick={() => act({ type: 'player.fora', playerId: p.id, fora: false })}>Já voltou</button>}
       {tirar && <button className="min-h-11 min-w-11 rounded-lg lg:min-h-9 lg:min-w-9 text-xl text-suave hover:text-rubi" onClick={() => act({ type: 'player.remove', id: p.id })} aria-label={`Tirar ${p.name} do grupo`}>×</button>}
     </li>
   )
@@ -112,11 +113,18 @@ function Interruptor({ on, set, children }: { on: boolean; set: (v: boolean) => 
   )
 }
 
+const VOLUMES = ['desligada', 'baixa', 'normal'] as const
+/** Cada toque passa ao volume seguinte. Com o som desligado, a música também se cala. */
+export function Musica({ pub, act, className = 'min-h-10 px-3 py-1' }: { pub: Pub; act: Act; className?: string }) {
+  return <button className={`btn ${className}`} disabled={!pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'musica', v: ((pub.musica + 2) % 3) as 0 | 1 | 2 }) }}>Música {pub.som ? VOLUMES[pub.musica] : 'desligada'}</button>
+}
+
 export function Opcoes({ pub, act }: { pub: Pub; act: Act }) {
   return (
     <div className="flex flex-wrap gap-x-7 gap-y-1">
       <Interruptor on={pub.seco} set={value => act({ type: 'set', key: 'seco', value })}>Sem álcool</Interruptor>
       <Interruptor on={pub.som} set={value => act({ type: 'set', key: 'som', value })}>Som</Interruptor>
+      <Musica pub={pub} act={act} />
       <Interruptor on={pub.relogio} set={value => act({ type: 'set', key: 'relogio', value })}>Mostrar relógio</Interruptor>
       <Interruptor on={pub.duelos} set={value => act({ type: 'set', key: 'duelos', value })}>Duelos surpresa</Interruptor>
       <Interruptor on={pub.desafiar} set={value => act({ type: 'set', key: 'desafiar', value })}>Desafios e missões</Interruptor>

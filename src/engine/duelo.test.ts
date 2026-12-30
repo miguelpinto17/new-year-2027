@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { merito, PENALTIS } from './duelo'
+import { juntaXY } from './mini'
 import { initial, reduce } from './reducer'
 import type { Action, CardGame, State } from './types'
 import { publicView } from './views'
@@ -12,6 +13,18 @@ function mesa(n: number, ligados = n) {
   const go = (a: Action) => (s = reduce(s, a, { now, rand, online: s.players.slice(0, ligados).map(p => p.id) }))
   for (let i = 0; i < n; i++) go({ type: 'player.add', name: `P${i}` })
   return { get s() { return s }, go, passa: (ms: number) => { now += ms } }
+}
+
+/** Só esta pessoa joga, e bem. */
+function so(m: ReturnType<typeof mesa>, id: string) {
+  const d = m.s.duelo!
+  if (d.pen) while (m.s.duelo!.fase === 'jogo') {
+    const p = m.s.duelo!.pen!
+    if (p.fase === 'escolha') { for (const [i, x] of d.quem.entries()) m.go({ type: 'duelo.jogada', playerId: x, v: d.quem[p.n % 2] === id ? i : 1 }) }
+    m.passa(11_000); m.go({ type: 'timeout' })
+  }
+  else if (d.tipo === 'shot' || d.tipo === 'setas' || d.tipo === 'torre') for (let i = 0; i < 3; i++) m.go({ type: 'duelo.jogada', playerId: id, v: d.tipo === 'setas' ? juntaXY(0, 0) : d.tipo === 'shot' ? 1400 : 0 })
+  else m.go({ type: 'duelo.valor', playerId: id, v: d.tipo === 'relogio' ? 7000 : 60 })
 }
 
 describe('duelo', () => {
@@ -48,9 +61,8 @@ describe('duelo', () => {
     expect(m.s.duelo!.fase).toBe('contagem')
     m.passa(3000); m.go({ type: 'timeout' })
     expect(m.s.duelo!.fase).toBe('jogo')
-    const bom = { toques: 60, reflexos: 200, relogio: 7000 }[d.tipo]
-    m.go({ type: 'duelo.valor', playerId: d.quem[1], v: bom })
-    m.passa(20_000); m.go({ type: 'timeout' })
+    so(m, d.quem[1])
+    m.passa(33_000); m.go({ type: 'timeout' })
     expect(m.s.duelo).toMatchObject({ fase: 'fim', vencedor: d.quem[1] })
     expect(m.s.contas[d.quem[1]].duelos).toBe(1)
     m.go({ type: 'next' })
