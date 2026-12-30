@@ -1,7 +1,9 @@
+import { Hipodromo } from './hipodromo'
 import { Musica, type Clima } from './musica'
 
 let ctx: AudioContext | null = null
 let musica: Musica | null = null
+let hipodromo: Hipodromo | null = null
 let ligado = true
 
 export const setSom = (on: boolean) => { ligado = on }
@@ -19,10 +21,19 @@ export function acordarSom() {
 export function porMusica(c: Clima) {
   if (!ctx || ctx.state !== 'running') return
   musica ??= new Musica(ctx)
-  musica.tocar()
   musica.por(c)
 }
 export const calarMusica = () => musica?.parar()
+export const outraMusica = () => musica?.seguinte()
+
+/** O ambiente da corrida; emocao vai de 0 a 1 e null cala tudo. */
+export function porCorrida(emocao: number | null, partida = false) {
+  if (emocao === null || !ligado) { if (hipodromo?.ativo) hipodromo.parar(); return }
+  if (!ctx || ctx.state !== 'running') return
+  hipodromo ??= new Hipodromo(ctx)
+  hipodromo.correr(emocao, partida)
+}
+export const cortarMeta = () => hipodromo?.meta()
 /** Sons que têm de se ouvir por cima da música. */
 const FORTES: Partial<Record<string, number>> = { alarme: 1.3, vitoria: 1.2, errado: 0.5, certo: 0.4, vidro: 0.6, entrada: 0.8, badalada: 2 }
 
@@ -55,8 +66,6 @@ const sons = {
   verde: () => { nota(523, 0, 0.09, 'square', 0.1); nota(784, 0.09, 0.16, 'square', 0.1) },
   vermelha: () => { nota(220, 0, 0.45, 'sawtooth', 0.2, 180); nota(233, 0, 0.45, 'square', 0.1, 190) },
   ficha: () => { nota(1200, 0, 0.05, 'triangle', 0.16, 700); nota(180, 0.02, 0.08, 'sine', 0.25, 90) },
-  // três passadas de galope, até à carta seguinte
-  casco: () => [0, 0.37, 0.74].forEach(t => [0, 0.09, 0.18].forEach((d, i) => nota(200 - i * 25, t + d, 0.05, 'triangle', 0.2))),
   vitoria: () => [523, 659, 784, 1047].forEach((f, i) => nota(f, i * 0.13, i === 3 ? 0.6 : 0.18, 'triangle', 0.24)),
   entrada: () => { [392, 523, 659].forEach((f, i) => nota(f, i * 0.09, 0.14, 'square', 0.08)); nota(784, 0.3, 0.5, 'triangle', 0.24); nota(1568, 0.3, 0.4, 'sine', 0.08) },
   badalada: () => [220, 440, 554, 660].forEach((f, i) => nota(f, 0, 2.2 - i * 0.35, 'sine', 0.26 / (i + 1))),

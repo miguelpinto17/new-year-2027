@@ -102,6 +102,8 @@ export class Corrida3D {
   private torroes!: Torroes
   private e: Estado
   private rel = 0
+  /** segundos que faltam acertar com a TV; gastam-se a andar um pouco mais depressa ou devagar, nunca aos saltos */
+  private desvio = 0
   private visto = -1
   private atraso = [0, 0, 0, 0]
   private velAtraso = [0, 0, 0, 0]
@@ -116,7 +118,7 @@ export class Corrida3D {
   private foco = new THREE.Vector3()
   private novoPlano = true
   private olhar = { x: 0, y: 0, ax: 0, ay: 0, preso: false }
-  private medida = { n: 0, t: 0, escala: 1, maus: 0 }
+  private medida = { n: 0, t: 0, escala: 1, maus: 0, passos: 0, inicio: 0 }
   private tira: (() => void)[] = []
   private o: Opcoes
 
@@ -178,28 +180,34 @@ export class Corrida3D {
   private acertar(salta: boolean) {
     const { e } = this, certo = e.fase === 'apostas' ? 0 : (e.feitos * e.ritmo) / 1000
     if (salta) {
-      this.total = this.previsto; this.rel = certo; this.depois = 0; this.visto = e.feitos; this.plano = 'arranque'; this.novoPlano = true
+      this.total = this.previsto; this.rel = certo; this.desvio = 0; this.depois = 0; this.visto = e.feitos; this.plano = 'arranque'; this.novoPlano = true
       const l = Math.max(...e.pos); this.atraso = e.pos.map(p => (p - l) * CASA); this.velAtraso = [0, 0, 0, 0]
       if (e.fase === 'fim') this.rel = this.total
-    } else if (e.feitos !== this.visto) { this.visto = e.feitos; this.rel += limita(certo - this.rel, -0.6, 0.6) * 0.35 }
+    } else if (e.feitos !== this.visto) { this.visto = e.feitos; this.desvio = limita(certo - this.rel, -1.5, 1.5) }
   }
-  /** Os empurrões mudam o que falta correr: a meta ajusta-se devagar, sem saltos. */
+  /** Se mudar o que falta correr, a meta ajusta-se devagar, sem saltos. */
   private total = 0
   private get previsto() { return (this.e.passos * this.e.ritmo + this.o.chegada) / 1000 }
 
   private medir() {
-    const c = this.o.canvas, w = c.clientWidth || 2, h = c.clientHeight || 2, tv = this.o.meu === null
-    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, tv ? 1.5 : 1.75) * this.medida.escala)
+    const c = this.o.canvas, w = c.clientWidth || 2, h = c.clientHeight || 2
+    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5) * this.medida.escala)
     this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix()
   }
-  /** Baixa a resolução, depois as sombras, e por fim desiste: mais vale a corrida simples do que aos solavancos. */
+  /** Baixa a resolução, depois a relva e as sombras, e por fim desiste: mais vale a corrida simples do que aos solavancos. */
   private vigiar(dt: number) {
     const m = this.medida
     if (dt > 0.4) return
     m.n++; m.t += dt
-    if (m.t < 1.2) return
+    if (m.t < 0.8) return
     const media = m.t / m.n; m.n = m.t = 0
-    if (media > 1 / 38 && m.escala > 0.5) { m.escala = Math.max(0.5, m.escala * 0.8); this.medir() }
+    // há telemóveis presos a 30 imagens por segundo para poupar bateria: se baixar a qualidade não adianta, repõe-se
+    if (m.passos === 3 && media > m.inicio * 0.92 && media < 1 / 26) { m.passos = 9; m.escala = 1; this.relva.malha.visible = this.sol.castShadow = true; this.medir(); return }
+    if (media > 1 / 50 && m.passos < 3) {
+      if (!m.passos) m.inicio = media
+      if (++m.passos === 2) this.relva.malha.visible = false
+      m.escala = [1, 0.8, 0.8, 0.62][m.passos]; this.medir()
+    } else if (media > 1 / 38 && m.escala > 0.5 && m.passos < 9) { m.escala = 0.5; this.medir() }
     else if (media > 1 / 26 && this.sol.castShadow) this.sol.castShadow = false
     else if (media > 1 / 14) { if (++m.maus >= 3) this.o.lento() } else m.maus = 0
   }
@@ -228,8 +236,12 @@ export class Corrida3D {
     if (e.fase !== 'apostas') {
       if (this.rel < total) {
         // não passa muito à frente das cartas nem cruza a meta antes de haver vencedor
-        const teto = e.fase === 'fim' ? total : ((e.feitos + 1.6) * e.ritmo) / 1000
-        this.rel = Math.min(this.rel + dt * this.taxa, Math.max(this.rel, teto))
+        // uma carta que tarde a chegar abranda-os aos poucos, em vez de os parar de repente
+        const teto = Math.min(((e.feitos + 1) * e.ritmo) / 1000 + 1.6, total - 0.2)
+        const acerto = e.fase === 'fim' ? 0 : dt * limita(this.desvio * 0.6, -0.12, 0.12)
+        this.desvio -= acerto
+        this.rel += (dt * this.taxa + acerto) * (e.fase === 'fim' ? 1 : limita((teto - this.rel) / 0.9, 0, 1))
+        if (e.fase === 'fim') this.rel = Math.min(this.rel, total)
         if (e.fase === 'fim' && this.rel >= total) this.rel = total
       } else this.depois += dt
     }

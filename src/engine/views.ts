@@ -28,7 +28,7 @@ export type PubPrevisoes = Omit<PrevisoesGame, 'volta' | 'atual'> & { sobre: str
 /** O texto e quem mandou a missão só aparecem no fim. */
 export type PubMissao = Omit<CenaMissao, 'original'> & { /** quem já escolheu */ escolheram: string[]; responderam: string[]; repararam: string[] }
 export type PubDuelo = Duelo & { apostaram: string[]; /** nos penáltis, quem já escolheu o lado */ escolheram: string[] }
-export type PubGame = TorneioGame | PubCard | PubConhecer | PubFrases | PubQuiz | PubCorda | PubPonte | PubLuz | Omit<RaceGame, 'deck' | 'side' | 'visto' | 'forca'> & { side: RaceGame['side']; feitos: number; passos: number; ritmo: number } | PubWords | PubImpostor | PubPremios | PubPrevisoes
+export type PubGame = TorneioGame | PubCard | PubConhecer | PubFrases | PubQuiz | PubCorda | PubPonte | PubLuz | Omit<RaceGame, 'deck' | 'side'> & { side: RaceGame['side']; feitos: number; passos: number; ritmo: number } | PubWords | PubImpostor | PubPremios | PubPrevisoes
 export type PubCorda = Omit<CordaGame, 'visto'>
 export type PubLuz = Omit<LuzGame, 'visto' | 'resta'>
 /** Enquanto se escolhe só se sabe quem já escolheu, nunca o quê. */
@@ -84,7 +84,7 @@ export function publicView(s: State, online: string[] = []): Pub {
     game = { ...pub, answers: g.phase === 'resposta' ? g.answers : {}, answered: Object.keys(g.answers), index: ordem[g.n], total: ordem.length }
   }
   else if (g.kind === 'cavalos') {
-    const { deck: _d, visto: _v, forca: _f, ...pub } = g
+    const { deck: _d, ...pub } = g
     // só se sabe quantas cartas faltam, nunca quais: é o que permite à corrida em 3D chegar à meta na altura certa
     game = { ...pub, side: g.side.slice(0, g.flipped), ...andamento(g) }
   } else if (g.kind === 'palavras') {

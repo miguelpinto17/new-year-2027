@@ -4,14 +4,13 @@ import type { Suit } from '../engine/types'
 import { goles } from '../engine/decks'
 import { PISTA } from '../engine/reducer'
 import { naipes } from '../lib/jogos'
-import { vibrar } from '../lib/util'
+
 import r0 from '../assets/cavalo0.webp'
 import r1 from '../assets/cavalo1.webp'
 import r2 from '../assets/cavalo2.webp'
 import r3 from '../assets/cavalo3.webp'
 import { Cavalo } from './Cavalo'
 import { Apostas, type Act } from './Comuns'
-import { useContador } from './GrupoJogo'
 import { Vista3D, preparar3D, usar3D } from './Vista3D'
 
 const RETRATOS = [r0, r1, r2, r3]
@@ -59,7 +58,6 @@ const comGoles = (pub: Pub, g: Jogo, ps: Pub['players']) => ps.map(p => `${p.nam
 function tituloDa(g: Jogo, fim: boolean) {
   return fim ? `${naipes[g.winner!].cavalo} ganha a corrida!`
     : g.phase === 'fim' ? 'Está quase na meta!'
-    : g.impulso && g.last === g.impulso.suit && g.feitos === g.impulso.n + 1 ? `Os toques empurram o ${naipes[g.last].cavalo}!`
     : g.back !== null ? `${naipes[g.back].cavalo} tropeça e recua!`
     : g.last !== null ? relato(g.pos, g.last) : 'E partiram!'
 }
@@ -119,7 +117,7 @@ function Quadro({ pub, g, act }: { pub: Pub; g: Jogo; act: Act }) {
         ))}
       </ul>
       <div className="painel tv-mini w-full rounded-2xl px-5 py-2"><Apostas pub={pub} g={g} act={act} /></div>
-      <p className="tv-texto">{pub.online.length > 0 && 'Aposta no teu telemóvel. '}Se o teu cavalo ganhar, {pub.seco ? 'escolhes quem faz um desafio' : 'distribuis os goles que apostaste'}. Se perder, {pub.seco ? 'fazes tu um desafio' : 'és tu que os bebes'}. Durante a corrida, toca no telemóvel para o empurrares.</p>
+      <p className="tv-texto">{pub.online.length > 0 && 'Aposta no teu telemóvel. '}Se o teu cavalo ganhar, {pub.seco ? 'escolhes quem faz um desafio' : 'distribuis os goles que apostaste'}. Se perder, {pub.seco ? 'fazes tu um desafio' : 'és tu que os bebes'}. Os cavalos avançam à sorte.</p>
     </div>
   )
 
@@ -155,8 +153,7 @@ function Quadro({ pub, g, act }: { pub: Pub; g: Jogo; act: Act }) {
 }
 
 /** No telemóvel de cada um: escolher o cavalo e, depois, seguir a sua corrida. */
-export function MinhaAposta({ pub, g, id, act, toques }: { pub: Pub; g: Jogo; id: string; act: Act; toques: (v: number) => void }) {
-  const { total } = useContador(toques, g.phase === 'corrida')
+export function MinhaAposta({ pub, g, id, act }: { pub: Pub; g: Jogo; id: string; act: Act }) {
   const chegou = useChegada(g.phase)
   const b = g.bets[id]
   const { sim, consegue, desistir, tentar, mudar } = usar3D()
@@ -216,8 +213,7 @@ export function MinhaAposta({ pub, g, id, act, toques }: { pub: Pub; g: Jogo; id
           </div>
         : <div className="space-y-1">
             <p className="font-letreiro text-4xl text-amarelo">{g.phase === 'fim' ? 'Quase na meta!' : `Vai em ${lugar}.º lugar`}</p>
-            {g.phase === 'corrida' ? <button aria-label={`Puxar pelo ${n.cavalo}`} className="janela min-h-24 w-full touch-none rounded-3xl border-4 border-ameixa px-3 font-letreiro text-2xl text-ameixa active:scale-[0.98]" style={{ background: n.cor }}
-              onPointerDown={() => { total.current++; vibrar(8) }} onContextMenu={e => e.preventDefault()}>Toca sem parar para o empurrar!</button> : <p className="text-xl">Grita por ele!</p>}
+            <p className="text-xl">{g.phase === 'corrida' ? 'É tudo à sorte. Grita por ele!' : 'Grita por ele!'}</p>
           </div>}
       {consegue && !fim && <button className="min-h-11 px-3 text-suave underline" onClick={() => mudar(!sim)}>{sim ? 'Ver sem 3D' : 'Ver em 3D'}</button>}
     </div>

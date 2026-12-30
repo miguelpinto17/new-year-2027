@@ -34,8 +34,6 @@ export interface Bet { suit: Suit; sips: number }
 export interface RaceGame {
   kind: 'cavalos'; phase: 'apostas' | 'corrida' | 'fim'; bets: Record<string, Bet>
   pos: number[]; deck: Suit[]; last: Suit | null; side: Suit[]; flipped: number; back: Suit | null; winner: Suit | null
-  /** toques já contados de cada um, a força de cada cavalo desde o último empurrão e o empurrão mais recente */
-  visto?: Record<string, number>; forca?: number[]; impulso?: { suit: Suit; n: number } | null
 }
 /** Dois lados sorteados só para esta ronda. pos vai de -1 (ganha o primeiro) a 1 (ganha o segundo). */
 export interface CordaGame {
@@ -240,8 +238,8 @@ export type Action =
   /** acabar já, com a classificação até aqui */
   | { type: 'ficha.acabar' }
   | { type: 'bet'; playerId: string; bet: Bet | null }
-  /** v são os toques de cada telemóvel até agora; só a própria TV manda estas duas */
-  | { type: 'race.step'; v?: Record<string, number> }
+  /** só a própria TV manda estas duas; v são os toques de cada telemóvel até agora */
+  | { type: 'race.step' }
   | { type: 'grupo.passo'; v: Record<string, number> }
   | { type: 'ponte.escolher'; playerId: string; v: 0 | 1 }
   /** tocou na luz vermelha número n, quando já ia em v toques */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { batida, BATIDAS, ESCOLHER_S, golesPonte, melhorRitmo, META_LUZ, PASSO_MS, pontosBatida, quantosBebem, SALTO_S } from './grupo'
 import { initial, reduce } from './reducer'
-import type { Action, CordaGame, LuzGame, PonteGame, RaceGame, State, Suit } from './types'
+import type { Action, CordaGame, LuzGame, PonteGame, State } from './types'
 import { privateView, publicView } from './views'
 
 function sala(n = 9, semente = 5) {
@@ -144,26 +144,3 @@ describe('luz verde, luz vermelha', () => {
   })
 })
 
-describe('empurrões na corrida', () => {
-  function corre(toques: (id: string, i: number) => number, semente: number) {
-    const m = sala(8, semente)
-    m.go({ type: 'start', id: 'cavalos' })
-    m.ids.forEach((id, i) => m.go({ type: 'bet', playerId: id, bet: { suit: (i % 4) as Suit, sips: 2 } }))
-    m.go({ type: 'next' })
-    const g = () => m.s.game as RaceGame
-    for (let k = 1; k < 90 && g().phase === 'corrida'; k++) m.go({ type: 'race.step', v: todos(m, (id, i) => k * toques(id, i)) })
-    return g()
-  }
-  it('ajudam quem toca, mas a sorte continua a mandar', () => {
-    const N = 500
-    let sozinho = 0, igual = 0
-    for (let k = 1; k <= N; k++) {
-      if (corre((_, i) => (i % 4 === 0 ? 7 : 0), k * 991).winner === 0) sozinho++
-      const g = corre(() => 7, k * 991)
-      if (g.winner === 0) igual++
-      expect(g.winner).not.toBeNull()
-    }
-    expect(igual / N).toBeGreaterThan(0.17); expect(igual / N).toBeLessThan(0.33)
-    expect(sozinho / N).toBeGreaterThan(0.35); expect(sozinho / N).toBeLessThan(0.7)
-  })
-})

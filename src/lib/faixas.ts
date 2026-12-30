@@ -1,0 +1,23 @@
+/** As músicas estão em public/musica. ganho põe todas a soar com a mesma força. */
+export const FAIXAS: { ficheiro: string; titulo: string; ganho: number }[] = [
+  { ficheiro: "1-up-nightclub", titulo: "1-UP Nightclub", ganho: 0.45 },
+  { ficheiro: "bouncy-hamster", titulo: "Bouncy Hamster", ganho: 0.9 },
+  { ficheiro: "cant-resist-the-groove", titulo: "Can't Resist the Groove", ganho: 1.22 },
+  { ficheiro: "electro-swing", titulo: "Electro Swing", ganho: 0.8 },
+  { ficheiro: "funked-up", titulo: "Funked Up", ganho: 0.72 },
+  { ficheiro: "funky-house", titulo: "Funky House", ganho: 0.42 },
+  { ficheiro: "hella-bumps", titulo: "Hella Bumps", ganho: 0.83 },
+  { ficheiro: "joyfully", titulo: "Joyfully", ganho: 0.82 },
+  { ficheiro: "liquid-flame", titulo: "Liquid Flame", ganho: 0.43 },
+  { ficheiro: "outro-party", titulo: "Outro Party", ganho: 0.74 },
+  { ficheiro: "party-sector", titulo: "Party Sector", ganho: 2 },
+  { ficheiro: "at-the-disco", titulo: "Remembering the Time at the Disco", ganho: 1.44 },
+  { ficheiro: "silent-dance-floor", titulo: "Silent Dance Floor", ganho: 1.06 },
+  { ficheiro: "stop-for-a-moment", titulo: "Stop for a Moment", ganho: 0.8 },
+  { ficheiro: "the-celebrity", titulo: "The Celebrity", ganho: 0.72 },
+  { ficheiro: "twin-layers", titulo: "Twin Layers", ganho: 1.22 },
+  { ficheiro: "wednesday-night", titulo: "Wednesday Night", ganho: 0.77 },
+  { ficheiro: "energetic-electro", titulo: "Energetic Electro Tune", ganho: 0.35 },
+  { ficheiro: "neon-hyperdrive", titulo: "Neon Hyperdrive", ganho: 1.61 },
+  { ficheiro: "midnight-cruiser", titulo: "Midnight Cruiser", ganho: 1 },
+]

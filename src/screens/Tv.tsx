@@ -5,9 +5,9 @@ import type { GameId } from '../engine/types'
 import type { Pub } from '../engine/views'
 import { controlos, jogos } from '../lib/jogos'
 import { climaDe } from '../lib/clima'
-import { acordarSom, calarMusica, porMusica, setSom, somPronto, tocar } from '../lib/sound'
+import { acordarSom, calarMusica, cortarMeta, outraMusica, porCorrida, porMusica, setSom, somPronto, tocar } from '../lib/sound'
 import { faltaParaMeiaNoite, festa, useEcraLigado, useTick } from '../lib/util'
-import { timeLeft } from '../engine/reducer'
+import { paused, PISTA, timeLeft } from '../engine/reducer'
 import { MAX_PASSE, MIN_PASSE } from '../net/passe'
 import { useHost } from '../net/useHost'
 import { Botoes, Grupo, Musica, Opcoes, Qr, type Act } from '../components/Comuns'
@@ -84,8 +84,8 @@ function useSons(pub: Pub) {
       else if (g.phase === 'ronda' || g.phase === 'fim') { tocar('vitoria'); festa() }
       else tocar(g.phase === 'resposta' ? 'certo' : 'carta')
     } else if (g.kind === 'cavalos' && h.kind === 'cavalos') {
-      if (g.winner !== null && h.winner === null) { tocar('casco'); setTimeout(() => { tocar('vitoria'); festa() }, CHEGADA) }
-      else if (g.phase === 'corrida' && g.pos !== h.pos) tocar(g.back !== null ? 'passa' : 'casco')
+      if (g.winner !== null && h.winner === null) setTimeout(() => { cortarMeta(); tocar('vitoria'); festa() }, CHEGADA)
+      else if (g.phase === 'corrida' && g.back !== null && g.pos !== h.pos) tocar('passa')
     } else if (g.kind === 'palavras' && h.kind === 'palavras') {
       if (g.phase !== h.phase) {
         if (g.phase === 'fimTurno') tocar('errado')
@@ -128,20 +128,39 @@ function Copia({ room, copia }: { room: string; copia: () => string }) {
   return <div className="tv-mini flex flex-wrap items-center gap-x-4 gap-y-2"><button className="btn min-h-10 px-3 py-1" onClick={guardar}>Guardar cópia do grupo e dos pontos</button><span role="status" className="flex-1 text-suave empty:hidden">{feita}</span></div>
 }
 
-/** A música acompanha o jogo; meio segundo chega para a tensão subir a tempo. */
+/** Salta a música que está a tocar e diz qual é. */
+function OutraMusica() {
+  const [titulo, setTitulo] = useState('')
+  useEffect(() => {
+    const f = (e: Event) => setTitulo((e as CustomEvent<string>).detail)
+    addEventListener('nye-musica', f)
+    return () => removeEventListener('nye-musica', f)
+  }, [])
+  return <button className="btn min-h-10 px-3 py-1" title={titulo && `A tocar: ${titulo}`} onClick={e => { if (e.detail) e.currentTarget.blur(); outraMusica() }}>Outra música</button>
+}
+
+/** Música nos menus e nas esperas; na corrida, o som do hipódromo. */
 function useMusica(pub: Pub) {
   const p = useRef(pub)
   p.current = pub
   useEffect(() => {
-    let antes = ''
+    let antes = '', correu = false, acabou = 0
     const ver = () => {
-      if (document.hidden) { antes = ''; return calarMusica() }
-      const c = climaDe(p.current, Date.now(), faltaParaMeiaNoite()), k = `${c.ambiente}${c.tensao.toFixed(2)}${c.volume.toFixed(2)}${somPronto()}`
+      if (document.hidden) { antes = ''; porCorrida(null); return calarMusica() }
+      const { game: g, cena, duelo, desafio } = p.current, parado = paused(p.current)
+      const corrida = g?.kind === 'cavalos' && !cena && !duelo && !desafio && !parado ? g : null
+      if (corrida?.phase === 'corrida') { porCorrida(Math.min(1, Math.max(...corrida.pos) / (PISTA - 1)), !correu && corrida.feitos < 3); correu = true; acabou = 0 }
+      // depois da última carta ainda correm até à meta
+      else if (corrida?.phase === 'fim' && correu) { if (!acabou) { acabou = Date.now(); porCorrida(1) } }
+      else { porCorrida(null); if (g?.kind !== 'cavalos' || g.phase === 'apostas') correu = false }
+      const c = climaDe(p.current, faltaParaMeiaNoite())
+      if (acabou && Date.now() - acabou < CHEGADA + 3500) c.toca = false
+      const k = `${c.toca}${c.volume.toFixed(2)}${somPronto()}`
       if (k !== antes) { antes = k; porMusica(c) }
     }
-    const id = setInterval(ver, 500)
+    const id = setInterval(ver, 250)
     document.addEventListener('visibilitychange', ver)
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', ver); calarMusica() }
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', ver); porCorrida(null); calarMusica() }
   }, [])
 }
 
@@ -296,6 +315,7 @@ export function Tv() {
           {pub.screen === 'menu' && !interrompido && <Codigo room={room} />}
           <span className="ml-auto font-semibold">{comando && 'Comando ligado'}</span>
           <Musica pub={pub} act={act} />
+          {pub.som && pub.musica > 0 && <OutraMusica />}
           <button className="btn min-h-10 px-3 py-1" aria-pressed={pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'set', key: 'som', value: !pub.som }) }}>
             {pub.som ? (somPronto() ? 'Som ligado' : 'Clica para ativar o som') : 'Som desligado'}
           </button>

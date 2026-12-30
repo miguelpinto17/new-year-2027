@@ -4,7 +4,7 @@ Treze jogos e um torneio para a Passagem de Ano 2026/2027. O PC ligado à TV mos
 
 **Corrida de Cavalos em 3D:** a TV mostra a corrida como numa transmissão e cada telemóvel vê-a de cima do cavalo em que apostou (arrasta-se o dedo para olhar à volta). Só se descarrega quando há corrida. Se o aparelho não aguentar, baixa a qualidade e, em último caso, passa à corrida desenhada; no telemóvel também há o botão “Ver sem 3D”. Os cavalos são esculpidos por `scripts/modelos.mjs` e não usam modelos de terceiros.
 
-**Jogos de toda a sala em 3D:** Puxar a Corda (dois lados à sorte, conta o ritmo), Ponte de Vidro (esquerda ou direita) e Luz Verde, Luz Vermelha. Abrem-se no menu da TV e jogam todos os que têm o telemóvel ligado. Na Corrida de Cavalos, os toques no telemóvel dão um pequeno empurrão ao cavalo. No Luz Verde, o porteiro às vezes finge que se vira: só conta a cor da luz.
+**Jogos de toda a sala em 3D:** Puxar a Corda (dois lados à sorte, conta o ritmo), Ponte de Vidro (esquerda ou direita) e Luz Verde, Luz Vermelha. Abrem-se no menu da TV e jogam todos os que têm o telemóvel ligado. No Luz Verde, o porteiro às vezes finge que se vira: só conta a cor da luz.
 
 **Classificação geral:** cada jogo dá de 10 pontos ao primeiro a 1 ao último, seja individual ou por equipas (os empatados dividem os lugares). Só contam jogos com pelo menos 3 pessoas; o Eu Nunca, o Mais Provável, o Isto ou Aquilo e o Facto ou Treta não dão pontos, porque não têm classificação final. Ganhar um duelo, um desafio ou uma missão secreta dá 3 pontos, mas só contam os 5 primeiros em que cada pessoa entra, ganhos ou perdidos. As recusas não contam. A TV mostra a classificação de 20 em 20 minutos, sempre numa pausa, e no menu há o botão “Classificação”. Depois da meia-noite, o Vencedor da Noite é o último dos “Prémios da noite”. As regras estão em `src/engine/pontos.ts`.
 
@@ -14,7 +14,7 @@ Treze jogos e um torneio para a Passagem de Ano 2026/2027. O PC ligado à TV mos
 
 **Entradas, vencedores e pódio em 3D:** o boneco de cada pessoa entra em palco na primeira vez que o telemóvel dela se liga (só no ecrã do grupo e no menu). Quem ganha um duelo dança no pódio, com quem perdeu ao lado. O Vencedor da Noite e o fim do torneio têm pódio, coroa e o grupo todo a dançar.
 
-**Música:** é composta em tempo real por `src/lib/musica.ts`, sem ficheiros de áudio. Acelera e ganha instrumentos nos momentos de tensão: um cavalo perto da meta, os últimos segundos de uma pergunta, alguém a uma vitória de ganhar o torneio. Cala-se na luz vermelha, na corda (onde conta o ritmo) e à meia-noite. O botão Música, na TV, alterna entre normal, desligada e baixa. O que pede cada momento está em `src/lib/clima.ts`.
+**Música:** uma playlist de 20 músicas em loop, por ordem à sorte, nos menus e nas esperas (apostas, preparação, resultados). Durante os jogos cala-se e ouvem-se os efeitos; na corrida há sino, galope e público (`src/lib/hipodromo.ts`). Só a TV descarrega as músicas, uma de cada vez. Na TV, o botão Música alterna entre normal, desligada e baixa, e **Outra música** salta a que está a tocar. São de domínio público (CC0), do OpenGameArt; os créditos estão em `public/musica/CREDITOS.txt`. Para trocar músicas, põe o MP3 em `public/musica/` e muda a lista em `src/lib/faixas.ts`. Quando toca está em `src/lib/clima.ts`.
 
 ## Experimentar no PC
 

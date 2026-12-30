@@ -96,32 +96,6 @@ function newRace(rand: () => number): RaceGame {
   }
 }
 
-/** De quantas em quantas cartas há um empurrão, e quantos cabem numa corrida. */
-const EMPURRAO = 8
-const MAX_EMPURROES = 4
-/** Quem mais tocou, em média, tem mais hipóteses de a próxima carta ser do seu cavalo. A sorte continua a mandar no resto. */
-export function empurrar(g: RaceGame, v: Record<string, number>, rand: () => number): RaceGame {
-  const visto = { ...g.visto }
-  const forca = [...(g.forca ?? [0, 0, 0, 0])]
-  const n = [0, 1, 2, 3].map(s => Object.values(g.bets).filter(b => b.suit === s).length)
-  for (const [id, b] of Object.entries(g.bets)) {
-    if (v[id] === undefined) continue
-    // mais do que uns 8 toques por segundo já não conta
-    forca[b.suit] += Math.min(14, Math.max(0, v[id] - (visto[id] ?? 0))) / n[b.suit]
-    visto[id] = v[id]
-  }
-  const { feitos } = andamento(g)
-  const total = forca.reduce((a, b) => a + b, 0)
-  if (!feitos || feitos % EMPURRAO || feitos > EMPURRAO * MAX_EMPURROES || total < 4) return { ...g, visto, forca }
-  let r = rand() * total
-  const suit = forca.findIndex(f => (r -= f) < 0) as Suit
-  const deck = [...g.deck]
-  // troca com uma carta do fundo do baralho, que já não ia sair
-  const i = deck.lastIndexOf(suit)
-  if (i > 0) [deck[0], deck[i]] = [deck[i], deck[0]]
-  return { ...g, deck, visto, forca: [0, 0, 0, 0], impulso: { suit, n: feitos } }
-}
-
 function raceStep(g: RaceGame): RaceGame {
   if (g.phase !== 'corrida' || !g.deck.length) return g
   const [card, ...deck] = g.deck
@@ -487,7 +461,7 @@ function step(s: State, a: Action, ctx: Ctx): State {
       else delete bets[a.playerId]
       return { ...s, game: { ...g, bets } }
     }
-    case 'race.step': return g?.kind === 'cavalos' ? { ...s, game: raceStep(a.v && g.phase === 'corrida' ? empurrar(g, a.v, ctx.rand) : g) } : s
+    case 'race.step': return g?.kind === 'cavalos' ? { ...s, game: raceStep(g) } : s
     case 'words.submit': {
       if (g?.kind !== 'palavras' || g.phase !== 'escrever' || !s.players.some(p => p.id === a.playerId)) return s
       const words = a.words.map(w => w.trim().slice(0, MAX_PALAVRA)).filter(Boolean).slice(0, g.porPessoa)

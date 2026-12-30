@@ -278,7 +278,7 @@ export function useHost() {
   const ritmoCorrida = state.game?.kind === 'cavalos' && aCorrer ? ritmo(state.game) : 0
   useEffect(() => {
     if (!aCorrer) return
-    const id = setInterval(() => api.act({ type: 'race.step', v: api.tocados() }), ritmoCorrida)
+    const id = setInterval(() => api.act({ type: 'race.step' }), ritmoCorrida)
     return () => clearInterval(id)
   }, [aCorrer, ritmoCorrida, api])
 

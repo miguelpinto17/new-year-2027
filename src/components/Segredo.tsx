@@ -119,7 +119,7 @@ export function Segredo({ pub, priv, act, toques = () => {} }: { pub: Pub; priv:
   if (g?.kind === 'torneio') return <TorneioTelemovel pub={pub} g={g} priv={priv} />
   if (g?.kind === 'premios') return <PremiosTelemovel pub={pub} g={g} priv={priv} />
   if (g?.kind === 'corda' || g?.kind === 'ponte' || g?.kind === 'luz') return <GrupoTelemovel pub={pub} g={g} priv={priv} act={act} toques={toques} />
-  if (g?.kind === 'cavalos') return <MinhaAposta pub={pub} g={g} id={priv.id} act={act} toques={toques} />
+  if (g?.kind === 'cavalos') return <MinhaAposta pub={pub} g={g} id={priv.id} act={act} />
   return (
     <div className="space-y-5">
       <h2 className="text-2xl font-semibold">{g ? 'Este jogo faz-se em voz alta' : 'Já entraste. O jogo começa na TV'}</h2>

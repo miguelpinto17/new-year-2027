@@ -161,22 +161,20 @@ describe('cópia da sala', () => {
 })
 
 describe('música', () => {
-  const de = (m: ReturnType<typeof mesa>, falta = 9e6) => climaDe(publicView(m.s, m.ids), m.now, falta)
-  it('a tensão sobe quando um cavalo se aproxima da meta', () => {
+  const de = (m: ReturnType<typeof mesa>, falta = 9e6) => climaDe(publicView(m.s, m.ids), falta)
+  it('toca nas apostas e nos resultados, e cala-se durante a corrida', () => {
     const m = mesa()
-    m.go({ type: 'start', id: 'cavalos' })
-    const calmo = de(m); m.go({ type: 'next' }); const partida = de(m)
-    let max = 0
-    while (m.s.game?.kind === 'cavalos' && m.s.game.phase === 'corrida') { max = Math.max(max, de(m).tensao); m.go({ type: 'race.step' }) }
-    expect(calmo.ambiente).toBe('festa'); expect(partida.ambiente).toBe('tensao')
-    expect(max).toBeGreaterThan(partida.tensao + 0.4)
+    m.go({ type: 'start', id: 'cavalos' }); expect(de(m).toca).toBe(true)
+    m.go({ type: 'next' })
+    while (m.s.game?.kind === 'cavalos' && m.s.game.phase === 'corrida') { expect(de(m).toca).toBe(false); m.go({ type: 'race.step' }) }
+    expect(de(m).toca).toBe(true)
   })
-  it('cala-se na corda, na luz vermelha, à meia-noite e quando se desliga', () => {
+  it('toca nos menus e cala-se a jogar, à meia-noite e quando se desliga', () => {
     const m = mesa()
-    m.go({ type: 'start', id: 'corda' }); m.go({ type: 'next' }); expect(de(m).ambiente).toBe('silencio')
+    for (const id of ['corda', 'luz', 'ponte'] as const) { m.go({ type: 'start', id }); expect(de(m).toca).toBe(true); m.go({ type: 'next' }); expect(de(m).toca).toBe(false) }
     m.go({ type: 'go', screen: 'menu' }); expect(de(m).volume).toBeGreaterThan(0)
-    expect(de(m, 10_000).volume).toBe(0)
-    m.go({ type: 'musica', v: 0 }); expect(de(m).volume).toBe(0)
-    m.go({ type: 'musica', v: 2 }); m.go({ type: 'set', key: 'som', value: false }); expect(de(m).volume).toBe(0)
+    expect(de(m, 10_000).toca).toBe(false)
+    m.go({ type: 'musica', v: 0 }); expect(de(m).toca).toBe(false)
+    m.go({ type: 'musica', v: 2 }); m.go({ type: 'set', key: 'som', value: false }); expect(de(m).toca).toBe(false)
   })
 })
