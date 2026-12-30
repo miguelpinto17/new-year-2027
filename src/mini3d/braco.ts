@@ -9,6 +9,9 @@ import { tomDe } from './cabeca'
 import { materia, pecas, PELES, Pessoa } from './pessoa'
 
 /** Os cotovelos ficam nos dois lados da mesa; os antebraços giram juntos à volta da linha que os une. */
+let pedido: ReturnType<typeof lerMalha> | null = null
+export const prepararBraco = () => (pedido ??= lerMalha(uBraco).catch(e => { pedido = null; throw e }))
+
 export class Braco extends Palco<EstadoMini> {
   private maos = new THREE.Group()
   private gente: Pessoa[] = []
@@ -18,7 +21,7 @@ export class Braco extends Palco<EstadoMini> {
   constructor(o: OpcoesMini, e: EstadoMini) { super(o, e); this.op = o }
 
   protected async montar() {
-    const { op } = this, [p, braco] = await Promise.all([pecas(), lerMalha(uBraco)])
+    const { op } = this, [p, braco] = await Promise.all([pecas(), prepararBraco()])
     this.cena.background = new THREE.Color('#0c0510'); this.cena.fog = new THREE.Fog('#0c0510', 3.5, 9); this.ambiente(0.55)
     const t = madeira('#7d5334', '#24120a', 3)
     const mesa = malha(new THREE.BoxGeometry(1.02, 0.045, 0.6), mat('#ffffff', 0.55, 0, { map: t })); mesa.position.y = -0.0225; this.cena.add(mesa)

@@ -5,7 +5,7 @@ import { batida, BATIDAS, CORDA_S, golesPonte, melhorRitmo, META_LUZ, PARTE_MS, 
 import { timeLeft } from '../engine/reducer'
 import type { Priv, Pub, PubCorda, PubLuz, PubPonte } from '../engine/views'
 import { jogos } from '../lib/jogos'
-import { tocar } from '../lib/sound'
+import { estalar, tocar } from '../lib/sound'
 import { festa, useTick, vibrar } from '../lib/util'
 import type { EstadoCorda } from '../mini3d/corda'
 import type { EstadoLuz } from '../mini3d/luz'
@@ -98,7 +98,9 @@ function PonteTv({ pub, g }: { pub: Pub; g: PubPonte }) {
   const gente = useMemo(() => genteDe(pub, g.ids), [g.ids.join(), pub.players])
   const estado = useMemo<EstadoPonte>(() => ({ fase: g.phase, gente, n: g.n, vivos: g.vivos, escolhas: g.escolhas, parte: g.parte, aguentou: g.aguentou, fim: fimDe(pub) }), [g, gente, pub.timer])
   const partiu = usePassou(pub, SALTO_S * 1000, PARTE_MS, g.phase === 'salto')
-  useEffect(() => { if (partiu) tocar(g.aguentou ? 'certo' : 'vidro') }, [partiu])
+  useEffect(() => { if (partiu) { tocar(g.aguentou ? 'certo' : 'vidro'); if (!g.aguentou && g.vivos.some(id => g.escolhas[id] === g.parte)) tocar('espanto') } }, [partiu])
+  // o vidro vai estalando até se partir
+  useEffect(() => { const falta = (fimDe(pub) ?? 0) - Date.now() - (SALTO_S * 1000 - PARTE_MS); if (g.phase === 'salto' && falta > 1200) estalar(falta) }, [g.phase, g.n])
   const cairam = g.vivos.filter(id => g.escolhas[id] === g.parte)
   const titulo = g.phase === 'pronto' ? 'Ponte de vidro' : g.phase === 'escolha' ? (g.vivos.length === 2 ? `${nome(g.vivos[0])} ou ${nome(g.vivos[1])}?` : 'Esquerda ou direita?')
     : g.phase === 'salto' ? (!partiu ? 'Qual é que se parte?' : g.aguentou ? 'Rachou, mas aguentou!' : cairam.length ? `${cairam.length > 4 ? `Caíram ${cairam.length} pessoas` : `${cairam.length > 1 ? 'Caíram' : 'Caiu'} ${juntar(cairam.map(nome))}`}!` : 'Desta escaparam todos!')
@@ -149,7 +151,7 @@ export function GrupoTv({ pub, g }: { pub: Pub; g: PubGrupo }) {
     const h = antes.current
     antes.current = g
     if (g.phase !== h.phase) {
-      if (g.phase === 'fim') { tocar('vitoria'); festa() } else tocar(g.phase === 'jogo' ? 'verde' : 'carta')
+      if (g.phase === 'fim') { tocar('vitoria'); tocar('aplauso'); festa() } else tocar(g.phase === 'jogo' ? 'verde' : 'carta')
     } else if (g.kind === 'luz' && h.kind === 'luz') {
       if (g.luz !== h.luz) tocar(g.luz === 'verde' ? 'verde' : 'vermelha')
       else if (g.chegada.length > h.chegada.length) tocar('certo')

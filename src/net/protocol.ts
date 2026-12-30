@@ -12,7 +12,7 @@ export interface Reacao { id: number; emoji: string; nome: string }
  * Sobe sempre que muda o que a TV envia aos telemóveis ou a ordem das perguntas do Quem Me Conhece, que viajam pelo número. Uma TV aberta desde antes de uma publicação
  * fala outra língua: em vez de rebentar, o telemóvel diz qual dos dois tem de ser atualizado.
  */
-export const VERSAO = 6
+export const VERSAO = 7
 
 export type Papel = 'comando' | 'jogador'
 export type ParaTv =
@@ -54,7 +54,7 @@ export function lerAcao(x: unknown): Action | null {
       case 'player.aspeto': return str(a.playerId) && !!lerAspeto(a.aspeto)
       case 'player.remove': return str(a.id)
       case 'player.fora': return str(a.playerId) && typeof a.fora === 'boolean'
-      case 'musica': return a.v === 0 || a.v === 1 || a.v === 2
+      case 'musica': case 'efeitos': return a.v === 0 || a.v === 1 || a.v === 2
       case 'torneio.sair': return true
       case 'torneio.config': return Number.isInteger(a.alvo) && (a.tipo === 'rapidos' || a.tipo === 'todos')
       case 'set': return ['seco', 'som', 'relogio', 'duelos', 'desafiar', 'rodas'].includes(a.key as string) && typeof a.value === 'boolean'

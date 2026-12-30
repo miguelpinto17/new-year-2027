@@ -199,6 +199,8 @@ export interface State {
   fora: string[]
   /** 0 desligada, 1 baixinha, 2 normal */
   musica: 0 | 1 | 2
+  /** volume dos efeitos: 0 baixo, 1 normal, 2 alto */
+  efeitos: 0 | 1 | 2
   torneio: Torneio | null
   /** duelos surpresa ligados, e a hora a partir da qual pode sair o próximo */
   duelos: boolean
@@ -215,7 +217,7 @@ export type Action =
   | { type: 'player.aspeto'; playerId: string; aspeto: Aspeto }
   | { type: 'player.remove'; id: string }
   | { type: 'player.fora'; playerId: string; fora: boolean }
-  | { type: 'musica'; v: 0 | 1 | 2 }
+  | { type: 'musica' | 'efeitos'; v: 0 | 1 | 2 }
   | { type: 'torneio.config'; alvo: number; tipo: TipoTorneio }
   | { type: 'torneio.sair' }
   /** apaga pessoas, pontos e frases; as opções ficam */

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { fazerCopia, lerCopia } from './copia'
 import { podioDe } from './podio'
-import { initial, performer, reduce, type Ctx } from './reducer'
+import { initial, performer, recuperar, reduce, type Ctx } from './reducer'
 import { campeao, JOGOS_TORNEIO } from './torneio'
 import type { Action, State } from './types'
 import { publicView } from './views'
-import { climaDe } from '../lib/clima'
+import { ambienteDe, climaDe } from '../lib/clima'
 
 function mesa(n = 6, semente = 5) {
   let x = semente
@@ -168,6 +168,23 @@ describe('música', () => {
     m.go({ type: 'next' })
     while (m.s.game?.kind === 'cavalos' && m.s.game.phase === 'corrida') { expect(de(m).toca).toBe(false); m.go({ type: 'race.step' }) }
     expect(de(m).toca).toBe(true)
+  })
+  it('nas cartas fica muito baixinha', () => {
+    const m = mesa(), menu = de(m).volume
+    for (const id of ['euNunca', 'istoOuAquilo'] as const) { m.go({ type: 'start', id }); expect(de(m).toca).toBe(true); expect(de(m).volume).toBeLessThan(menu / 2) }
+  })
+  it('cada jogo da sala tem o seu ambiente, e a pausa cala tudo', () => {
+    const m = mesa(), amb = () => ambienteDe(publicView(m.s, m.ids))
+    m.go({ type: 'start', id: 'ponte' }); expect(amb()).toBe(null)
+    m.go({ type: 'next' }); expect(amb()!.vento).toBeGreaterThan(0)
+    m.go({ type: 'pause' }); expect(amb()).toBe(null)
+    m.go({ type: 'go', screen: 'menu' }); expect(amb()).toBe(null)
+  })
+  it('os efeitos têm um volume à parte, que não se perde ao recomeçar', () => {
+    const m = mesa(); expect(m.s.efeitos).toBe(1)
+    m.go({ type: 'efeitos', v: 2 }); expect(m.s.efeitos).toBe(2); expect(m.s.musica).toBe(2)
+    m.go({ type: 'zerar' }); expect(m.s.efeitos).toBe(2)
+    const { efeitos: _, ...velho } = m.s; expect(recuperar(velho as typeof m.s).efeitos).toBe(1)
   })
   it('toca nos menus e cala-se a jogar, à meia-noite e quando se desliga', () => {
     const m = mesa()

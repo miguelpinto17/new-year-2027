@@ -8,7 +8,7 @@ export class Hipodromo {
   private relogio: ReturnType<typeof setInterval> | undefined
   private proxima = 0
   private emocao = 0
-  constructor(private c: AudioContext, destino: AudioNode = c.destination) {
+  constructor(private c: AudioContext, destino: AudioNode) {
     const n = c.sampleRate * 3
     this.ruido = c.createBuffer(1, n, c.sampleRate)
     const d = this.ruido.getChannelData(0)

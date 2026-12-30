@@ -4,13 +4,15 @@ import { factoCartas } from '../engine/decks'
 import type { GameId } from '../engine/types'
 import type { Pub } from '../engine/views'
 import { controlos, jogos } from '../lib/jogos'
-import { climaDe } from '../lib/clima'
-import { acordarSom, calarMusica, cortarMeta, outraMusica, porCorrida, porMusica, setSom, somPronto, tocar } from '../lib/sound'
+import { ambienteDe, climaDe } from '../lib/clima'
+import { guardarMusicas } from '../lib/guardadas'
+import { precarregar3D } from '../lib/precarga'
+import { acordarSom, calarMusica, cortarMeta, outraMusica, porAmbiente, porCorrida, porMusica, proximasMusicas, setEfeitos, setSom, somPronto, tocar } from '../lib/sound'
 import { faltaParaMeiaNoite, festa, useEcraLigado, useTick } from '../lib/util'
 import { paused, PISTA, timeLeft } from '../engine/reducer'
 import { MAX_PASSE, MIN_PASSE } from '../net/passe'
 import { useHost } from '../net/useHost'
-import { Botoes, Grupo, Musica, Opcoes, Qr, type Act } from '../components/Comuns'
+import { Botoes, Efeitos, Grupo, Musica, Opcoes, Qr, type Act } from '../components/Comuns'
 import { DeMaoEmMao } from '../components/Segredo'
 import { CHEGADA } from '../components/Corrida'
 import { MissaoTv } from '../components/Missao'
@@ -28,6 +30,7 @@ function useSons(pub: Pub) {
   const antes = useRef(pub)
   const tique = useRef(0)
   useEffect(() => { setSom(pub.som) }, [pub.som])
+  useEffect(() => { setEfeitos(pub.efeitos) }, [pub.efeitos])
   useEffect(() => {
     const a = antes.current
     antes.current = pub
@@ -143,24 +146,29 @@ function OutraMusica() {
 function useMusica(pub: Pub) {
   const p = useRef(pub)
   p.current = pub
+  const agora = useRef(() => {})
+  // a luz vermelha tem de se notar logo
+  useEffect(() => agora.current(), [pub.game])
   useEffect(() => {
     let antes = '', correu = false, acabou = 0
     const ver = () => {
-      if (document.hidden) { antes = ''; porCorrida(null); return calarMusica() }
+      if (document.hidden) { antes = ''; porCorrida(null); porAmbiente(null); return calarMusica() }
       const { game: g, cena, duelo, desafio } = p.current, parado = paused(p.current)
       const corrida = g?.kind === 'cavalos' && !cena && !duelo && !desafio && !parado ? g : null
       if (corrida?.phase === 'corrida') { porCorrida(Math.min(1, Math.max(...corrida.pos) / (PISTA - 1)), !correu && corrida.feitos < 3); correu = true; acabou = 0 }
       // depois da última carta ainda correm até à meta
       else if (corrida?.phase === 'fim' && correu) { if (!acabou) { acabou = Date.now(); porCorrida(1) } }
       else { porCorrida(null); if (g?.kind !== 'cavalos' || g.phase === 'apostas') correu = false }
+      porAmbiente(ambienteDe(p.current))
       const c = climaDe(p.current, faltaParaMeiaNoite())
       if (acabou && Date.now() - acabou < CHEGADA + 3500) c.toca = false
       const k = `${c.toca}${c.volume.toFixed(2)}${somPronto()}`
       if (k !== antes) { antes = k; porMusica(c) }
     }
     const id = setInterval(ver, 250)
+    agora.current = ver
     document.addEventListener('visibilitychange', ver)
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', ver); porCorrida(null); calarMusica() }
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', ver); porCorrida(null); porAmbiente(null); calarMusica() }
   }, [])
 }
 
@@ -272,6 +280,7 @@ export function Tv() {
   }, [haGente])
   useSons(pub)
   useMusica(pub)
+  useEffect(() => { const a = guardarMusicas(proximasMusicas), b = precarregar3D(); return () => { a(); b() } }, [])
   useTick(1000)
   const g = pub.game
   const interrompido = !!pub.duelo || !!pub.desafio || !!pub.cena
@@ -315,6 +324,7 @@ export function Tv() {
           {pub.screen === 'menu' && !interrompido && <Codigo room={room} />}
           <span className="ml-auto font-semibold">{comando && 'Comando ligado'}</span>
           <Musica pub={pub} act={act} />
+          <Efeitos pub={pub} act={act} />
           {pub.som && pub.musica > 0 && <OutraMusica />}
           <button className="btn min-h-10 px-3 py-1" aria-pressed={pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'set', key: 'som', value: !pub.som }) }}>
             {pub.som ? (somPronto() ? 'Som ligado' : 'Clica para ativar o som') : 'Som desligado'}

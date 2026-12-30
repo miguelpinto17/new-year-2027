@@ -119,12 +119,19 @@ export function Musica({ pub, act, className = 'min-h-10 px-3 py-1' }: { pub: Pu
   return <button className={`btn ${className}`} disabled={!pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'musica', v: ((pub.musica + 2) % 3) as 0 | 1 | 2 }) }}>Música {pub.som ? VOLUMES[pub.musica] : 'desligada'}</button>
 }
 
+const EFEITOS = ['baixos', 'normais', 'altos'] as const
+/** O volume dos efeitos, à parte do da música. */
+export function Efeitos({ pub, act, className = 'min-h-10 px-3 py-1' }: { pub: Pub; act: Act; className?: string }) {
+  return <button className={`btn ${className}`} disabled={!pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'efeitos', v: ((pub.efeitos + 1) % 3) as 0 | 1 | 2 }) }}>Efeitos {pub.som ? EFEITOS[pub.efeitos] : 'desligados'}</button>
+}
+
 export function Opcoes({ pub, act }: { pub: Pub; act: Act }) {
   return (
     <div className="flex flex-wrap gap-x-7 gap-y-1">
       <Interruptor on={pub.seco} set={value => act({ type: 'set', key: 'seco', value })}>Sem álcool</Interruptor>
       <Interruptor on={pub.som} set={value => act({ type: 'set', key: 'som', value })}>Som</Interruptor>
       <Musica pub={pub} act={act} />
+      <Efeitos pub={pub} act={act} />
       <Interruptor on={pub.relogio} set={value => act({ type: 'set', key: 'relogio', value })}>Mostrar relógio</Interruptor>
       <Interruptor on={pub.duelos} set={value => act({ type: 'set', key: 'duelos', value })}>Duelos surpresa</Interruptor>
       <Interruptor on={pub.desafiar} set={value => act({ type: 'set', key: 'desafiar', value })}>Desafios e missões</Interruptor>
