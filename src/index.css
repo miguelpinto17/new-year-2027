@@ -44,6 +44,38 @@
   .app :is(input, textarea) { user-select: text; -webkit-user-select: text; }
   .app button:active:not(:disabled) { filter: brightness(1.15); }
   .btn-amarelo, .btn-amarelo:hover:not(:disabled) { background: var(--color-amarelo); color: var(--color-ameixa); font-weight: 700; }
+  /* mesa de som: uma peça só, com teclas lado a lado */
+  .mesa-som { display: inline-flex; align-items: stretch; gap: 3px; background: var(--color-ameixa); border-radius: 0.9rem; padding: 4px; }
+  .mesa-tecla { display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; min-height: 2.5em; min-width: 2.7em; padding: 0 0.85em; border-radius: 0.65rem; font-weight: 600; line-height: 1; white-space: nowrap; transition: background-color 0.15s; }
+  .mesa-tecla:active { transform: translateY(2px); }
+  .mesa-chama { background: var(--color-amarelo); color: var(--color-ameixa); font-weight: 700; }
+  /* barra de baixo da TV */
+  .consola { display: flex; flex-wrap: wrap; gap: 3px; background: var(--color-ameixa); border-radius: 1.1em; padding: 5px; }
+  .consola-tecla { display: inline-flex; align-items: center; gap: 0.55em; padding: 0.42em 0.9em 0.42em 0.45em; border-radius: 0.8em; font-weight: 600; line-height: 1.1; white-space: nowrap; transition: background-color 0.15s; }
+  .consola-tecla kbd { display: grid; place-items: center; min-width: 1.85em; height: 1.85em; padding: 0 0.4em; border-radius: 0.45em; background: var(--luz, var(--color-ciano)); color: var(--color-ameixa); font: 800 0.92em/1 var(--font-sans); box-shadow: inset 0 -0.2em 0 #2a003838; transition: transform 0.1s; }
+  .consola-tecla:nth-child(6n+2) { --luz: var(--color-lima); }
+  .consola-tecla:nth-child(6n+3) { --luz: var(--color-amarelo); }
+  .consola-tecla:nth-child(6n+4) { --luz: var(--color-laranja); }
+  .consola-tecla:nth-child(6n+5) { --luz: var(--color-rubi); }
+  .consola-tecla:nth-child(6n+6) { --luz: var(--color-roxo); }
+  .consola-tecla:active kbd { transform: translateY(0.12em); }
+  .consola-principal { display: inline-flex; align-items: center; gap: 0.7em; margin-bottom: 0.25em; padding: 0.42em 0.8em 0.46em 0.95em; border-radius: 0.75em; background: var(--color-amarelo); color: var(--color-ameixa); font: 400 1.4em/1.1 var(--font-letreiro); box-shadow: 0 0.24em 0 var(--color-ameixa), 0 0 0 4px var(--color-ameixa); transition: transform 0.08s, box-shadow 0.08s; }
+  .consola-principal kbd { padding: 0.32em 0.6em; border-radius: 0.45em; background: var(--color-ameixa); color: var(--color-amarelo); font: 700 0.52em/1 var(--font-sans); }
+  .consola-principal:active { transform: translateY(0.18em); box-shadow: 0 0.06em 0 var(--color-ameixa), 0 0 0 4px var(--color-ameixa); }
+  @media (hover: hover) { .consola-tecla:hover { background: var(--color-botao); } }
+  .barras { display: inline-flex; align-items: flex-end; gap: 0.16em; height: 1.1em; }
+  .barras i { width: 0.34em; border-radius: 0.1em; background: #6b2a87; transform-origin: 50% 100%; }
+  .barras .acesa:nth-child(1) { background: var(--color-ciano); }
+  .barras .acesa:nth-child(2) { background: var(--color-lima); }
+  .barras .acesa:nth-child(3) { background: var(--color-amarelo); }
+  .barras .acesa:nth-child(4) { background: var(--color-laranja); }
+  @media (hover: hover) { .mesa-tecla:hover { background: var(--color-botao); } .mesa-chama:hover { background: var(--color-amarelo); } }
+  @media (prefers-reduced-motion: no-preference) {
+    .barras-dancam .acesa { animation: barra 0.62s ease-in-out infinite alternate; }
+    .barras-dancam .acesa:nth-child(2) { animation-duration: 0.47s; }
+    .barras-dancam .acesa:nth-child(3) { animation-duration: 0.74s; }
+    .barras-dancam .acesa:nth-child(4) { animation-duration: 0.53s; }
+  }
   .campo {
     display: block; width: 100%; min-height: 3rem; border-radius: 0.9rem; padding: 0.5rem 0.9rem;
     background: var(--color-claro); border: 3px solid var(--color-claro); color: var(--color-ameixa); font-weight: 600;
@@ -139,3 +171,4 @@
 .entrada { animation: entrada 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); box-shadow: 0 0 0 5px var(--color-amarelo); }
 .entrada-dir { --de: 110%; }
 @keyframes entrada { from { transform: translateX(var(--de, -110%)); } }
+@keyframes barra { from { transform: scaleY(0.45); } }

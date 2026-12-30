@@ -193,7 +193,8 @@ function proximoGrupo(g: WordsGame): number {
 
 function endTurn(s: State, g: WordsGame, { rand }: Ctx): State {
   const groups = g.groups.map((x, i) => (i === g.at ? { ...x, turn: x.turn + 1 } : x))
-  const base = { ...g, groups, queue: shuffle(g.queue, rand) }
+  // a palavra que ficou por acertar abre a vez do grupo seguinte; as outras voltam a baralhar-se
+  const base = { ...g, groups, queue: [...g.queue.slice(0, 1), ...shuffle(g.queue.slice(1), rand)] }
   if (g.queue.length) return { ...s, timer: null, game: { ...base, phase: 'fimTurno' } }
   return { ...s, timer: null, game: { ...base, phase: g.round === 2 ? 'fim' : 'fimRonda' } }
 }

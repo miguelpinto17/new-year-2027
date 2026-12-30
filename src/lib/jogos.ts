@@ -6,21 +6,21 @@ import type { Action, CardDeck, GameId } from '../engine/types'
 import type { Pub } from '../engine/views'
 import { faltaParaMeiaNoite } from './util'
 
-export const jogos: Record<GameId, { nome: string; desc: string; tempo: string; cor: string; telemoveis?: boolean }> = {
+export const jogos: Record<GameId, { nome: string; desc: string; tempo: string; cor: string }> = {
   euNunca: { nome: 'Eu Nunca', desc: 'Quem já o fez bebe', tempo: 'à vontade', cor: '#ff5fae' },
-  cavalos: { nome: 'Corrida de Cavalos', desc: 'Escolhe o teu cavalo e grita', tempo: '5 min', cor: '#ff6f52', telemoveis: true },
-  corda: { nome: 'Puxar a Corda', desc: 'Dois lados à sorte, um só ritmo', tempo: '1 min', cor: '#ff7d3c', telemoveis: true },
-  ponte: { nome: 'Ponte de Vidro', desc: 'Esquerda ou direita? Um parte-se', tempo: '2 min', cor: '#ff8a2c', telemoveis: true },
-  luz: { nome: 'Luz Verde, Luz Vermelha', desc: 'Corre e para a tempo', tempo: '1 min', cor: '#ff941f', telemoveis: true },
-  istoOuAquilo: { nome: 'Isto ou Aquilo', desc: 'Escolhe um lado. A minoria bebe', tempo: 'à vontade', cor: '#ffa51c', telemoveis: true },
-  maisProvavel: { nome: 'Mais Provável', desc: 'Vota em quem merece', tempo: 'à vontade', cor: '#ffbf1f', telemoveis: true },
-  quiz: { nome: 'Quem Sabe, Sabe', desc: 'Dez perguntas que valem pontos', tempo: '8 min', cor: '#ffe600', telemoveis: true },
-  conhecer: { nome: 'Quem Me Conhece', desc: 'Um quiz sobre cada um de vocês', tempo: '3 min por pessoa', cor: '#dbee00', telemoveis: true },
-  facto: { nome: 'Facto ou Treta?', desc: 'Adivinha se é verdade ou treta', tempo: '10 min', cor: '#b6f500', telemoveis: true },
-  palavras: { nome: 'Jogo das Palavras', desc: 'Descrição, mímica e uma só palavra', tempo: '30 min', cor: '#00d9ff', telemoveis: true },
-  impostor: { nome: 'Impostor', desc: 'Alguém não sabe a palavra', tempo: '5 min', cor: '#6cb4ff', telemoveis: true },
+  cavalos: { nome: 'Corrida de Cavalos', desc: 'Escolhe o teu cavalo e grita', tempo: '5 min', cor: '#ff6f52' },
+  corda: { nome: 'Puxar a Corda', desc: 'Dois lados à sorte, um só ritmo', tempo: '1 min', cor: '#ff7d3c' },
+  ponte: { nome: 'Ponte de Vidro', desc: 'Esquerda ou direita? Um parte-se', tempo: '2 min', cor: '#ff8a2c' },
+  luz: { nome: 'Luz Verde, Luz Vermelha', desc: 'Corre e para a tempo', tempo: '1 min', cor: '#ff941f' },
+  istoOuAquilo: { nome: 'Isto ou Aquilo', desc: 'Escolhe um lado. A minoria bebe', tempo: 'à vontade', cor: '#ffa51c' },
+  maisProvavel: { nome: 'Mais Provável', desc: 'Vota em quem merece', tempo: 'à vontade', cor: '#ffbf1f' },
+  quiz: { nome: 'Quem Sabe, Sabe', desc: 'Dez perguntas que valem pontos', tempo: '8 min', cor: '#ffe600' },
+  conhecer: { nome: 'Quem Me Conhece', desc: 'Um quiz sobre cada um de vocês', tempo: '3 min por pessoa', cor: '#dbee00' },
+  facto: { nome: 'Facto ou Treta?', desc: 'Adivinha se é verdade ou treta', tempo: '10 min', cor: '#b6f500' },
+  palavras: { nome: 'Jogo das Palavras', desc: 'Descrição, mímica e uma só palavra', tempo: '30 min', cor: '#00d9ff' },
+  impostor: { nome: 'Impostor', desc: 'Alguém não sabe a palavra', tempo: '5 min', cor: '#6cb4ff' },
   surpresa: { nome: 'Surpresa', desc: 'Cartas de vários jogos, sem escolher', tempo: 'à vontade', cor: '#b98aff' },
-  torneio: { nome: 'Torneio', desc: 'Vários jogos, um só vencedor', tempo: '20 min', cor: '#d9a6ff', telemoveis: true },
+  torneio: { nome: 'Torneio', desc: 'Vários jogos, um só vencedor', tempo: '20 min', cor: '#d9a6ff' },
 }
 
 export const rondas = [

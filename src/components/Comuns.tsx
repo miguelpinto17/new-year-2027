@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { MAX_POR_PESSOA, tamanhos, timeLeft } from '../engine/reducer'
 import type { Action, Player, Suit } from '../engine/types'
@@ -6,6 +6,7 @@ import type { Pub, PubGame } from '../engine/views'
 import { nivelNome } from '../engine/decks'
 import { controlos, naipes } from '../lib/jogos'
 import { useTick } from '../lib/util'
+import { Volumes } from './MesaSom'
 import type { Papel } from '../net/protocol'
 
 export type Act = (a: Action) => void
@@ -44,20 +45,34 @@ export function Temporizador({ pub, className = '' }: { pub: Pub; className?: st
   )
 }
 
-export function Botoes({ pub, act, tv }: { pub: Pub; act: Act; tv?: boolean }) {
+/** No telemóvel que comanda. */
+export function Botoes({ pub, act }: { pub: Pub; act: Act }) {
   const lista = controlos(pub)
-  // no telemóvel, muitos botões vão a três por linha, para sobrar espaço para o jogo
+  // muitos botões vão a três por linha, para sobrar espaço para o jogo
   const muitos = lista.filter(c => c.tipo !== 'principal').length > 4
   return (
-    <div className={tv ? 'tv-mini flex flex-wrap items-center gap-3' : muitos ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2'}>
+    <div className={muitos ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2'}>
       {lista.map(c => (
-        <button key={c.key} onClick={e => { if (tv && e.detail) e.currentTarget.blur(); act(c.action) }}
-          className={`btn ${c.tipo === 'principal' ? `btn-amarelo ${tv ? '' : 'col-span-full min-h-20 text-2xl'}` : tv ? '' : muitos ? 'min-h-12 px-1.5 text-base' : 'min-h-14 text-lg'}`}>
-          {c.label}
-          {tv && <kbd className={`rounded-md border px-1.5 py-0.5 font-sans text-sm font-normal ${c.tipo === 'principal' ? 'border-ameixa/50' : 'border-claro/30 text-suave'}`}>{c.tecla}</kbd>}
-        </button>
+        <button key={c.key} onClick={() => act(c.action)}
+          className={`btn ${c.tipo === 'principal' ? 'btn-amarelo col-span-full min-h-20 text-2xl' : muitos ? 'min-h-12 px-1.5 text-base' : 'min-h-14 text-lg'}`}>{c.label}</button>
       ))}
     </div>
+  )
+}
+
+/** Na TV: o que fazer a seguir salta à vista, e o resto fica junto numa peça só, cada tecla com a sua luz da pista. */
+export function Consola({ pub, act, mais = [] }: { pub: Pub; act: Act; mais?: { label: string; tecla: string; faz: () => void }[] }) {
+  const lista = controlos(pub)
+  const resto = [...lista.filter(c => c.tipo !== 'principal').map(c => ({ label: c.label, tecla: c.tecla, faz: () => act(c.action) })), ...mais]
+  // com o rato, o foco não fica preso no botão, senão a barra de espaço carregava nele
+  const carrega = (faz: () => void) => (e: MouseEvent<HTMLButtonElement>) => { if (e.detail) e.currentTarget.blur(); faz() }
+  return (
+    <>
+      {lista.filter(c => c.tipo === 'principal').map(c => (
+        <button key={c.key} className="consola-principal" onClick={carrega(() => act(c.action))}>{c.label}<kbd>{c.tecla}</kbd></button>
+      ))}
+      {resto.length > 0 && <div className="consola">{resto.map(c => <button key={c.label} className="consola-tecla" onClick={carrega(c.faz)}><kbd>{c.tecla}</kbd>{c.label}</button>)}</div>}
+    </>
   )
 }
 
@@ -113,29 +128,16 @@ function Interruptor({ on, set, children }: { on: boolean; set: (v: boolean) => 
   )
 }
 
-const VOLUMES = ['desligada', 'baixa', 'normal'] as const
-/** Cada toque passa ao volume seguinte. Com o som desligado, a música também se cala. */
-export function Musica({ pub, act, className = 'min-h-10 px-3 py-1' }: { pub: Pub; act: Act; className?: string }) {
-  return <button className={`btn ${className}`} disabled={!pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'musica', v: ((pub.musica + 2) % 3) as 0 | 1 | 2 }) }}>Música {pub.som ? VOLUMES[pub.musica] : 'desligada'}</button>
-}
-
-const EFEITOS = ['baixos', 'normais', 'altos'] as const
-/** O volume dos efeitos, à parte do da música. */
-export function Efeitos({ pub, act, className = 'min-h-10 px-3 py-1' }: { pub: Pub; act: Act; className?: string }) {
-  return <button className={`btn ${className}`} disabled={!pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'efeitos', v: ((pub.efeitos + 1) % 3) as 0 | 1 | 2 }) }}>Efeitos {pub.som ? EFEITOS[pub.efeitos] : 'desligados'}</button>
-}
-
 export function Opcoes({ pub, act }: { pub: Pub; act: Act }) {
   return (
     <div className="flex flex-wrap gap-x-7 gap-y-1">
       <Interruptor on={pub.seco} set={value => act({ type: 'set', key: 'seco', value })}>Sem álcool</Interruptor>
       <Interruptor on={pub.som} set={value => act({ type: 'set', key: 'som', value })}>Som</Interruptor>
-      <Musica pub={pub} act={act} />
-      <Efeitos pub={pub} act={act} />
       <Interruptor on={pub.relogio} set={value => act({ type: 'set', key: 'relogio', value })}>Mostrar relógio</Interruptor>
       <Interruptor on={pub.duelos} set={value => act({ type: 'set', key: 'duelos', value })}>Duelos surpresa</Interruptor>
       <Interruptor on={pub.desafiar} set={value => act({ type: 'set', key: 'desafiar', value })}>Desafios e missões</Interruptor>
       <Interruptor on={pub.rodas} set={value => act({ type: 'set', key: 'rodas', value })}>Roda dos castigos</Interruptor>
+      <div className="w-full pt-2"><Volumes pub={pub} act={act} /></div>
     </div>
   )
 }

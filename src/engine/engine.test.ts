@@ -174,12 +174,12 @@ describe('jogo das palavras', () => {
         m.go({ type: 'next' }); turnos++
         for (let i = 0; i < 4 && g().phase === 'turno'; i++) { ditas.push(g().queue[0]); m.go({ type: 'word.got' }); }
         if (g().phase === 'turno') {
-          // sem passar: a palavra por acertar fica até acabar o minuto e volta ao monte
+          // sem passar: a palavra por acertar fica até acabar o minuto e é a primeira do grupo seguinte
           const presa = g().queue[0]
           m.espera(59000); m.go({ type: 'timeout' })
           expect(g()).toMatchObject({ phase: 'turno' }); expect(g().queue[0]).toBe(presa)
           m.espera(1000); m.go({ type: 'timeout' })
-          expect(g().phase).toBe('fimTurno'); expect(g().queue).toContain(presa)
+          expect(g().phase).toBe('fimTurno'); expect(g().queue[0]).toBe(presa)
         }
         if (g().phase === 'fimTurno') m.go({ type: 'next' })
       }

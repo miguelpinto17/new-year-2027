@@ -7,12 +7,13 @@ import { controlos, jogos } from '../lib/jogos'
 import { ambienteDe, climaDe } from '../lib/clima'
 import { guardarMusicas } from '../lib/guardadas'
 import { precarregar3D } from '../lib/precarga'
-import { acordarSom, calarMusica, cortarMeta, outraMusica, porAmbiente, porCorrida, porMusica, proximasMusicas, setEfeitos, setSom, somPronto, tocar } from '../lib/sound'
+import { acordarSom, calarMusica, cortarMeta, porAmbiente, porCorrida, porMusica, proximasMusicas, setEfeitos, setSom, somPronto, tocar } from '../lib/sound'
 import { faltaParaMeiaNoite, festa, useEcraLigado, useTick } from '../lib/util'
 import { paused, PISTA, timeLeft } from '../engine/reducer'
 import { MAX_PASSE, MIN_PASSE } from '../net/passe'
 import { useHost } from '../net/useHost'
-import { Botoes, Efeitos, Grupo, Musica, Opcoes, Qr, type Act } from '../components/Comuns'
+import { Consola, Grupo, Opcoes, Qr, type Act } from '../components/Comuns'
+import { MesaTv } from '../components/MesaSom'
 import { DeMaoEmMao } from '../components/Segredo'
 import { CHEGADA } from '../components/Corrida'
 import { MissaoTv } from '../components/Missao'
@@ -131,17 +132,6 @@ function Copia({ room, copia }: { room: string; copia: () => string }) {
   return <div className="tv-mini flex flex-wrap items-center gap-x-4 gap-y-2"><button className="btn min-h-10 px-3 py-1" onClick={guardar}>Guardar cópia do grupo e dos pontos</button><span role="status" className="flex-1 text-suave empty:hidden">{feita}</span></div>
 }
 
-/** Salta a música que está a tocar e diz qual é. */
-function OutraMusica() {
-  const [titulo, setTitulo] = useState('')
-  useEffect(() => {
-    const f = (e: Event) => setTitulo((e as CustomEvent<string>).detail)
-    addEventListener('nye-musica', f)
-    return () => removeEventListener('nye-musica', f)
-  }, [])
-  return <button className="btn min-h-10 px-3 py-1" title={titulo && `A tocar: ${titulo}`} onClick={e => { if (e.detail) e.currentTarget.blur(); outraMusica() }}>Outra música</button>
-}
-
 /** Música nos menus e nas esperas; na corrida, o som do hipódromo. */
 function useMusica(pub: Pub) {
   const p = useRef(pub)
@@ -190,22 +180,31 @@ function Lobby({ pub, act, comando, room, copia }: { pub: Pub; act: Act; comando
 }
 
 /** Uma tecla para cada jogo do menu; nenhuma é usada pelos botões. */
+/** Diz porque não deu e sai sozinho pouco depois. */
+function Aviso({ pub }: { pub: Pub }) {
+  const [ver, setVer] = useState(true), texto = pub.aviso
+  // pub muda a cada toque: carregar outra vez volta a mostrar o mesmo aviso
+  useEffect(() => { setVer(true); if (!texto) return; const id = setTimeout(() => setVer(false), 4000); return () => clearTimeout(id) }, [texto, pub])
+  return ver && texto ? <p role="alert" className="rounded-xl bg-ameixa px-4 py-2 font-semibold text-amarelo">{texto}</p> : null
+}
+
+/** Atalhos do teclado, pela ordem da lista. Não aparecem no ecrã. */
 const TECLAS = '1234567890qwet'
 function Menu({ pub, act }: { pub: Pub; act: Act }) {
   return (
     <div className="-mx-[clamp(1rem,3.2vw,4.5rem)] flex flex-1 flex-col">
       <h1 className={pub.vote ? 'frase-m px-[clamp(1rem,3.2vw,4.5rem)] py-[2vh]' : 'sr-only'}>{pub.vote ? 'Braço no ar: qual destes?' : 'Escolher um jogo'}</h1>
       <ol className="flex flex-1 flex-col">
-        {(pub.vote ?? TODOS).map((id: GameId, i) => {
+        {(pub.vote ?? TODOS).map((id: GameId) => {
           const j = jogos[id]
           return (
             <li key={id} className="flex flex-1">
               <button onClick={() => act({ type: 'start', id })} style={{ background: j.cor }}
                 className="faixa flex min-h-10 w-full items-center gap-[1.6vw] px-[clamp(1rem,3.2vw,4.5rem)] text-left text-ameixa">
                 <span className={`flex shrink-0 grow items-center gap-[1.6vw] whitespace-nowrap font-letreiro leading-none ${pub.vote ? 'text-[clamp(1.8rem,min(6vw,12vh),7rem)]' : 'text-[clamp(1.2rem,min(3vw,4.6vh),3.6rem)]'}`}>
-                  <span className="w-[1em]">{TECLAS[i].toUpperCase()}</span>{j.nome}
+                  {j.nome}
                 </span>
-                <span className="hidden text-right text-[clamp(0.85rem,min(1.5vw,2.5vh),1.8rem)] font-semibold leading-tight sm:block">{j.desc}{j.telemoveis && ' (com telemóveis)'}</span>
+                <span className="hidden text-right text-[clamp(0.85rem,min(1.5vw,2.5vh),1.8rem)] font-semibold leading-tight sm:block">{j.desc}</span>
               </button>
             </li>
           )
@@ -286,6 +285,7 @@ export function Tv() {
   const interrompido = !!pub.duelo || !!pub.desafio || !!pub.cena
   const comSegredo = g && !interrompido && ((g.kind === 'palavras' && ['escrever', 'pronto', 'turno'].includes(g.phase)) || (g.kind === 'impostor' && g.phase === 'ver'))
   const aberto = emMao && !!comSegredo
+  const podeLigar = !interrompido && (!g || g.kind === 'card' || g.kind === 'frases' || ('phase' in g && (g.phase === 'apostas' || ((g.kind === 'corda' || g.kind === 'ponte' || g.kind === 'luz') && g.phase === 'pronto'))))
 
   useEffect(() => {
     const f = () => acordarSom()
@@ -322,13 +322,10 @@ export function Tv() {
           {pub.relogio && <span className="rounded-xl bg-ameixa px-4 py-2"><RelogioPequeno /></span>}
           {pub.agente && !interrompido && <span className="rounded-xl bg-ciano px-4 py-2 font-semibold text-ameixa">Há um agente secreto entre vocês</span>}
           {pub.screen === 'menu' && !interrompido && <Codigo room={room} />}
-          <span className="ml-auto font-semibold">{comando && 'Comando ligado'}</span>
-          <Musica pub={pub} act={act} />
-          <Efeitos pub={pub} act={act} />
-          {pub.som && pub.musica > 0 && <OutraMusica />}
-          <button className="btn min-h-10 px-3 py-1" aria-pressed={pub.som} onClick={e => { if (e.detail) e.currentTarget.blur(); act({ type: 'set', key: 'som', value: !pub.som }) }}>
-            {pub.som ? (somPronto() ? 'Som ligado' : 'Clica para ativar o som') : 'Som desligado'}
-          </button>
+          <div className="ml-auto flex items-center gap-4">
+            {comando && <span className="font-semibold">Comando ligado</span>}
+            <MesaTv pub={pub} act={act} />
+          </div>
         </header>
       )}
       <main className={`flex flex-1 flex-col justify-center ${pub.screen === 'menu' && !interrompido ? '' : 'py-[2vh]'}`}>
@@ -339,12 +336,13 @@ export function Tv() {
         {!interrompido && pub.screen === 'menu' && <Menu pub={pub} act={act} />}
         {!interrompido && pub.screen === 'game' && <JogoTv pub={pub} act={act} room={room} />}
       </main>
-      <footer className="sticky bottom-0 z-10 -mx-[clamp(1rem,3.2vw,4.5rem)] flex flex-wrap items-center gap-3 px-[clamp(1rem,3.2vw,4.5rem)] py-[3.4vh]">
+      <footer className="sticky bottom-0 z-10 -mx-[clamp(1rem,3.2vw,4.5rem)] tv-mini flex flex-wrap items-center gap-x-5 gap-y-3 px-[clamp(1rem,3.2vw,4.5rem)] py-[3vh]">
         <Chao />
-        <Botoes pub={pub} act={act} tv />
-        {!interrompido && (!g || g.kind === 'card' || g.kind === 'frases' || ('phase' in g && (g.phase === 'apostas' || ((g.kind === 'corda' || g.kind === 'ponte' || g.kind === 'luz') && g.phase === 'pronto')))) && <button className="btn tv-mini" onClick={() => setCodigos(true)}>Ligar telemóveis <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">C</kbd></button>}
-        {comSegredo && <button className="btn tv-mini" onClick={() => setEmMao(true)}>Sem telemóvel <kbd className="rounded-md border border-claro/30 px-1.5 py-0.5 font-sans text-sm font-normal text-suave">X</kbd></button>}
-        {pub.aviso && <p role="alert" className="tv-mini rounded-xl bg-ameixa px-4 py-2 font-semibold text-amarelo">{pub.aviso}</p>}
+        <Consola pub={pub} act={act} mais={[
+          ...(podeLigar ? [{ label: 'Ligar telemóveis', tecla: 'C', faz: () => setCodigos(true) }] : []),
+          ...(comSegredo ? [{ label: 'Sem telemóvel', tecla: 'X', faz: () => setEmMao(true) }] : []),
+        ]} />
+        <Aviso pub={pub} />
       </footer>
 
       <ReacoesTv />
