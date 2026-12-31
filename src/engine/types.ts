@@ -4,7 +4,7 @@ export type Suit = 0 | 1 | 2 | 3
 export type Nivel = 'leve' | 'atrevido' | 'semFiltro'
 export type CardDeck = 'euNunca' | 'istoOuAquilo' | 'maisProvavel' | 'facto'
 export type DeckId = CardDeck | 'impostor' | 'quiz'
-export type GameId = CardDeck | 'cavalos' | 'corda' | 'ponte' | 'luz' | 'quiz' | 'conhecer' | 'palavras' | 'impostor' | 'surpresa' | 'torneio'
+export type GameId = CardDeck | 'cavalos' | 'corda' | 'ponte' | 'luz' | 'bomba' | 'cadeiras' | 'laser' | 'chao' | 'quiz' | 'conhecer' | 'palavras' | 'impostor' | 'surpresa' | 'torneio'
 
 export interface Player { id: string; name: string; avatar: string; /** o boneco dos jogos em 3D, se já o escolheu */ aspeto?: Aspeto }
 /** endsAt está na hora do PC; quando em pausa é null e conta "left". */
@@ -50,6 +50,16 @@ export interface LuzGame {
   kind: 'luz'; phase: 'pronto' | 'contagem' | 'jogo' | 'fim'; ids: string[]; pos: Record<string, number>; visto: Record<string, number>
   luz: 'verde' | 'vermelha'; n: number; resta: number; apanhados: Record<string, number>; quedas: Record<string, number>; chegada: string[]; bebem: string[]
 }
+/** Quem fica até ao fim está em vivos; em caidos fica a ronda em que cada um saiu. */
+interface Eliminacao { ids: string[]; vivos: string[]; caidos: { id: string; n: number }[]; n: number }
+/** resta são os passos até rebentar, e nunca sai do PC. v sobe sempre que a bomba muda de mãos. */
+export interface BombaGame extends Eliminacao { kind: 'bomba'; phase: 'pronto' | 'contagem' | 'jogo' | 'bum' | 'fim'; bombas: { com: string; de: string | null; v: number }[]; resta: number }
+/** Em jogo está a música a tocar. tempos são os milissegundos que cada um demorou a sentar-se, medidos no seu telemóvel. */
+export interface CadeirasGame extends Eliminacao { kind: 'cadeiras'; phase: 'pronto' | 'jogo' | 'sentar' | 'ronda' | 'fim'; tempos: Record<string, number>; saem: string[]; resta: number }
+/** tocou é a última passagem em que cada um foi apanhado; ultima, o instante em que alguém saiu. */
+export interface LaserGame extends Eliminacao { kind: 'laser'; phase: 'pronto' | 'contagem' | 'jogo' | 'fim'; passagens: number[]; tocou: Record<string, number>; ultima: number }
+/** mapa diz que símbolo tem cada um dos nove ladrilhos. */
+export interface ChaoGame extends Eliminacao { kind: 'chao'; phase: 'pronto' | 'decorar' | 'escolher' | 'cair' | 'fim'; mapa: number[]; alvo: number | null; escolhas: Record<string, number>; aguentou: boolean }
 /** ids está pela ordem em que cada um explica. */
 export interface Grupo { ids: string[]; turn: number; round: number; total: number }
 export interface WordsGame {
@@ -137,7 +147,7 @@ export interface ConhecerGame {
   ronda: Record<string, number>; acertos: Record<string, number>
   pontos: Record<string, number>; feitas: Record<string, number>
 }
-export type Game = TorneioGame | CordaGame | PonteGame | LuzGame | CardGame | ConhecerGame | FrasesGame | QuizGame | RaceGame | WordsGame | ImpostorGame | PremiosGame | PrevisoesGame
+export type Game = TorneioGame | CordaGame | PonteGame | LuzGame | BombaGame | CadeirasGame | LaserGame | ChaoGame | CardGame | ConhecerGame | FrasesGame | QuizGame | RaceGame | WordsGame | ImpostorGame | PremiosGame | PrevisoesGame
 
 export type TipoTorneio = 'rapidos' | 'todos'
 /** Vários jogos seguidos; ganha quem chegar primeiro às vitórias combinadas, sozinho à frente. */
@@ -246,6 +256,12 @@ export type Action =
   | { type: 'ponte.escolher'; playerId: string; v: 0 | 1 }
   /** tocou na luz vermelha número n, quando já ia em v toques */
   | { type: 'luz.apanhado'; playerId: string; n: number; v: number }
+  | { type: 'bomba.passar'; playerId: string; para: string; v: number }
+  /** ms é o tempo de reação; -1 se tocou com a música ainda a tocar */
+  | { type: 'cadeira.sentar'; playerId: string; ms: number }
+  /** foi apanhado na passagem número i */
+  | { type: 'laser.toque'; playerId: string; i: number }
+  | { type: 'chao.escolher'; playerId: string; v: number }
   /** quem comanda chama já o próximo desafio da fila */
   | { type: 'desafio.chamar' }
   | { type: 'words.submit'; playerId: string; words: string[] }

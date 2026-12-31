@@ -24,7 +24,7 @@ function limparHip(t: string): string {
 export function podeInterromper(s: State, ctx: Ctx): boolean {
   const g = s.game
   return !s.timer && !s.duelo && !s.desafio && !s.cena && !ctx.sossego && s.screen !== 'lobby' && g?.kind !== 'premios' && g?.kind !== 'torneio' && g?.kind !== 'previsoes'
-    && !(g?.kind === 'cavalos' && g.phase === 'corrida') && !((g?.kind === 'palavras' || g?.kind === 'conhecer') && g.phase === 'escrever')
+    && !(g?.kind === 'cavalos' && g.phase !== 'fim') && !((g?.kind === 'palavras' || g?.kind === 'conhecer') && g.phase === 'escrever')
 }
 /** Passa à frente quem ainda lançou menos; dentro disso, quem pediu primeiro. */
 export const porOrdem = (s: State) => [...s.fila].sort((a, b) => (s.lancados[a.autor] ?? 0) - (s.lancados[b.autor] ?? 0))

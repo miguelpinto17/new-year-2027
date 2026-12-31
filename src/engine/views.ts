@@ -1,10 +1,11 @@
 import { decksDe } from './caixa'
 import { impostorCartas } from './decks'
+import { eGrupo } from './grupo'
 import { andamento, performer, timeLeft } from './reducer'
 import { alvosDe, cheio, haAgente, repararam } from './missao'
 import { esperaNaFila, podeInterromper } from './desafio'
 import { atual, fichaCheia, quantas } from './conhecer'
-import type { TorneioGame, CordaGame, LuzGame, PonteGame, CenaMissao, Tabela, Duelo, Previsao, PrevisoesGame, Roda, CardGame, ConhecerGame, Desafio, Ficha, Frase, FrasesGame, ImpostorGame, Player, PremiosGame, QuizGame, RaceGame, State, WordsGame } from './types'
+import type { BombaGame, CadeirasGame, ChaoGame, LaserGame, TorneioGame, CordaGame, LuzGame, PonteGame, CenaMissao, Tabela, Duelo, Previsao, PrevisoesGame, Roda, CardGame, ConhecerGame, Desafio, Ficha, Frase, FrasesGame, ImpostorGame, Player, PremiosGame, QuizGame, RaceGame, State, WordsGame } from './types'
 
 export type PubWords = Omit<WordsGame, 'words' | 'queue' | 'got'> & {
   submitted: string[]; escritas: number; left: number; got: number; gotWords: string[]; performer: Player | null
@@ -28,7 +29,13 @@ export type PubPrevisoes = Omit<PrevisoesGame, 'volta' | 'atual'> & { sobre: str
 /** O texto e quem mandou a missão só aparecem no fim. */
 export type PubMissao = Omit<CenaMissao, 'original'> & { /** quem já escolheu */ escolheram: string[]; responderam: string[]; repararam: string[] }
 export type PubDuelo = Duelo & { apostaram: string[]; /** nos penáltis, quem já escolheu o lado */ escolheram: string[] }
-export type PubGame = TorneioGame | PubCard | PubConhecer | PubFrases | PubQuiz | PubCorda | PubPonte | PubLuz | Omit<RaceGame, 'deck' | 'side'> & { side: RaceGame['side']; feitos: number; passos: number; ritmo: number } | PubWords | PubImpostor | PubPremios | PubPrevisoes
+export type PubGame = TorneioGame | PubCard | PubConhecer | PubFrases | PubQuiz | PubCorda | PubPonte | PubLuz | PubArena | Omit<RaceGame, 'deck' | 'side'> & { side: RaceGame['side']; feitos: number; passos: number; ritmo: number } | PubWords | PubImpostor | PubPremios | PubPrevisoes
+/** Quando rebenta a bomba e quando para a música só a TV sabe; o mapa do chão esconde-se enquanto se escolhe. */
+export type PubBomba = Omit<BombaGame, 'resta'>
+export type PubCadeiras = Omit<CadeirasGame, 'resta'>
+export type PubArena = PubBomba | PubCadeiras | LaserGame | ChaoGame
+export type PubGrupo = PubCorda | PubPonte | PubLuz | PubArena
+export const pubGrupo = (g: PubGame | null | undefined): g is PubGrupo => eGrupo(g)
 export type PubCorda = Omit<CordaGame, 'visto'>
 export type PubLuz = Omit<LuzGame, 'visto' | 'resta'>
 /** Enquanto se escolhe só se sabe quem já escolheu, nunca o quê. */
@@ -55,6 +62,9 @@ export function publicView(s: State, online: string[] = []): Pub {
   else if (g.kind === 'card') game = { ...g, votes: g.revealed ? g.votes : {}, voted: Object.keys(g.votes) }
   else if (g.kind === 'corda') { const { visto: _v, ...pub } = g; game = pub }
   else if (g.kind === 'luz') { const { visto: _v, resta: _r, ...pub } = g; game = pub }
+  else if (g.kind === 'bomba' || g.kind === 'cadeiras') { const { resta: _r, ...pub } = g; game = pub as PubArena }
+  else if (g.kind === 'laser') game = g
+  else if (g.kind === 'chao') game = { ...g, mapa: g.phase === 'escolher' ? [] : g.mapa }
   else if (g.kind === 'ponte') game = { ...g, escolhas: g.phase === 'escolha' ? {} : g.escolhas, voted: Object.keys(g.escolhas) }
   else if (g.kind === 'frases') {
     const minhas = caixa.filter(f => decksDe(g.id).includes(f.deck))
@@ -119,6 +129,8 @@ export interface Priv {
   id: string
   /** os meus pontos na classificação geral; o lugar só se sabe quando a TV a mostra */
   pontos: number
+  /** o meu lugar quando a TV mostrou a classificação pela última vez */
+  lugar: number | null
   /** milissegundos até poder lançar outro desafio, e o meu voto no que está a decorrer */
   descanso: number
   /** milissegundos até o meu desafio poder aparecer, se tenho um na fila */
@@ -164,7 +176,7 @@ export function privateView(s: State, id: string, now = 0): Priv {
     missaoNaTv: c && (c.autor === id || alvosDe(c).includes(id)) ? { texto: c.texto, souAutor: c.autor === id } : null, reparei: c?.respostas[id] ?? null,
     aposta: s.duelo?.apostas[id] ?? null, previsoes: s.previsoes.filter(p => p.autor === id).map(({ autor: _, ...p }) => p),
     minhaPrevisao: g?.kind === 'previsoes' && s.previsoes.some(p => p.id === g.atual && p.autor === id),
-    id, pontos: s.pontos[id] ?? 0, descanso: Math.max(0, (s.descanso[id] ?? 0) - now), naFila: esperaNaFila(s, id, now), votoDesafio: s.desafio?.votos[id] ?? null, meuNumero: s.desafio?.hip?.nums[id] ?? null, frases: s.caixa.filter(f => f.autor === id).map(({ autor: _, ...f }) => f), ficha: null, words: null, current: null, vote: null, impostor: null }
+    id, pontos: s.pontos[id] ?? 0, lugar: s.lugares[id] ?? null, descanso: Math.max(0, (s.descanso[id] ?? 0) - now), naFila: esperaNaFila(s, id, now), votoDesafio: s.desafio?.votos[id] ?? null, meuNumero: s.desafio?.hip?.nums[id] ?? null, frases: s.caixa.filter(f => f.autor === id).map(({ autor: _, ...f }) => f), ficha: null, words: null, current: null, vote: null, impostor: null }
   if (g?.kind === 'card') priv.vote = g.votes[id] ?? null
   if (g?.kind === 'ponte' && g.escolhas[id] !== undefined) priv.vote = String(g.escolhas[id])
   if (g?.kind === 'previsoes') priv.vote = g.votos[id] ?? null

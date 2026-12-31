@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { TODOS } from '../engine/reducer'
 import { factoCartas } from '../engine/decks'
-import type { GameId } from '../engine/types'
-import type { Pub } from '../engine/views'
-import { controlos, jogos } from '../lib/jogos'
+import { pubGrupo, type Pub } from '../engine/views'
+import { cartaz, controlos } from '../lib/jogos'
 import { ambienteDe, climaDe } from '../lib/clima'
 import { guardarMusicas } from '../lib/guardadas'
 import { precarregar3D } from '../lib/precarga'
@@ -22,6 +21,8 @@ import { RodaTv } from '../components/Roda'
 import { DesafioTv } from '../components/Desafio'
 import { DueloTv } from '../components/Duelo'
 import { JogoTv } from '../components/JogoTv'
+import { MenuTv, TECLAS } from '../components/MenuTv'
+import { Abertura, jogoDe, useCor } from '../components/Abertura'
 import { MeiaNoite, RelogioGrande, RelogioPequeno } from '../components/Relogio'
 import { Entradas } from '../components/Festa'
 import { ReacoesTv } from '../components/Reacoes'
@@ -116,9 +117,6 @@ function useSons(pub: Pub) {
   }, [pub.timer])
 }
 
-/** Para quem chega a meio da festa saber sempre por onde entrar. */
-const Codigo = ({ room }: { room: string }) => <span className="rounded-xl bg-ameixa px-4 py-2 font-semibold">Entra em {location.host}{location.pathname.replace(/\/$/, '')} com o código <strong className="ml-1 text-[1.25em] tracking-widest text-amarelo">{room}</strong></span>
-
 function descarregar(nome: string, texto: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([texto], { type: 'application/json' }))
@@ -162,13 +160,13 @@ function useMusica(pub: Pub) {
   }, [])
 }
 
-function Lobby({ pub, act, comando, room, copia }: { pub: Pub; act: Act; comando: boolean; room: string; copia: () => string }) {
+function Lobby({ pub, act, comando, room, copia, ligar }: { ligar: () => void; pub: Pub; act: Act; comando: boolean; room: string; copia: () => string }) {
   return (
     <div className="grid items-center gap-x-[4vw] gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       <RelogioGrande className="mx-auto w-[min(62vh,86vw)] text-[clamp(1rem,min(1.7vw,3vh),2rem)]" />
       <div className="space-y-[3vh]">
         <h1 className="titulo text-[clamp(2.6rem,5.2vw,7rem)] leading-none">NYE Party Hub</h1>
-        <p className="tv-mini"><Codigo room={room} /></p>
+        {!pub.online.length && <button className="btn btn-amarelo tv-texto" onClick={ligar}>Ligar telemóveis</button>}
         <div className="painel space-y-[1.8vh] p-[clamp(1.1rem,min(2vw,3vh),2.2rem)]">
           <Grupo pub={pub} act={act} tirar={!comando} />
           <Opcoes pub={pub} act={act} />
@@ -179,39 +177,12 @@ function Lobby({ pub, act, comando, room, copia }: { pub: Pub; act: Act; comando
   )
 }
 
-/** Uma tecla para cada jogo do menu; nenhuma é usada pelos botões. */
 /** Diz porque não deu e sai sozinho pouco depois. */
 function Aviso({ pub }: { pub: Pub }) {
   const [ver, setVer] = useState(true), texto = pub.aviso
   // pub muda a cada toque: carregar outra vez volta a mostrar o mesmo aviso
   useEffect(() => { setVer(true); if (!texto) return; const id = setTimeout(() => setVer(false), 4000); return () => clearTimeout(id) }, [texto, pub])
   return ver && texto ? <p role="alert" className="rounded-xl bg-ameixa px-4 py-2 font-semibold text-amarelo">{texto}</p> : null
-}
-
-/** Atalhos do teclado, pela ordem da lista. Não aparecem no ecrã. */
-const TECLAS = '1234567890qwet'
-function Menu({ pub, act }: { pub: Pub; act: Act }) {
-  return (
-    <div className="-mx-[clamp(1rem,3.2vw,4.5rem)] flex flex-1 flex-col">
-      <h1 className={pub.vote ? 'frase-m px-[clamp(1rem,3.2vw,4.5rem)] py-[2vh]' : 'sr-only'}>{pub.vote ? 'Braço no ar: qual destes?' : 'Escolher um jogo'}</h1>
-      <ol className="flex flex-1 flex-col">
-        {(pub.vote ?? TODOS).map((id: GameId) => {
-          const j = jogos[id]
-          return (
-            <li key={id} className="flex flex-1">
-              <button onClick={() => act({ type: 'start', id })} style={{ background: j.cor }}
-                className="faixa flex min-h-10 w-full items-center gap-[1.6vw] px-[clamp(1rem,3.2vw,4.5rem)] text-left text-ameixa">
-                <span className={`flex shrink-0 grow items-center gap-[1.6vw] whitespace-nowrap font-letreiro leading-none ${pub.vote ? 'text-[clamp(1.8rem,min(6vw,12vh),7rem)]' : 'text-[clamp(1.2rem,min(3vw,4.6vh),3.6rem)]'}`}>
-                  {j.nome}
-                </span>
-                <span className="hidden text-right text-[clamp(0.85rem,min(1.5vw,2.5vh),1.8rem)] font-semibold leading-tight sm:block">{j.desc}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
-    </div>
-  )
 }
 
 /** Escreve-se à frente de todos, por isso aparece em pontinhos. */
@@ -279,13 +250,17 @@ export function Tv() {
   }, [haGente])
   useSons(pub)
   useMusica(pub)
+  // as fotografias do menu ficam logo prontas, para não piscarem ao passar de um jogo para o outro
+  useEffect(() => { const fotos = TODOS.flatMap(id => [false, true].map(g => { const i = new Image(); i.src = cartaz(id, g); return i })); return () => { fotos.length = 0 } }, [])
   useEffect(() => { const a = guardarMusicas(proximasMusicas), b = precarregar3D(); return () => { a(); b() } }, [])
   useTick(1000)
   const g = pub.game
   const interrompido = !!pub.duelo || !!pub.desafio || !!pub.cena
   const comSegredo = g && !interrompido && ((g.kind === 'palavras' && ['escrever', 'pronto', 'turno'].includes(g.phase)) || (g.kind === 'impostor' && g.phase === 'ver'))
   const aberto = emMao && !!comSegredo
-  const podeLigar = !interrompido && (!g || g.kind === 'card' || g.kind === 'frases' || ('phase' in g && (g.phase === 'apostas' || ((g.kind === 'corda' || g.kind === 'ponte' || g.kind === 'luz') && g.phase === 'pronto'))))
+  const noMenu = pub.screen === 'menu' && !interrompido && !pub.vote
+  useCor(jogoDe(g))
+  const podeLigar = !interrompido && (!g || g.kind === 'card' || g.kind === 'frases' || ('phase' in g && (g.phase === 'apostas' || (pubGrupo(g) && g.phase === 'pronto'))))
 
   useEffect(() => {
     const f = () => acordarSom()
@@ -315,29 +290,28 @@ export function Tv() {
   }, [pub, act, aberto, comSegredo, codigos])
 
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-clip px-[clamp(1rem,3.2vw,4.5rem)]">
+    <div className={`flex ${noMenu ? 'h-dvh' : 'min-h-dvh'} flex-col overflow-x-clip px-[clamp(1rem,3.2vw,4.5rem)]`}>
       <Focos />
       {pub.screen !== 'lobby' && (
         <header className="tv-mini flex flex-wrap items-center gap-x-8 gap-y-2 py-[2vh]">
           {pub.relogio && <span className="rounded-xl bg-ameixa px-4 py-2"><RelogioPequeno /></span>}
           {pub.agente && !interrompido && <span className="rounded-xl bg-ciano px-4 py-2 font-semibold text-ameixa">Há um agente secreto entre vocês</span>}
-          {pub.screen === 'menu' && !interrompido && <Codigo room={room} />}
-          <div className="ml-auto flex items-center gap-4">
+                    <div className="ml-auto flex items-center gap-4">
             {comando && <span className="font-semibold">Comando ligado</span>}
             <MesaTv pub={pub} act={act} />
           </div>
         </header>
       )}
       <main className={`flex flex-1 flex-col justify-center ${pub.screen === 'menu' && !interrompido ? '' : 'py-[2vh]'}`}>
-        {pub.screen === 'lobby' && <Lobby pub={pub} act={act} comando={comando} room={room} copia={copia} />}
+        {pub.screen === 'lobby' && <Lobby pub={pub} act={act} comando={comando} room={room} copia={copia} ligar={() => setCodigos(true)} />}
         {pub.cena && (pub.cena.kind === 'tabela' ? <TabelaTv pub={pub} t={pub.cena} /> : pub.cena.kind === 'roda' ? <RodaTv pub={pub} r={pub.cena} /> : <MissaoTv pub={pub} c={pub.cena} />)}
         {pub.desafio && <DesafioTv pub={pub} d={pub.desafio} />}
         {pub.duelo && <DueloTv pub={pub} d={pub.duelo} act={act} />}
-        {!interrompido && pub.screen === 'menu' && <Menu pub={pub} act={act} />}
+        {!interrompido && pub.screen === 'menu' && <MenuTv pub={pub} act={act} ativo={!codigos} />}
         {!interrompido && pub.screen === 'game' && <JogoTv pub={pub} act={act} room={room} />}
       </main>
       <footer className="sticky bottom-0 z-10 -mx-[clamp(1rem,3.2vw,4.5rem)] tv-mini flex flex-wrap items-center gap-x-5 gap-y-3 px-[clamp(1rem,3.2vw,4.5rem)] py-[3vh]">
-        <Chao />
+        {!noMenu && <Chao />}
         <Consola pub={pub} act={act} mais={[
           ...(podeLigar ? [{ label: 'Ligar telemóveis', tecla: 'C', faz: () => setCodigos(true) }] : []),
           ...(comSegredo ? [{ label: 'Sem telemóvel', tecla: 'X', faz: () => setEmMao(true) }] : []),
@@ -345,6 +319,7 @@ export function Tv() {
         <Aviso pub={pub} />
       </footer>
 
+      <Abertura pub={pub} />
       <ReacoesTv />
       <Entradas pub={pub} pode={(pub.screen === 'lobby' || pub.screen === 'menu') && !interrompido && !codigos} />
       {codigos && <Codigos room={room} rede={rede} comando={comando} pub={pub} temPasse={temPasse} mudarPasse={mudarPasse} fechar={() => setCodigos(false)} />}

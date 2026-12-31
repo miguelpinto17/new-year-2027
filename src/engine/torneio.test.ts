@@ -28,6 +28,10 @@ function jogar(m: ReturnType<typeof mesa>) {
     if (g.kind === 'cavalos' && g.phase === 'apostas') { for (const id of m.ids) m.go({ type: 'bet', playerId: id, bet: { suit: Math.floor(m.rand() * 4) as 0, sips: 1 } }); m.go({ type: 'next' }) }
     else if (g.kind === 'cavalos') m.go({ type: 'race.step' })
     else if ((g.kind === 'corda' || g.kind === 'luz') && g.phase === 'jogo') { for (const id of m.ids) v[id] = (v[id] ?? 0) + Math.floor(m.rand() * 6); m.go({ type: 'grupo.passo', v }); m.passa(700); m.go({ type: 'timeout' }) }
+    else if ((g.kind === 'bomba' || g.kind === 'cadeiras') && g.phase === 'jogo') { m.go({ type: 'grupo.passo', v: {} }); m.passa(700) }
+    else if (g.kind === 'laser' && g.phase === 'jogo') { const k = g.passagens.filter(p => p <= 62_000 - (m.s.timer!.endsAt! - m.now)).length; for (const id of g.vivos) { v[id] = k; if (k && m.rand() < 0.08) m.go({ type: 'laser.toque', playerId: id, i: k - 1 }) } m.passa(700); m.go({ type: 'grupo.passo', v }); if (m.s.timer && m.s.timer.endsAt! <= m.now) m.go({ type: 'timeout' }) }
+    else if (g.kind === 'cadeiras' && g.phase === 'sentar') { for (const id of g.vivos) m.go({ type: 'cadeira.sentar', playerId: id, ms: Math.floor(m.rand() * 900) }); m.go({ type: 'reveal' }) }
+    else if (g.kind === 'chao' && g.phase === 'escolher') { for (const id of g.vivos) m.go({ type: 'chao.escolher', playerId: id, v: Math.floor(m.rand() * 9) }); m.passa(9000); m.go({ type: 'timeout' }) }
     else if (g.kind === 'quiz' && g.phase === 'pergunta') { for (const id of m.ids) m.go({ type: 'quiz.answer', playerId: id, o: Math.floor(m.rand() * 4) }); m.go({ type: 'reveal' }) }
     else if (g.kind === 'impostor' && g.phase === 'apontar') { for (const id of m.ids) m.go({ type: 'imp.vote', playerId: id, to: m.ids[Math.floor(m.rand() * m.ids.length)] }); m.go({ type: 'reveal' }) }
     else if (m.s.timer) { m.passa(100_000); m.go({ type: 'timeout' }) }
@@ -58,7 +62,7 @@ describe('torneio', () => {
       expect(m.s.torneio!.vitorias[c]).toBeGreaterThanOrEqual(3)
       expect(m.s.contas[c].torneios).toBe(1)
       // com 15 pessoas e empates pelo meio, não se arrasta
-      expect(m.s.torneio!.n).toBeLessThanOrEqual(14)
+      expect(m.s.torneio!.n).toBeLessThanOrEqual(20)
       m.go({ type: 'next' })
       expect(m.s).toMatchObject({ screen: 'menu', game: null, torneio: null })
     }

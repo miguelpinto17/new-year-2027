@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { TODOS } from '../engine/reducer'
 import { factoCartas, istoCartas, textoEuNunca, textoProvavel } from '../engine/decks'
-import { jogos, naipes } from '../lib/jogos'
+import { jogoDe, useCor } from '../components/Abertura'
+import { cartaz, jogos, naipes } from '../lib/jogos'
 import { ler, guardar, useEcraLigado, vibrar } from '../lib/util'
-import type { Priv, Pub } from '../engine/views'
+import { GRUPO } from '../engine/grupo'
+import { pubGrupo, type Priv, type Pub } from '../engine/views'
 import type { Action, CardGame } from '../engine/types'
 import type { Papel } from '../net/protocol'
 import { useClient } from '../net/useClient'
@@ -59,15 +61,15 @@ function resumo(g: CardGame) {
   }
 }
 
-const DE_TODOS: string[] = ['corda', 'ponte', 'luz']
+const DE_TODOS: readonly string[] = GRUPO
 function Comandar({ pub, act, priv, peek, espreitar, toques }: { toques: Toques; pub: Pub; act: Act; priv: Priv | null; peek: Priv | null; espreitar: (id: string | null) => void }) {
   const [quem, setQuem] = useState<string | null>(null)
   const g = pub.game
   const escolher = (id: string | null) => { setQuem(id); espreitar(id) }
   if (pub.screen === 'menu') return (
-    <ul className="space-y-2">
+    <ul className="grid grid-cols-2 gap-3">
       {(pub.vote ?? TODOS).map(id => (
-        <li key={id}><button style={{ background: jogos[id].cor }} className="flex min-h-14 w-full items-center justify-between rounded-2xl px-4 text-left font-letreiro text-2xl text-ameixa" onClick={() => act({ type: 'start', id })}>{jogos[id].nome}<span className="font-sans text-sm font-semibold">{jogos[id].tempo}</span></button></li>
+        <li key={id}><button className="cartaz h-40 w-full rounded-3xl!" onClick={() => act({ type: 'start', id })}><img src={cartaz(id)} alt="" loading="lazy" /><span className="cartaz-nome text-[1.45rem]!">{jogos[id].nome}</span></button></li>
       ))}
     </ul>
   )
@@ -76,7 +78,7 @@ function Comandar({ pub, act, priv, peek, espreitar, toques }: { toques: Toques;
   if (g.kind === 'torneio' && !priv) return <p className="text-lg">O torneio está na TV.</p>
   // quem comanda também joga: vota e responde aqui mesmo, sem trocar de separador
   if (priv && (g.kind === 'torneio' || g.kind === 'frases' || g.kind === 'conhecer' || g.kind === 'previsoes' || g.kind === 'quiz' || (g.kind === 'card' && g.deck !== 'euNunca') || g.kind === 'premios' || (g.kind === 'impostor' && (g.phase === 'apontar' || g.phase === 'revelado')) || DE_TODOS.includes(g.kind) || (g.kind === 'cavalos' && g.phase !== 'apostas'))) return <Segredo pub={pub} priv={priv} act={act} toques={toques} />
-  if (g.kind === 'corda' || g.kind === 'ponte' || g.kind === 'luz') return <div className="space-y-4"><p className="text-lg">O jogo está na TV. Para também jogares, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
+  if (pubGrupo(g)) return <div className="space-y-4"><p className="text-lg">O jogo está na TV. Para também jogares, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
   if (g.kind === 'frases') return <div className="space-y-4"><p className="text-lg">O grupo está a escrever frases. Para também escreveres, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
   if (g.kind === 'previsoes') return <div className="space-y-4"><p className="text-lg">As previsões estão na TV. Para também entrares, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
   if (g.kind === 'conhecer') return <div className="space-y-4"><p className="text-lg">O jogo está na TV. Para também entrares, escolhe o teu nome no separador Eu.</p><Temporizador pub={pub} /></div>
@@ -112,6 +114,7 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
   const [aba, setAba] = useState<'comando' | 'eu' | 'grupo'>('comando')
   useEcraLigado()
   useInteiroSozinho()
+  useCor(jogoDe(vista?.pub.game ?? null))
   const act = (a: Action) => { vibrar(15); enviar(a) }
 
   const aviso = estado === 'ligado' ? null : {
@@ -170,7 +173,7 @@ export function Telemovel({ room, papel }: { room: string; papel: Papel }) {
           : <div className="space-y-5">{chamada && <button className="btn min-h-16 w-full border-4 border-ciano text-lg" onClick={() => setAba('eu')}>Falta a tua parte neste jogo</button>}<Comandar pub={pub} act={act} priv={priv} peek={peek} espreitar={espreitar} toques={toques} /></div>}
       </Meio>
       {priv && eu && (() => {
-        const pode = !ocupado && !(g?.kind === 'cavalos' && g.phase === 'corrida') && !pub.duelo && !pub.desafio && (!comando || aba !== 'grupo')
+        const pode = !ocupado && !(g?.kind === 'cavalos' && g.phase !== 'fim') && !pub.duelo && !pub.desafio && (!comando || aba !== 'grupo')
         return <div className={`barra grid shrink-0 auto-cols-fr grid-flow-col items-center gap-2 px-4 ${pode ? 'pt-2 pb-3' : ''}`}><Desafiar pub={pub} priv={priv} act={act} pode={pode} />{pode && <MandarMissao pub={pub} priv={priv} act={act} />}</div>
       })()}
       {eu && !ocupado && (!comando || aba === 'eu') && <Reagir reagir={reagir} />}

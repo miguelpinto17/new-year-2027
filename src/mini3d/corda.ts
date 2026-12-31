@@ -144,7 +144,7 @@ export class Corda3D extends Palco<EstadoCorda> {
       // inclinam-se sempre para longe do fosso, estejam virados para onde estiverem
       b.grupo.rotation.z += (-s * b.corpo.rotation.z - b.grupo.rotation.z) * (1 - Math.exp(-dt * 16)); b.corpo.rotation.z = 0
       b.grupo.position.set(x, y, z)
-      b.nome.position.y = fila > 0 ? -0.2 : 1.66 + b.alto; b.nome.visible = !perdeu
+      b.nome.position.y = fila > 0 ? -0.2 : 1.66 + b.alto; b.nome.visible = !perdeu && !!b.g.nome
     }
     this.espuma.passo(dt); this.onda *= Math.exp(-dt * 1.6); this.tanque.scale.y = 1 + Math.sin(T * 13) * 0.3 * this.onda; this.tanque.position.y = Math.sin(T * 1.3) * 0.012 + Math.abs(Math.sin(T * 6.5)) * 0.07 * this.onda
     if (e.fase === 'fim' && w !== null && f > 0.9 && f < 3.6) for (let k = 0; k < 3; k++) this.papel.solta((Math.random() - 0.5) * 6 + sinal * 4, 3.6, (Math.random() - 0.5) * 3, [0, 0, 0], 0.8, 0.12, 4)

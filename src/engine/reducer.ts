@@ -10,7 +10,7 @@ import { abrirPrevisoes, avisarPrevisoes, largarPrevisoes, maisTarde, novaPrevis
 import { marcarRoda, novaRoda, passoRoda } from './roda'
 import { chamar, novoDesafio, passoDesafio } from './desafio'
 import { abrirTorneio, marcarTorneio, passoTorneio } from './torneio'
-import { eGrupo, mexerGrupo, novoGrupo, passoGrupo, sairGrupo, tempoGrupo } from './grupo'
+import { eGrupo, idGrupo, mexerGrupo, novoGrupo, passoGrupo, sairGrupo, tempoGrupo } from './grupo'
 import { deckSize, euNuncaCartas, quizCartas } from './decks'
 import type {
   Action, CardDeck, CardGame, DeckId, GameId, Grupo, ImpostorGame, Player, QuizGame, RaceGame, State, Suit, Timer, WordsGame,
@@ -32,7 +32,7 @@ export const MAX_NOME = 16
 export const MAX_PALAVRA = 30
 export const MAX_POR_PESSOA = 10
 export const TODOS: GameId[] = [
-  'euNunca', 'cavalos', 'corda', 'ponte', 'luz', 'istoOuAquilo', 'maisProvavel', 'quiz', 'conhecer', 'facto', 'palavras', 'impostor', 'surpresa', 'torneio',
+  'euNunca', 'cavalos', 'corda', 'ponte', 'luz', 'bomba', 'cadeiras', 'laser', 'chao', 'istoOuAquilo', 'maisProvavel', 'quiz', 'conhecer', 'facto', 'palavras', 'impostor', 'surpresa', 'torneio',
 ]
 const SURPRESA: CardDeck[] = ['euNunca', 'maisProvavel', 'istoOuAquilo', 'facto']
 
@@ -206,7 +206,7 @@ const novasPalavras = (porPessoa = 3, tamanho = 3): WordsGame => ({
 function start(s: State, id: GameId, ctx: Ctx): State {
   const clean = { ...s, vote: null, timer: null }
   if (id === 'cavalos') return { ...clean, screen: 'game', game: newRace(ctx.rand) }
-  if (id === 'corda' || id === 'ponte' || id === 'luz') return novoGrupo(s, id, ctx)
+  if (idGrupo(id)) return novoGrupo(s, id, ctx)
   if (id === 'impostor') {
     if (s.players.length < 4) return { ...s, aviso: 'O Impostor precisa de pelo menos 4 pessoas no grupo.' }
     return newImpostor(clean, ctx)
@@ -369,7 +369,7 @@ function step(s: State, a: Action, ctx: Ctx): State {
     if (d) return d
   }
   switch (a.type) {
-    case 'torneio.config': case 'torneio.sair': case 'grupo.passo': case 'ponte.escolher': case 'luz.apanhado': case 'desafio.chamar': return s
+    case 'torneio.config': case 'torneio.sair': case 'grupo.passo': case 'ponte.escolher': case 'luz.apanhado': case 'bomba.passar': case 'cadeira.sentar': case 'laser.toque': case 'chao.escolher': case 'desafio.chamar': return s
     case 'player.avatar':
       if (!AVATARES.includes(a.avatar) || s.players.some(p => p.avatar === a.avatar)) return s
       return { ...s, players: s.players.map(p => (p.id === a.playerId ? { ...p, avatar: a.avatar } : p)) }
@@ -496,8 +496,8 @@ function step(s: State, a: Action, ctx: Ctx): State {
       const { [a.playerId]: _, ...votes } = g.votes
       return { ...s, game: { ...g, votes: novos.length ? { ...votes, [a.playerId]: novos } : votes } }
     }
-    case 'duelo': return s.screen === 'lobby' || s.timer ? s : novoDuelo(s, ctx)
-    case 'roda': return s.screen === 'lobby' || s.timer || !s.players.length ? s : novaRoda(s, pick(aquiOuTodos(s, 1), ctx.rand), ctx)
+    case 'duelo': return s.screen === 'lobby' || s.timer || (g?.kind === 'cavalos' && g.phase === 'corrida') ? s : novoDuelo(s, ctx)
+    case 'roda': return s.screen === 'lobby' || s.timer || (g?.kind === 'cavalos' && g.phase === 'corrida') || !s.players.length ? s : novaRoda(s, pick(aquiOuTodos(s, 1), ctx.rand), ctx)
     case 'previsoes': return s.players.length < 3 ? { ...s, aviso: 'As previsões precisam de pelo menos 3 pessoas no grupo.' } : abrirPrevisoes(s, ctx)
     case 'previsao.nova': return novaPrevisao(s, a)
     case 'previsao.tirar': return g?.kind === 'previsoes' && g.phase === 'escrever' ? { ...s, previsoes: s.previsoes.filter(p => p.id !== a.id || p.autor !== a.playerId) } : s

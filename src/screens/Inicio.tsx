@@ -30,7 +30,7 @@ export function Inicio() {
       <div className="space-y-8">
         <div className="space-y-3">
           <h1 className="titulo text-[clamp(3.4rem,8vw,8rem)] leading-none">NYE Party Hub</h1>
-          <p className="max-w-[42ch] text-xl font-medium">Treze jogos e um torneio para a noite de Passagem de Ano. {telemovel ? 'Escreve o código que está na TV para entrares.' : 'Abre no PC ligado à TV e começa a jogar.'}</p>
+          <p className="max-w-[42ch] text-xl font-medium">Dezassete jogos e um torneio para a noite de Passagem de Ano. {telemovel ? 'Escreve o código que está na TV para entrares.' : 'Abre no PC ligado à TV e começa a jogar.'}</p>
         </div>
         {!telemovel && <div className="flex flex-wrap items-center gap-3">
           <button className="btn btn-amarelo min-h-14 text-lg" onClick={tv}>{guardada ? 'Continuar a noite' : 'Começar a festa'}</button>

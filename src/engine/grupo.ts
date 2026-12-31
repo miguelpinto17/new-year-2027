@@ -1,22 +1,27 @@
-import type { Action, CordaGame, LuzGame, PonteGame, State, Timer } from './types'
+import { eArena, mexerArena, novaArena, passoArena, sairArena, tempoArena, type JogoArena } from './arena'
+import type { Action, CordaGame, GameId, LuzGame, PonteGame, State, Timer } from './types'
 import type { Ctx } from './reducer'
 
-/** Os jogos em que toda a sala joga ao mesmo tempo: a corda, a ponte e a luz. */
-export type JogoGrupo = CordaGame | PonteGame | LuzGame
-export const eGrupo = (g: { kind: string } | null | undefined): g is JogoGrupo => g?.kind === 'corda' || g?.kind === 'ponte' || g?.kind === 'luz'
+/** Os jogos em que toda a sala joga ao mesmo tempo: a corda, a ponte, a luz e os de eliminação. */
+type Grupo3 = CordaGame | PonteGame | LuzGame
+export type JogoGrupo = Grupo3 | JogoArena
+export type GrupoId = JogoGrupo['kind']
+export const GRUPO: readonly GrupoId[] = ['corda', 'ponte', 'luz', 'bomba', 'cadeiras', 'laser', 'chao']
+export const idGrupo = (id: GameId): id is GrupoId => (GRUPO as readonly string[]).includes(id)
+export const eGrupo = (g: { kind: string } | null | undefined): g is JogoGrupo => !!g && (GRUPO as readonly string[]).includes(g.kind)
 export const MINIMO = { corda: 2, ponte: 3, luz: 2 } as const
 const NOMES = { corda: 'O Puxar a Corda', ponte: 'A Ponte de Vidro', luz: 'O Luz Verde, Luz Vermelha' } as const
 
 /** De quanto em quanto tempo a TV soma o que os telemóveis foram dizendo. */
 export const PASSO_MS = 700
 export const CORDA_S = 32
-export const LUZ_S = 75
+export const LUZ_S = 100
 export const ESCOLHER_S = 10
 export const SALTO_S = 6
 /** Instante do salto em que o vidro se parte. Nem a TV nem os telemóveis o dizem antes. */
 export const PARTE_MS = 2600
 /** Toques para chegar à meta. */
-export const META_LUZ = 100
+export const META_LUZ = 240
 const MAX_RONDAS = 12
 
 const timer = (s: number, now: number): Timer => ({ total: s * 1000, endsAt: now + s * 1000, left: s * 1000 })
@@ -51,17 +56,19 @@ function porLados(lados: [string[], string[]], ids: string[]): [string[], string
   return l
 }
 
-export function novoGrupo(s: State, id: JogoGrupo['kind'], ctx: Ctx): State {
+export function novoGrupo(s: State, id: GrupoId, ctx: Ctx): State {
+  if (id !== 'corda' && id !== 'ponte' && id !== 'luz') return novaArena(s, id, ctx)
   const ids = presentes(s, ctx)
   if (ids.length < MINIMO[id]) return { ...s, aviso: `${NOMES[id]} precisa de pelo menos ${MINIMO[id]} telemóveis ligados.` }
   const base = { phase: 'pronto' as const, ids }
-  const game: JogoGrupo = id === 'corda' ? { kind: 'corda', ...base, lados: porLados([[], []], baralhar(ids, ctx.rand)), pos: 0, forca: [0, 0], pontos: {}, visto: {}, vencedor: null }
+  const game: Grupo3 = id === 'corda' ? { kind: 'corda', ...base, lados: porLados([[], []], baralhar(ids, ctx.rand)), pos: 0, forca: [0, 0], pontos: {}, visto: {}, vencedor: null }
     : id === 'ponte' ? { kind: 'ponte', ...base, n: 1, vivos: ids, caidos: [], escolhas: {}, parte: null, aguentou: false }
     : { kind: 'luz', ...base, pos: {}, visto: {}, luz: 'verde', n: 1, resta: 5, apanhados: {}, quedas: {}, chegada: [], bebem: [] }
   return { ...s, vote: null, screen: 'game', timer: null, game }
 }
 
 export function passoGrupo(s: State, g: JogoGrupo, ctx: Ctx): State {
+  if (eArena(g)) return passoArena(s, g, ctx)
   if (g.phase === 'fim') return novoGrupo(s, g.kind, ctx)
   if (g.phase === 'pronto') {
     const ids = presentes(s, ctx)
@@ -74,6 +81,7 @@ export function passoGrupo(s: State, g: JogoGrupo, ctx: Ctx): State {
 
 /** Acabou o tempo desta fase. */
 export function tempoGrupo(s: State, g: JogoGrupo, ctx: Ctx): State {
+  if (eArena(g)) return tempoArena(s, g, ctx)
   if (g.kind === 'ponte') return g.phase === 'escolha' ? saltar(s, g, ctx) : g.phase === 'salto' ? depoisDoSalto(s, g, ctx) : { ...s, timer: null }
   if (g.phase === 'contagem') return g.kind === 'corda' ? { ...s, timer: timer(CORDA_S, ctx.now), game: { ...g, phase: 'jogo' } } : { ...s, timer: timer(LUZ_S, ctx.now), game: { ...g, phase: 'jogo', resta: 5 } }
   if (g.phase !== 'jogo') return { ...s, timer: null }
@@ -150,10 +158,9 @@ function fimLuz(s: State, g: LuzGame, ctx: Ctx): State {
 function correr(s: State, g: LuzGame, v: Record<string, number>, ctx: Ctx): State {
   const [ganho, visto] = novos(g.visto, v, g.ids, 9)
   const pos = { ...g.pos }
-  const chegada = [...g.chegada]
-  // dentro do mesmo instante, chega primeiro quem passou mais da meta
-  for (const [id, x] of Object.entries(ganho)) if (!chegada.includes(id)) pos[id] = (pos[id] ?? 0) + x
-  chegada.push(...g.ids.filter(id => !chegada.includes(id) && (pos[id] ?? 0) >= META_LUZ).sort((a, b) => pos[b] - pos[a]))
+  for (const [id, x] of Object.entries(ganho)) pos[id] = (pos[id] ?? 0) + x
+  // só interessa o primeiro: no mesmo instante, é quem passou mais da meta
+  const chegada = g.ids.filter(id => (pos[id] ?? 0) >= META_LUZ).sort((a, b) => pos[b] - pos[a]).slice(0, 1)
   let { luz, n, resta } = g
   if (--resta <= 0) {
     luz = luz === 'verde' ? 'vermelha' : 'verde'
@@ -161,12 +168,12 @@ function correr(s: State, g: LuzGame, v: Record<string, number>, ctx: Ctx): Stat
     resta = luz === 'verde' ? 3 + Math.floor(ctx.rand() * 5) : 3 + Math.floor(ctx.rand() * 3)
   }
   const game: LuzGame = { ...g, visto, pos, chegada, luz, n, resta }
-  const aqui = g.ids.filter(id => !ctx.ligados || ctx.ligados.includes(id) || chegada.includes(id))
-  return chegada.length >= Math.max(1, aqui.length - quantosBebem(g.ids.length)) ? fimLuz(s, game, ctx) : { ...s, game }
+  return chegada.length ? fimLuz(s, game, ctx) : { ...s, game }
 }
 
 /** Devolve null quando a ação não é com estes jogos. */
 export function mexerGrupo(s: State, g: JogoGrupo, a: Action, ctx: Ctx): State | null {
+  if (eArena(g)) return mexerArena(s, g, a, ctx)
   const parado = s.timer !== null && s.timer.endsAt === null
   switch (a.type) {
     case 'grupo.passo': return parado || g.phase !== 'jogo' ? s : g.kind === 'corda' ? puxar(s, g, a.v, ctx) : g.kind === 'luz' ? correr(s, g, a.v, ctx) : s
@@ -186,6 +193,7 @@ export function mexerGrupo(s: State, g: JogoGrupo, a: Action, ctx: Ctx): State |
 }
 
 export function sairGrupo(s: State, g: JogoGrupo, id: string): State {
+  if (eArena(g)) return sairArena(s, g, id)
   const fica = (xs: string[]) => xs.filter(x => x !== id)
   const ids = fica(g.ids)
   if (ids.length < 2) return { ...s, screen: 'menu', game: null, timer: null }

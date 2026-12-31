@@ -6,7 +6,7 @@ import { limita, malha, mat, mistura, Palco, Pedacos, suave, tela, torno, type O
 import { Porteiro } from './porteiro'
 
 export interface EstadoLuz { fase: 'pronto' | 'contagem' | 'jogo' | 'fim'; gente: Gente[]; pos: Record<string, number>; luz: 'verde' | 'vermelha'; quedas: Record<string, number>; chegada: string[]; bebem: string[] }
-const COMP = 13, FAIXA = 0.56
+const COMP = 18, FAIXA = 0.56
 
 const ladrilho = () => { const t = tela(256, 256, x => { x.fillStyle = '#2b0a3c'; x.fillRect(0, 0, 256, 256); for (const [i, j] of [[0, 0], [1, 1]]) { x.fillStyle = '#381050'; x.fillRect(i * 128, j * 128, 128, 128) } x.strokeStyle = '#16041f'; x.lineWidth = 5; x.strokeRect(0, 0, 128, 128); x.strokeRect(128, 128, 128, 128) }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(22, 15); return t }
 
@@ -77,15 +77,15 @@ export class Luz3D extends Palco<EstadoLuz> {
     // bordas de néon, cordão de veludo, público e o ecrã da discoteca ao fundo
     const atras = -larg / 2
     for (const z of [atras - 0.06, -atras + 0.06]) { const n1 = new THREE.Mesh(new THREE.BoxGeometry(COMP + 0.3, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: '#ff5fae' })); n1.position.set(COMP / 2 + 0.1, 0.02, z); const r = rasto('#ff2f8d', COMP + 0.6, 1.3, 0.6); r.position.set(COMP / 2 + 0.1, 0.03, z); this.piso.add(n1, r) }
-    const ouro = mat('#e8b64c', 0.25, 0.95), veludo = mat('#c4124e', 0.6), nP = 9
+    const ouro = mat('#e8b64c', 0.25, 0.95), veludo = mat('#c4124e', 0.6), nP = 12
     for (let i = 0; i < nP; i++) {
       const x = (i / (nP - 1)) * (COMP + 0.4), po = malha(torno([[0, 0], [0.17, 0.01], [0.17, 0.05], [0.04, 0.08], [0.035, 0.85], [0.075, 0.9], [0.06, 0.98], [0, 1]], 20), ouro); po.position.set(x, -0.1, atras - 0.75); this.piso.add(po)
       if (i < nP - 1) { const d = (COMP + 0.4) / (nP - 1), c = new THREE.CatmullRomCurve3([[0, 0.78], [0.25, 0.56], [0.5, 0.48], [0.75, 0.56], [1, 0.78]].map(([u, y]) => new THREE.Vector3(x + u * d, y, atras - 0.75))); this.piso.add(malha(new THREE.TubeGeometry(c, 20, 0.05, 8), veludo)) }
     }
-    this.povo = new Plateia(84, (i, a, b) => { const l = i % 3; return [((Math.floor(i / 3) + 0.5) / 28) * (COMP + 1.6) - 0.8 + (a - 0.5) * 0.35, -0.1 + l * 0.25, atras - 1.4 - l * 0.85 - b * 0.3] }, 0.26); this.piso.add(this.povo.malha)
-    this.led = new Led(12, 3, ''); this.led.grupo.position.set(COMP / 2, 1.45, atras - 4.1); this.piso.add(this.led.grupo)
+    this.povo = new Plateia(111, (i, a, b) => { const l = i % 3; return [((Math.floor(i / 3) + 0.5) / 37) * (COMP + 1.6) - 0.8 + (a - 0.5) * 0.35, -0.1 + l * 0.25, atras - 1.4 - l * 0.85 - b * 0.3] }, 0.26); this.piso.add(this.povo.malha)
+    this.led = new Led(15, 3.4, ''); this.led.grupo.position.set(COMP / 2, 1.45, atras - 4.1); this.piso.add(this.led.grupo)
     const tr = trelica(COMP + 3); tr.position.set(COMP / 2, 3.9, atras - 4.4); this.piso.add(tr)
-    this.feixes = new Feixes([0, 1, 2, 3, 4].map(i => [i * (COMP / 4), 3.7, atras - 4.4]), 7, 1.4, undefined, 0.24); this.piso.add(this.feixes.grupo)
+    this.feixes = new Feixes([0, 1, 2, 3, 4, 5].map(i => [i * (COMP / 5), 3.7, atras - 4.4]), 7, 1.4, undefined, 0.24); this.piso.add(this.feixes.grupo)
     this.cena.add(this.piso)
     this.gente = gente.map((g, i) => {
       const b = new Boneco(g, CORES[i % CORES.length]), z = (i - (n - 1) / 2) * FAIXA
@@ -124,7 +124,7 @@ export class Luz3D extends Palco<EstadoLuz> {
       if (p.voa < 1) {
         // apanhado: volta pelo ar ao ponto de partida
         p.voa += dt / 1.15
-        const u = Math.min(1, p.voa); p.x = mistura(p.de, 0, suave(0, 1, u)); y = Math.sin(u * Math.PI) * (0.9 + p.de * 0.1)
+        const u = Math.min(1, p.voa); p.x = mistura(p.de, 0, suave(0, 1, u)); y = Math.sin(u * Math.PI) * (0.9 + p.de * 0.08)
         // sai disparado, dá uma cambalhota e aterra de pé
         b.pose({ be: 2.5 + Math.sin(u * 40) * 0.35, bd: 2.3 + Math.cos(u * 38) * 0.35, abre: -0.6, pe: 0.8 + Math.sin(u * 30) * 0.3, pd: 0.6 - Math.sin(u * 30) * 0.3, estica: 0.12 * Math.sin(u * Math.PI), gesto: 'voa' }); b.humor = 'susto'; b.gira = Math.sin(u * 22) * 0.3; rola = suave(0.12, 0.88, u) * Math.PI * 2
         if (Math.random() < 0.5) this.po.solta(p.x, y + 0.4, p.z, [0, 0, 0], 0.15, 0.13, 0.6)

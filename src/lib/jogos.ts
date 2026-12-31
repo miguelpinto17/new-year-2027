@@ -6,21 +6,53 @@ import type { Action, CardDeck, GameId } from '../engine/types'
 import type { Pub } from '../engine/views'
 import { faltaParaMeiaNoite } from './util'
 
-export const jogos: Record<GameId, { nome: string; desc: string; tempo: string; cor: string }> = {
-  euNunca: { nome: 'Eu Nunca', desc: 'Quem já o fez bebe', tempo: 'à vontade', cor: '#ff5fae' },
-  cavalos: { nome: 'Corrida de Cavalos', desc: 'Escolhe o teu cavalo e grita', tempo: '5 min', cor: '#ff6f52' },
-  corda: { nome: 'Puxar a Corda', desc: 'Dois lados à sorte, um só ritmo', tempo: '1 min', cor: '#ff7d3c' },
-  ponte: { nome: 'Ponte de Vidro', desc: 'Esquerda ou direita? Um parte-se', tempo: '2 min', cor: '#ff8a2c' },
-  luz: { nome: 'Luz Verde, Luz Vermelha', desc: 'Corre e para a tempo', tempo: '1 min', cor: '#ff941f' },
-  istoOuAquilo: { nome: 'Isto ou Aquilo', desc: 'Escolhe um lado. A minoria bebe', tempo: 'à vontade', cor: '#ffa51c' },
-  maisProvavel: { nome: 'Mais Provável', desc: 'Vota em quem merece', tempo: 'à vontade', cor: '#ffbf1f' },
-  quiz: { nome: 'Quem Sabe, Sabe', desc: 'Dez perguntas que valem pontos', tempo: '8 min', cor: '#ffe600' },
-  conhecer: { nome: 'Quem Me Conhece', desc: 'Um quiz sobre cada um de vocês', tempo: '3 min por pessoa', cor: '#dbee00' },
-  facto: { nome: 'Facto ou Treta?', desc: 'Adivinha se é verdade ou treta', tempo: '10 min', cor: '#b6f500' },
-  palavras: { nome: 'Jogo das Palavras', desc: 'Descrição, mímica e uma só palavra', tempo: '30 min', cor: '#00d9ff' },
-  impostor: { nome: 'Impostor', desc: 'Alguém não sabe a palavra', tempo: '5 min', cor: '#6cb4ff' },
-  surpresa: { nome: 'Surpresa', desc: 'Cartas de vários jogos, sem escolher', tempo: 'à vontade', cor: '#b98aff' },
-  torneio: { nome: 'Torneio', desc: 'Vários jogos, um só vencedor', tempo: '20 min', cor: '#d9a6ff' },
+export const jogos: Record<GameId, { nome: string; desc: string; tempo: string; /** cor viva, com letras escuras */ cor: string; /** cor de fundo, com letras claras */ fundo: string }> = {
+  euNunca: { nome: 'Eu Nunca', desc: 'Quem já o fez bebe', tempo: 'à vontade', cor: '#ff5fae', fundo: '#b8065a' },
+  cavalos: { nome: 'Corrida de Cavalos', desc: 'Escolhe o teu cavalo e grita', tempo: '5 min', cor: '#b6f500', fundo: '#17693a' },
+  corda: { nome: 'Puxar a Corda', desc: 'Dois lados à sorte, um só ritmo', tempo: '1 min', cor: '#ff8a00', fundo: '#a83606' },
+  ponte: { nome: 'Ponte de Vidro', desc: 'Esquerda ou direita? Um parte-se', tempo: '2 min', cor: '#b98aff', fundo: '#4a1fb0' },
+  luz: { nome: 'Luz Verde, Luz Vermelha', desc: 'Corre e para a tempo', tempo: '1 min', cor: '#ff6f7d', fundo: '#9c1230' },
+  bomba: { nome: 'Bomba', desc: 'Passa-a antes que rebente', tempo: '2 min', cor: '#ff8a4a', fundo: '#a12a08' },
+  cadeiras: { nome: 'Dança das Cadeiras', desc: 'A música parou. Tens lugar?', tempo: '2 min', cor: '#ff9ad0', fundo: '#8a1560' },
+  laser: { nome: 'Salta o Laser', desc: 'Cada vez mais depressa', tempo: '1 min', cor: '#4fe8ff', fundo: '#10307a' },
+  chao: { nome: 'Chão Falso', desc: 'Decora o chão antes que caia', tempo: '2 min', cor: '#9cc4ff', fundo: '#2450b8' },
+  istoOuAquilo: { nome: 'Isto ou Aquilo', desc: 'Escolhe um lado. A minoria bebe', tempo: 'à vontade', cor: '#c9a2ff', fundo: '#5b27b8' },
+  maisProvavel: { nome: 'Mais Provável', desc: 'Vota em quem merece', tempo: 'à vontade', cor: '#ffbf1f', fundo: '#a03a08' },
+  quiz: { nome: 'Quem Sabe, Sabe', desc: 'Dez perguntas que valem pontos', tempo: '8 min', cor: '#6cb4ff', fundo: '#1040b0' },
+  conhecer: { nome: 'Quem Me Conhece', desc: 'Um quiz sobre cada um de vocês', tempo: '3 min por pessoa', cor: '#ff8fc8', fundo: '#9a0f6a' },
+  facto: { nome: 'Facto ou Treta?', desc: 'Adivinha se é verdade ou treta', tempo: '10 min', cor: '#8be03a', fundo: '#0a6345' },
+  palavras: { nome: 'Jogo das Palavras', desc: 'Descrição, mímica e uma só palavra', tempo: '30 min', cor: '#00d9ff', fundo: '#0a5f8a' },
+  impostor: { nome: 'Impostor', desc: 'Alguém não sabe a palavra', tempo: '5 min', cor: '#ff7d8e', fundo: '#641030' },
+  surpresa: { nome: 'Surpresa', desc: 'Cartas de vários jogos, sem escolher', tempo: 'à vontade', cor: '#d9a6ff', fundo: '#6a1fc4' },
+  torneio: { nome: 'Torneio', desc: 'Vários jogos, um só vencedor', tempo: '20 min', cor: '#ffe600', fundo: '#844506' },
+}
+
+/** A fotografia de cada jogo: alta para o cartaz, larga para encher o ecrã. */
+export const cartaz = (id: GameId, larga = false) => `./cartazes/${id}${larga ? '-g' : ''}.webp`
+
+/** As regras em três frases, para o genérico. */
+export function passos(id: GameId, seco: boolean): [string, string, string] {
+  const bebe = seco ? 'faz um desafio' : 'bebe'
+  switch (id) {
+    case 'euNunca': return ['A TV mostra uma frase', 'Nada de mentiras', `Quem já o fez ${bebe}`]
+    case 'cavalos': return ['Escolhe o teu cavalo', 'A corrida é pura sorte', `Quem perde ${bebe}`]
+    case 'corda': return ['Dois lados, à sorte', 'Toca ao ritmo da batida', 'Quem perde vai à espuma']
+    case 'ponte': return ['Escolhe esquerda ou direita', 'Um dos vidros parte-se', 'Quem cair fica de fora']
+    case 'luz': return ['Luz verde: toca para correr', 'Luz vermelha: tira o dedo', 'O primeiro a chegar ganha']
+    case 'bomba': return ['Acerta na cor pedida', 'Atira a bomba a alguém', 'Se rebentar na tua mão, sais']
+    case 'cadeiras': return ['Dança enquanto há música', 'Quando parar, toca na cadeira', 'Os mais lentos saem']
+    case 'laser': return ['O laser passa rente ao chão', 'Toca para saltar', 'Um toque e estás fora']
+    case 'chao': return ['Decora os símbolos do chão', 'Corre para o símbolo pedido', 'Tudo o resto cai']
+    case 'istoOuAquilo': return ['Duas opções na TV', 'Escolhe um lado', `A minoria ${bebe}`]
+    case 'maisProvavel': return ['A TV faz uma pergunta', 'Vota em quem merece', `O mais votado ${bebe}`]
+    case 'quiz': return ['Dez perguntas', 'Quanto mais depressa, mais pontos', `Quem fica em último ${bebe}`]
+    case 'conhecer': return ['Responde sobre ti, em segredo', 'Os outros tentam adivinhar', 'Ganha quem te conhece melhor']
+    case 'facto': return ['A TV conta uma história', 'Facto ou treta? Vota', `Quem erra ${bebe}`]
+    case 'palavras': return ['Cada um escreve palavras', 'O teu grupo tem de adivinhar', 'Descrição, mímica e uma só palavra']
+    case 'impostor': return ['Todos sabem a palavra, menos o impostor', 'Cada um dá uma pista', 'Descubram quem está a fingir']
+    case 'surpresa': return ['Cartas de vários jogos', 'Nunca se sabe o que vem a seguir', 'Segue as regras de cada carta']
+    case 'torneio': return ['Vários jogos seguidos', 'Cada vitória conta', 'No fim, há um só vencedor']
+  }
 }
 
 export const rondas = [
@@ -125,6 +157,12 @@ function doJogo(s: Pub): Controlo[] {
     if (g.phase === 'fim') return [seguinte('Jogar outra vez'), menu]
     if (g.phase === 'contagem' || g.phase === 'salto') return [...(paused(s) ? pausa : []), menu]
     return [...(g.phase === 'escolha' && !paused(s) ? [seguinte('Saltar já')] : []), ...pausa, menu]
+  }
+  if (g.kind === 'bomba' || g.kind === 'cadeiras' || g.kind === 'laser' || g.kind === 'chao') {
+    if (g.phase === 'pronto') return [seguinte('Começar'), menu]
+    if (g.phase === 'fim') return [seguinte('Jogar outra vez'), menu]
+    // uma pausa a meio do sprint para a cadeira estragava as contas
+    return [...(paused(s) || g.phase === 'jogo' || g.phase === 'decorar' || g.phase === 'escolher' ? pausa : []), menu]
   }
   if (g.kind === 'frases') return [...(paused(s) ? [] : [seguinte('Começar já')]), ...pausa, menu]
   if (g.kind === 'previsoes') {

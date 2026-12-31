@@ -12,7 +12,7 @@ export interface Reacao { id: number; emoji: string; nome: string }
  * Sobe sempre que muda o que a TV envia aos telemóveis ou a ordem das perguntas do Quem Me Conhece, que viajam pelo número. Uma TV aberta desde antes de uma publicação
  * fala outra língua: em vez de rebentar, o telemóvel diz qual dos dois tem de ser atualizado.
  */
-export const VERSAO = 7
+export const VERSAO = 8
 
 export type Papel = 'comando' | 'jogador'
 export type ParaTv =
@@ -49,6 +49,10 @@ export function lerAcao(x: unknown): Action | null {
       case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'word.got': case 'defend': case 'premios': case 'tabela': case 'duelo': case 'duelo.sair': case 'desafio.sair': case 'zerar': case 'ficha.acabar': case 'roda': case 'cena.sair': case 'previsoes': case 'desafio.chamar': return true
       case 'ponte.escolher': return str(a.playerId) && (a.v === 0 || a.v === 1)
       case 'luz.apanhado': return str(a.playerId) && Number.isInteger(a.n) && Number.isInteger(a.v)
+      case 'bomba.passar': return str(a.playerId) && str(a.para) && Number.isInteger(a.v)
+      case 'cadeira.sentar': return str(a.playerId) && Number.isInteger(a.ms)
+      case 'laser.toque': return str(a.playerId) && Number.isInteger(a.i)
+      case 'chao.escolher': return str(a.playerId) && Number.isInteger(a.v)
       case 'player.add': return str(a.name)
       case 'player.avatar': return str(a.playerId) && str(a.avatar)
       case 'player.aspeto': return str(a.playerId) && !!lerAspeto(a.aspeto)

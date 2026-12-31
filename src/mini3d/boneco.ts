@@ -130,7 +130,7 @@ export class Boneco {
     const v = (o: THREE.Euler | THREE.Vector3) => o as unknown as { [k: string]: number }
     this.eixos = [[v(this.corpo.rotation), 'y'], [v(this.corpo.rotation), 'x'], [v(this.corpo.rotation), 'z'], [v(this.corpo.position), 'y'], [v(this.corpo.position), 'z'], [v(this.tronco.rotation), 'y'],
       ...[this.bracoE, this.bracoD].flatMap(b => [[v(b.rotation), 'x'], [v(b.rotation), 'z']] as Eixo[]), ...[...this.cotovelo, ...this.joelho, this.pernaE, this.pernaD].map(b => [v(b.rotation), 'z'] as Eixo)]
-    this.nome = etiqueta(g.nome, altNome); this.alto = g.aspeto ? alturaExtra(g.aspeto) * 0.49 : 0; this.nome.position.y = 1.47 + this.alto; this.grupo.add(this.nome)
+    this.nome = etiqueta(g.nome, altNome); this.alto = g.aspeto ? alturaExtra(g.aspeto) * 0.49 : 0; this.nome.position.y = 1.47 + this.alto; this.nome.visible = !!g.nome; this.grupo.add(this.nome)
   }
   vestir(a: Aspeto) { this.cabeca.vestir(a) }
   /** Larga o que é só deste boneco; as formas são partilhadas. */

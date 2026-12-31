@@ -47,7 +47,7 @@ export function resultado(antes: State, s: State): Record<string, number> | null
     case 'cavalos': return de(Object.keys(g.bets), id => (g.bets[id].suit === g.winner ? 1 : 0))
     case 'palavras': return Object.fromEntries(g.groups.flatMap(x => x.ids.map(id => [id, x.total])))
     case 'corda': return g.vencedor === null ? null : de(g.ids, id => (g.lados[g.vencedor!].includes(id) ? 1 : 0))
-    case 'ponte': return de(g.ids, id => g.caidos.find(x => x.id === id)?.n ?? 99)
+    case 'ponte': case 'bomba': case 'cadeiras': case 'laser': case 'chao': return de(g.ids, id => g.caidos.find(x => x.id === id)?.n ?? 99)
     case 'luz': return de(g.ids, id => (g.chegada.includes(id) ? 1000 - g.chegada.indexOf(id) : g.pos[id] ?? 0))
     default: return null
   }

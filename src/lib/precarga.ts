@@ -10,9 +10,15 @@ const PARTES: (() => Promise<unknown>)[] = [
   () => import('../mini3d/corda'),
   () => import('../mini3d/ponte'),
   () => import('../mini3d/luz'),
+  () => import('../mini3d/bomba'),
+  () => import('../mini3d/cadeiras'),
+  () => import('../mini3d/laser'),
+  () => import('../mini3d/chao'),
   () => import('../mini3d/roda'),
   () => import('../mini3d/festa'),
   () => import('../mini3d/podio'),
+  () => import('../mini3d/demo'),
+  () => import('../mini3d/montra'),
 ]
 
 /** Uma parte de cada vez, para não atrapalhar; as que falharem repetem-se. Devolve como parar. */

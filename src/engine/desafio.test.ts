@@ -38,6 +38,16 @@ describe('desafios do grupo', () => {
     m.go({ type: 'next' })
     expect(m.s).toMatchObject({ desafio: null, game: jogo })
   })
+  it('na corrida de cavalos nada interrompe: o desafio espera que ela acabe', () => {
+    const m = mesa()
+    m.go({ type: 'start', id: 'cavalos' }); m.lanca(0, [1])
+    expect(m.s.desafio).toBeNull(); expect(m.s.fila).toHaveLength(1)
+    m.go({ type: 'next' }); expect(m.s.game).toMatchObject({ phase: 'corrida' })
+    m.go({ type: 'desafio.chamar' }); m.go({ type: 'duelo' }); m.go({ type: 'roda' })
+    expect(m.s).toMatchObject({ desafio: null, duelo: null, cena: null })
+    for (let i = 0; i < 400 && (m.s.game as { phase: string }).phase === 'corrida'; i++) m.go({ type: 'race.step' })
+    m.go({ type: 'desafio.chamar' }); expect(m.s.desafio).toMatchObject({ autor: m.ids[0] })
+  })
   it('uma pessoa só: se conseguir paga quem desafiou; recusar também se paga', () => {
     const m = mesa()
     m.lanca(0, [1]); m.go({ type: 'desafio.decidir', v: 0 })

@@ -3,7 +3,8 @@ import { aspetoDe } from '../engine/aspeto'
 import { goles } from '../engine/decks'
 import { batida, BATIDAS, CORDA_S, golesPonte, melhorRitmo, META_LUZ, PARTE_MS, pontosBatida, quantosBebem, SALTO_S } from '../engine/grupo'
 import { timeLeft } from '../engine/reducer'
-import type { Priv, Pub, PubCorda, PubLuz, PubPonte } from '../engine/views'
+import type { Priv, Pub, PubCorda, PubGrupo, PubLuz, PubPonte } from '../engine/views'
+import { ArenaTelemovel } from './ArenaJogo'
 import { jogos } from '../lib/jogos'
 import { estalar, tocar } from '../lib/sound'
 import { festa, useTick, vibrar } from '../lib/util'
@@ -15,20 +16,19 @@ import { Temporizador, type Act } from './Comuns'
 import { usar3D } from './Vista3D'
 import { JaVotaram, juntar } from './Votos'
 
-type PubGrupo = PubCorda | PubPonte | PubLuz
 export const LADOS = [{ nome: 'Amarelos', fundo: 'bg-amarelo' }, { nome: 'Azuis', fundo: 'bg-ciano' }] as const
 export const REGRAS = {
   corda: 'Toca no telemóvel ao ritmo da batida. O lado que acertar melhor puxa mais. Quem perder vai ao banho de espuma.',
   ponte: 'Em cada passo, escolhe um vidro: esquerda ou direita. Um deles parte-se. Quem já caiu também escolhe, para dar azar aos outros.',
   luz: 'Luz verde: toca depressa para correr. Luz vermelha: tira o dedo. Quem tocar no vermelho volta ao início.',
 } as const
-const nomeDe = (pub: Pub) => (id: string) => pub.players.find(p => p.id === id)?.name ?? ''
-const genteDe = (pub: Pub, ids: string[]) => ids.flatMap(id => { const p = pub.players.find(x => x.id === id); return p ? [{ id, nome: p.name, avatar: p.avatar, aspeto: aspetoDe(p) }] : [] })
+export const nomeDe = (pub: Pub) => (id: string) => pub.players.find(p => p.id === id)?.name ?? ''
+export const genteDe = (pub: Pub, ids: string[]) => ids.flatMap(id => { const p = pub.players.find(x => x.id === id); return p ? [{ id, nome: p.name, avatar: p.avatar, aspeto: aspetoDe(p) }] : [] })
 const paga = (n: number, plural: boolean, seco: boolean) => (seco ? (plural ? 'fazem um desafio' : 'faz um desafio') : `${plural ? 'bebem' : 'bebe'} ${goles(n)}`)
-const manda = (n: number, plural: boolean, seco: boolean) => (seco ? (plural ? 'escolhem quem faz um desafio' : 'escolhe quem faz um desafio') : `${plural ? 'distribuem' : 'distribui'} ${goles(n)}`)
+export const manda = (n: number, plural: boolean, seco: boolean) => (seco ? (plural ? 'escolhem quem faz um desafio' : 'escolhe quem faz um desafio') : `${plural ? 'distribuem' : 'distribui'} ${goles(n)}`)
 
 /** Verdadeiro quando já passou este tempo desde o início da fase, contado pelo relógio do jogo. */
-function usePassou(pub: Pub, total: number, ms: number, ativo: boolean) {
+export function usePassou(pub: Pub, total: number, ms: number, ativo: boolean) {
   const [sim, set] = useState(false)
   useEffect(() => {
     if (!ativo || !pub.timer) return set(false)
@@ -40,10 +40,10 @@ function usePassou(pub: Pub, total: number, ms: number, ativo: boolean) {
   }, [ativo, pub.timer?.endsAt, ms, total])
   return sim && ativo
 }
-const fimDe = (pub: Pub) => pub.timer?.endsAt ?? null
+export const fimDe = (pub: Pub) => pub.timer?.endsAt ?? null
 
 // ---------------------------------------------------------------- TV
-function Moldura({ titulo, sub, children }: { titulo: string; sub?: ReactNode; children?: ReactNode }) {
+export function Moldura({ titulo, sub, children }: { titulo: string; sub?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col justify-between gap-[2vh]">
       <div className="flex flex-col items-start gap-[1vh]">
@@ -54,12 +54,12 @@ function Moldura({ titulo, sub, children }: { titulo: string; sub?: ReactNode; c
     </div>
   )
 }
-function Contar({ pub }: { pub: Pub }) {
+export function Contar({ pub }: { pub: Pub }) {
   useTick(100)
   const n = pub.timer ? Math.ceil(timeLeft(pub.timer, Date.now()) / 1000) : 0
   return n > 0 ? <p key={n} className="duelo-entra pointer-events-none fixed inset-0 grid place-items-center font-letreiro text-[38vh] leading-none text-amarelo [text-shadow:0.04em_0.04em_0_var(--color-ameixa)]" style={{ transformOrigin: '50% 50%' }}>{n}</p> : null
 }
-const Caras = ({ pub, ids }: { pub: Pub; ids: string[] }) => <ul className="tv-texto flex flex-wrap gap-[0.4em]">{genteDe(pub, ids).map(p => <li key={p.id} className="rounded-xl bg-ameixa text-claro px-[0.6em] py-[0.15em] font-semibold">{p.avatar} {p.nome}</li>)}</ul>
+export const Caras = ({ pub, ids }: { pub: Pub; ids: string[] }) => <ul className="tv-texto flex flex-wrap gap-[0.4em]">{genteDe(pub, ids).map(p => <li key={p.id} className="rounded-xl bg-ameixa text-claro px-[0.6em] py-[0.15em] font-semibold">{p.avatar} {p.nome}</li>)}</ul>
 
 function CordaTv({ pub, g }: { pub: Pub; g: PubCorda }) {
   const { sim, desistir } = usar3D()
@@ -136,7 +136,6 @@ function LuzTv({ pub, g }: { pub: Pub; g: PubLuz }) {
       {sim && <Cena3D perto={false} estado={estado} desistir={desistir} pronto={setPronto} className="fixed inset-0 -z-10" criar={async o => new (await import('../mini3d/luz')).Luz3D(o, estado)} />}
       {g.phase === 'contagem' && <Contar pub={pub} />}
       {!(sim && pronto) && <ul className="grid w-full grid-cols-2 gap-x-[2vw] gap-y-[0.7vh] tv-mini">{gente.map(p => <li key={p.id} className="flex items-center gap-3"><span className="w-[9em] truncate font-bold">{p.avatar} {p.nome}</span><span className={`h-[1.3em] flex-1 rounded-full bg-ameixa ${vermelha ? 'ring-2 ring-rubi' : ''}`}><span className="block h-full rounded-full bg-lima transition-[width] duration-700" style={{ width: `${g.chegada.includes(p.id) ? 100 : Math.min(98, ((g.pos[p.id] ?? 0) / META_LUZ) * 100)}%` }} /></span></li>)}</ul>}
-      {g.phase === 'jogo' && g.chegada.length > 0 && <p className="tv-texto ml-[13vw] rounded-2xl bg-ameixa/85 px-[0.9em] py-[0.4em]">Já {g.chegada.length > 1 ? 'chegaram' : 'chegou'}: <strong>{juntar(g.chegada.slice(0, 4).map(nome))}</strong></p>}
       {g.phase === 'fim' && <>
         {g.bebem.length > 0 && <p className="regra tv-texto ml-[13vw]">{juntar(g.bebem.map(nome))} {paga(2, g.bebem.length > 1, pub.seco)}.</p>}
         <p className="tv-texto ml-[13vw] rounded-2xl bg-ameixa/85 px-[0.9em] py-[0.4em] empty:hidden">{g.chegada.length > 0 && `${nome(g.chegada[0])} ${manda(2, false, pub.seco)}. `}{pior && nome(pior) && `${nome(pior)} voltou ao início ${vezes === 1 ? '1 vez' : `${vezes} vezes`}.`}</p>
@@ -145,7 +144,7 @@ function LuzTv({ pub, g }: { pub: Pub; g: PubLuz }) {
   )
 }
 
-export function GrupoTv({ pub, g }: { pub: Pub; g: PubGrupo }) {
+export function GrupoTv({ pub, g }: { pub: Pub; g: PubCorda | PubPonte | PubLuz }) {
   const antes = useRef(g)
   useEffect(() => {
     const h = antes.current
@@ -154,7 +153,6 @@ export function GrupoTv({ pub, g }: { pub: Pub; g: PubGrupo }) {
       if (g.phase === 'fim') { tocar('vitoria'); tocar('aplauso'); festa() } else tocar(g.phase === 'jogo' ? 'verde' : 'carta')
     } else if (g.kind === 'luz' && h.kind === 'luz') {
       if (g.luz !== h.luz) tocar(g.luz === 'verde' ? 'verde' : 'vermelha')
-      else if (g.chegada.length > h.chegada.length) tocar('certo')
       else if (Object.keys(g.apanhados).some(id => g.apanhados[id] !== h.apanhados[id])) tocar('errado')
     } else if (g.kind === 'ponte' && h.kind === 'ponte' && g.voted.length > h.voted.length) tocar('clique')
   }, [g])
@@ -177,8 +175,8 @@ export function useContador(toques: (v: number) => void, ativo: boolean) {
   }, [ativo])
   return { total, dizer }
 }
-const Cabeca = ({ t, children }: { t: string; children?: ReactNode }) => <div className="space-y-2"><h2 role="status" className="font-letreiro text-3xl leading-tight text-amarelo">{t}</h2>{children && <div className="text-lg">{children}</div>}</div>
-const BOTAO = 'janela relative grid h-[clamp(15rem,50dvh,32rem)] w-full touch-none place-items-center overflow-hidden rounded-3xl border-4 border-ameixa font-letreiro text-4xl leading-tight text-ameixa'
+export const Cabeca = ({ t, children }: { t: string; children?: ReactNode }) => <div className="space-y-2"><h2 role="status" className="font-letreiro text-3xl leading-tight text-amarelo">{t}</h2>{children && <div className="text-lg">{children}</div>}</div>
+export const BOTAO = 'janela relative grid h-[clamp(15rem,50dvh,32rem)] w-full touch-none place-items-center overflow-hidden rounded-3xl border-4 border-ameixa font-letreiro text-4xl leading-tight text-ameixa'
 
 function CordaPuxar({ pub, lado, toques }: { pub: Pub; lado: 0 | 1; toques: (v: number) => void }) {
   const { total } = useContador(toques, true)
@@ -278,15 +276,15 @@ function LuzCorrer({ g, id, act, toques }: { g: PubLuz; id: string; act: Act; to
   )
 }
 function LuzTelemovel({ pub, g, id, act, toques }: { pub: Pub; g: PubLuz; id: string; act: Act; toques: (v: number) => void }) {
-  const lugar = g.chegada.indexOf(id) + 1
-  if (g.phase === 'jogo' && !lugar) return <LuzCorrer g={g} id={id} act={act} toques={toques} />
-  if (g.phase === 'jogo') return <Cabeca t={`Chegaste em ${lugar}.º lugar!`}>Agora ri-te dos outros.</Cabeca>
-  if (g.phase === 'fim') return <Cabeca t={lugar === 1 ? 'Ganhaste!' : g.bebem.includes(id) ? 'Ficaste para trás!' : 'Safaste-te!'}>{lugar === 1 ? (pub.seco ? 'Escolhe quem faz um desafio.' : 'Distribui 2 goles.') : g.bebem.includes(id) ? (pub.seco ? 'Fazes um desafio.' : 'Bebes 2 goles.') : ''}</Cabeca>
+  const ganhou = g.chegada[0] === id
+  if (g.phase === 'jogo') return <LuzCorrer g={g} id={id} act={act} toques={toques} />
+  if (g.phase === 'fim') return <Cabeca t={ganhou ? 'Ganhaste!' : g.bebem.includes(id) ? 'Ficaste para trás!' : 'Safaste-te!'}>{ganhou ? (pub.seco ? 'Escolhe quem faz um desafio.' : 'Distribui 2 goles.') : g.bebem.includes(id) ? (pub.seco ? 'Fazes um desafio.' : 'Bebes 2 goles.') : ''}</Cabeca>
   return <Cabeca t="Luz verde, luz vermelha">{g.phase === 'contagem' ? 'Dedo pronto…' : REGRAS.luz}</Cabeca>
 }
 
 export function GrupoTelemovel({ pub, g, priv, act, toques }: { pub: Pub; g: PubGrupo; priv: Priv; act: Act; toques: (v: number) => void }) {
   if (!g.ids.includes(priv.id)) return <Cabeca t={jogos[g.kind].nome}>{g.phase === 'pronto' ? 'Entras quando a ronda começar.' : 'Entras na próxima ronda.'}</Cabeca>
   if (pub.timer && pub.timer.endsAt === null) return <Cabeca t="Em pausa">Já continua.</Cabeca>
+  if (g.kind === 'bomba' || g.kind === 'cadeiras' || g.kind === 'laser' || g.kind === 'chao') return <ArenaTelemovel pub={pub} g={g} priv={priv} act={act} toques={toques} />
   return g.kind === 'corda' ? <CordaTelemovel pub={pub} g={g} id={priv.id} toques={toques} /> : g.kind === 'ponte' ? <PonteTelemovel pub={pub} g={g} priv={priv} act={act} /> : <LuzTelemovel pub={pub} g={g} id={priv.id} act={act} toques={toques} />
 }

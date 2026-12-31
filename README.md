@@ -1,16 +1,18 @@
 # NYE Party Hub
 
-Treze jogos e um torneio para a Passagem de Ano 2026/2027. O PC ligado à TV mostra tudo e um telemóvel serve de comando. Cada pessoa usa o seu telemóvel para votar, apostar, responder ao quiz e ver palavras secretas. Só o Quem Sabe, Sabe e o Quem Me Conhece precisam mesmo dos telemóveis; nos outros há sempre alternativa na TV ou em voz alta.
+Dezassete jogos e um torneio para a Passagem de Ano 2026/2027. O PC ligado à TV mostra tudo e um telemóvel serve de comando. Cada pessoa usa o seu telemóvel para votar, apostar, responder ao quiz e ver palavras secretas. Só o Quem Sabe, Sabe, o Quem Me Conhece, a Bomba, a Dança das Cadeiras, o Salta o Laser e o Chão Falso precisam mesmo dos telemóveis; nos outros há sempre alternativa na TV ou em voz alta.
 
 **Corrida de Cavalos em 3D:** a TV mostra a corrida como numa transmissão e cada telemóvel vê-a de cima do cavalo em que apostou (arrasta-se o dedo para olhar à volta). Só se descarrega quando há corrida. Se o aparelho não aguentar, baixa a qualidade e, em último caso, passa à corrida desenhada; no telemóvel também há o botão “Ver sem 3D”. Os cavalos são esculpidos por `scripts/modelos.mjs` e não usam modelos de terceiros.
 
-**Jogos de toda a sala em 3D:** Puxar a Corda (dois lados à sorte, conta o ritmo), Ponte de Vidro (esquerda ou direita) e Luz Verde, Luz Vermelha. Abrem-se no menu da TV e jogam todos os que têm o telemóvel ligado. No Luz Verde, o porteiro às vezes finge que se vira: só conta a cor da luz.
+**Jogos de toda a sala em 3D:** Puxar a Corda (dois lados à sorte, conta o ritmo), Ponte de Vidro (esquerda ou direita) e Luz Verde, Luz Vermelha (ganha o primeiro a chegar à meta). Abrem-se no menu da TV e jogam todos os que têm o telemóvel ligado. No Luz Verde, o porteiro às vezes finge que se vira: só conta a cor da luz.
 
 **Classificação geral:** cada jogo dá de 10 pontos ao primeiro a 1 ao último, seja individual ou por equipas (os empatados dividem os lugares). Só contam jogos com pelo menos 3 pessoas; o Eu Nunca, o Mais Provável, o Isto ou Aquilo e o Facto ou Treta não dão pontos, porque não têm classificação final. Ganhar um duelo, um desafio ou uma missão secreta dá 3 pontos, mas só contam os 5 primeiros em que cada pessoa entra, ganhos ou perdidos. As recusas não contam. A TV mostra a classificação de 20 em 20 minutos, sempre numa pausa, e no menu há o botão “Classificação”. Depois da meia-noite, o Vencedor da Noite é o último dos “Prémios da noite”. As regras estão em `src/engine/pontos.ts`.
 
 **Minijogos em 3D:** penáltis, shot à beira da mesa, braço de ferro, torre de copos, setas e rolha de champanhe. Saem nos duelos sorteados e em “Desafia alguém” > “Minijogo”, onde quem desafia escolhe o jogo, o adversário (ou duas pessoas para se enfrentarem) e o preço da derrota. Quem é desafiado pode recusar, mas paga logo. As regras estão em `src/engine/mini.ts` e as cenas em `src/mini3d/`; sem 3D joga-se na mesma, com desenhos simples. O braço de ferro só aparece em 3D na TV. A roda dos castigos também é em 3D na TV.
 
-**Torneio:** vários jogos diferentes seguidos. No início escolhe-se quantas vitórias são precisas (2 a 5) e se entram só os jogos rápidos (Puxar a Corda, Ponte de Vidro, Luz Verde e Corrida de Cavalos) ou também o quiz e o Impostor. Quem ganha um jogo soma uma vitória; nos jogos de equipas, somam todos os que ganharam. Se houver empate no topo, joga-se um desempate (Luz Verde, Ponte de Vidro ou quiz) em que só contam os empatados, até sobrar um. São precisos pelo menos 3 telemóveis. Pode sair-se para o menu e retomar mais tarde; os jogos abertos pelo menu não contam. As regras estão em `src/engine/torneio.ts`.
+**Torneio:** vários jogos diferentes seguidos. No início escolhe-se quantas vitórias são precisas (2 a 5) e se entram só os jogos rápidos (Puxar a Corda, Ponte de Vidro, Luz Verde, Bomba, Dança das Cadeiras, Salta o Laser, Chão Falso e Corrida de Cavalos) ou também o quiz e o Impostor. Quem ganha um jogo soma uma vitória; nos jogos de equipas, somam todos os que ganharam. Se houver empate no topo, joga-se um desempate (Luz Verde, Ponte de Vidro, Bomba, Dança das Cadeiras, Salta o Laser ou quiz) em que só contam os empatados, até sobrar um. São precisos pelo menos 3 telemóveis. Pode sair-se para o menu e retomar mais tarde; os jogos abertos pelo menu não contam. As regras estão em `src/engine/torneio.ts`.
+
+**Jogos de eliminação:** na **Bomba**, quem a tem toca na cor pedida e passa-a a outra pessoa antes de rebentar. Na **Dança das Cadeiras**, toca-se para sentar quando a música para; quem toca antes perde o lugar. No **Salta o Laser**, salta-se quando ele chega aos pés; não há vidas e ele acelera até sobrar uma pessoa. No **Chão Falso**, decoram-se 16 ladrilhos e corre-se para o símbolo pedido. O último em jogo ganha. As regras estão em `src/engine/arena.ts`.
 
 **Entradas, vencedores e pódio em 3D:** o boneco de cada pessoa entra em palco na primeira vez que o telemóvel dela se liga (só no ecrã do grupo e no menu). Quem ganha um duelo dança no pódio, com quem perdeu ao lado. O Vencedor da Noite e o fim do torneio têm pódio, coroa e o grupo todo a dançar.
 
@@ -53,12 +55,13 @@ No telemóvel, os seis emojis ao fundo do ecrã voam na TV com o nome de quem os
 | Tecla no PC | O que faz |
 |---|---|
 | Espaço | Ação principal |
-| 1 a 9, 0, Q, W, E e T | Escolher jogo no menu (T é o torneio) |
+| Setas e Espaço | Passar pelos jogos no menu e jogar o que está em grande. Sem ninguém a mexer, o menu vai mostrando os jogos sozinho |
+| 1 a 9, 0, Q, W, E, Y, I, A, J e T | Escolher jogo no menu (T é o torneio) |
 | F | Acabar já o Quem Me Conhece, entre pessoas |
 | P / S | Pausa / Saltar |
 | D | Dar 30 segundos de defesa ao mais votado (Mais Provável) |
 | M ou Esc | Voltar ao menu |
-| C | Mostrar os códigos para ligar telemóveis (no início e no menu) |
+| C | Mostrar os códigos para ligar telemóveis (no grupo e no menu; já não há código escrito no topo) |
 | P | No menu: prémios da noite, contados a partir dos votos, do quiz e das apostas. Depois da meia-noite, e de abertas as previsões, o botão fica amarelo |
 | O | No menu: previsões para 2027 (escrever a partir das 23h20, abrir depois da meia-noite) |
 | R | No menu: roda dos castigos para uma pessoa ao acaso |

@@ -118,18 +118,18 @@ describe('luz verde, luz vermelha', () => {
     m.go({ type: 'luz.apanhado', playerId: b, n, v: 60 })
     expect(g(m).pos[b]).toBe(0)
   })
-  it('acaba quando só faltam os últimos, e são esses que bebem', () => {
+  it('acaba quando o primeiro chega à meta, e bebem os últimos', () => {
     const m = comeca()
     const v = todos(m, () => 0)
-    for (let k = 0; k < 90 && g(m).phase === 'jogo'; k++) {
-      if (g(m).luz === 'verde') m.ids.forEach((id, i) => { v[id] += i < 6 ? 5 : i - 5 })
+    for (let k = 0; k < 130 && g(m).phase === 'jogo'; k++) {
+      if (g(m).luz === 'verde') m.ids.forEach((id, i) => { v[id] += 7 - i * 0.5 })
       m.go({ type: 'grupo.passo', v })
     }
     expect(quantosBebem(8)).toBe(2)
     expect(g(m).phase).toBe('fim')
-    expect(g(m).chegada).toHaveLength(6)
+    expect(g(m).chegada).toEqual([m.ids[0]])
     expect([...g(m).bebem].sort()).toEqual([m.ids[6], m.ids[7]].sort())
-    expect(Math.max(...m.ids.slice(0, 6).map(id => g(m).pos[id]))).toBeGreaterThanOrEqual(META_LUZ)
+    expect(g(m).pos[m.ids[0]]).toBeGreaterThanOrEqual(META_LUZ)
   })
   it('uma ronda normal cabe no tempo', () => {
     const m = comeca(15)
@@ -140,7 +140,7 @@ describe('luz verde, luz vermelha', () => {
       m.go({ type: 'grupo.passo', v: Object.fromEntries(Object.entries(v).map(([id, x]) => [id, Math.floor(x)])) })
     }
     const s = (passos * PASSO_MS) / 1000
-    expect(s).toBeGreaterThan(20); expect(s).toBeLessThan(70)
+    expect(s).toBeGreaterThan(35); expect(s).toBeLessThan(90)
   })
 })
 

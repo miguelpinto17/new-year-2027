@@ -22,6 +22,8 @@ export function climaDe(p: Pub, falta: number): Clima {
   if (g.kind === 'premios' || g.kind === 'previsoes') return toca(0.6)
   if (g.kind === 'torneio') return toca()
   if (g.kind === 'card' || g.kind === 'frases') return toca(0.35)
+  // na dança das cadeiras, a música é o jogo
+  if (g.kind === 'cadeiras' && g.phase === 'jogo') return { toca: true, volume: VOLUME[2] }
   return 'phase' in g && ESPERA.has(g.phase) ? toca() : cala
 }
 
@@ -39,5 +41,9 @@ export function ambienteDe(p: Pub): Ambiente | null {
     if (g.luz === 'vermelha') return { ...nada, suspense: 0.45, coracao: 0.3 }
     return { ...nada, publico: 0.1 + 0.25 * Math.min(1, Math.max(0, ...Object.values(g.pos)) / META_LUZ), passos: Math.min(16, 3 + g.ids.length - g.chegada.length) }
   }
+  if (g.kind === 'bomba' && g.phase === 'jogo') return { ...nada, suspense: 0.4, coracao: 0.35 + 0.5 * (1 - g.vivos.length / Math.max(1, g.ids.length)) }
+  if (g.kind === 'laser' && g.phase === 'jogo') return { ...nada, publico: 0.12 + 0.3 * (1 - g.vivos.length / Math.max(1, g.ids.length)) }
+  if (g.kind === 'chao' && (g.phase === 'decorar' || g.phase === 'escolher' || g.phase === 'cair')) return { ...nada, vento: 0.6, suspense: g.phase === 'cair' ? 0.7 : 0.15 }
+  if (g.kind === 'cadeiras' && g.phase === 'sentar') return { ...nada, publico: 0.4 }
   return null
 }

@@ -7,12 +7,12 @@ export const MIN_TORNEIO = 3
 export const ALVOS = [2, 3, 4, 5]
 /** Só jogos com vencedor certo. O das palavras e o Quem Me Conhece ficam de fora: sozinhos levam meia hora. */
 export const JOGOS_TORNEIO: Record<TipoTorneio, GameId[]> = {
-  rapidos: ['corda', 'ponte', 'luz', 'cavalos'],
-  todos: ['corda', 'ponte', 'luz', 'cavalos', 'quiz', 'impostor'],
+  rapidos: ['corda', 'ponte', 'luz', 'bomba', 'cadeiras', 'laser', 'chao', 'cavalos'],
+  todos: ['corda', 'ponte', 'luz', 'bomba', 'cadeiras', 'laser', 'chao', 'cavalos', 'quiz', 'impostor'],
 }
 
 /** No desempate só servem jogos em que cada um joga por si, para não voltarem a ganhar todos juntos. */
-const DESEMPATE: Record<TipoTorneio, GameId[]> = { rapidos: ['luz', 'ponte'], todos: ['luz', 'ponte', 'quiz'] }
+const DESEMPATE: Record<TipoTorneio, GameId[]> = { rapidos: ['luz', 'ponte', 'bomba', 'cadeiras', 'laser'], todos: ['luz', 'ponte', 'bomba', 'cadeiras', 'laser', 'quiz'] }
 
 /** O jogo que está na TV já tem resultado. */
 export const jogoAcabou = (g: { kind: string } | null) => !!g && 'phase' in g && (g.phase === 'fim' || (g.kind === 'impostor' && g.phase === 'revelado'))

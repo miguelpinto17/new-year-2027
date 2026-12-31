@@ -57,7 +57,7 @@ const naArena = () => (ctx && ctx.state === 'running' && ligado ? (arena ??= new
 export function porAmbiente(x: Ambiente | null) { if (x && ligado) naArena()?.por(x); else arena?.parar() }
 export const estalar = (ms: number) => naArena()?.estalar(ms / 1000)
 /** Sons que têm de se ouvir por cima da música. */
-const FORTES: Partial<Record<string, number>> = { alarme: 1.3, vitoria: 1.2, errado: 0.5, certo: 0.4, vidro: 0.6, entrada: 0.8, badalada: 2 }
+const FORTES: Partial<Record<string, number>> = { bum: 1.4, trava: 0.6, queda: 0.8, alarme: 1.3, vitoria: 1.2, errado: 0.5, certo: 0.4, vidro: 0.6, entrada: 0.8, badalada: 2 }
 
 function nota(freq: number, em: number, dura: number, tipo: OscillatorType = 'sine', vol = 0.2, ate?: number) {
   if (!ctx) return
@@ -75,7 +75,25 @@ function nota(freq: number, em: number, dura: number, tipo: OscillatorType = 'si
   o.stop(t + dura + 0.02)
 }
 
+/** Sopro de ruído que vai de uma frequência a outra: explosões, travagens, coisas a passar. */
+function sopro(de: number, ate: number, dura: number, vol: number, tipo: BiquadFilterType = 'lowpass', em = 0) {
+  if (!ctx) return
+  const t = ctx.currentTime + em, n = Math.ceil(ctx.sampleRate * dura), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0)
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+  s.buffer = b; f.type = tipo; f.Q.value = tipo === 'bandpass' ? 3 : 0.7
+  f.frequency.setValueAtTime(de, t); f.frequency.exponentialRampToValueAtTime(ate, t + dura)
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dura)
+  s.connect(f).connect(g).connect(mesa(ctx)); s.start(t)
+}
+
 const sons = {
+  bum: () => { sopro(2600, 60, 1.5, 0.9); sopro(6000, 900, 0.16, 0.4, 'highpass'); nota(110, 0, 0.9, 'sine', 0.6, 28); nota(62, 0.05, 1.1, 'triangle', 0.35, 30) },
+  atira: () => { sopro(500, 2200, 0.24, 0.3, 'bandpass'); nota(300, 0, 0.16, 'triangle', 0.14, 760) },
+  trava: () => { sopro(3200, 280, 0.42, 0.55, 'bandpass'); nota(620, 0, 0.36, 'sawtooth', 0.12, 90); nota(880, 0.42, 0.3, 'square', 0.1) },
+  zum: () => { sopro(420, 1700, 0.17, 0.26, 'bandpass'); sopro(1700, 360, 0.2, 0.26, 'bandpass', 0.17); nota(140, 0.05, 0.24, 'sawtooth', 0.05, 90) },
+  choque: () => { for (let i = 0; i < 7; i++) nota(90 + ((i * 397) % 900), i * 0.035, 0.05, 'square', 0.12, 60); sopro(5000, 1500, 0.28, 0.2, 'highpass') },
+  queda: () => { sopro(900, 70, 0.7, 0.6); nota(1100, 0.1, 1.1, 'sine', 0.12, 170); nota(90, 0, 0.4, 'sine', 0.4, 36) },
   clique: () => nota(700, 0, 0.05, 'triangle', 0.12),
   carta: () => { nota(320, 0, 0.09, 'triangle', 0.18, 620); nota(900, 0.07, 0.07, 'sine', 0.1) },
   tique: () => nota(1100, 0, 0.05, 'square', 0.06),

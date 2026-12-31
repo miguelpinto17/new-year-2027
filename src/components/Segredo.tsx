@@ -1,5 +1,6 @@
+import { Espera } from './Espera'
 import { useEffect, useRef, useState } from 'react'
-import type { Priv, Pub } from '../engine/views'
+import { pubGrupo, type Priv, type Pub } from '../engine/views'
 import { rondas } from '../lib/jogos'
 import { vibrar } from '../lib/util'
 import { Temporizador, type Act } from './Comuns'
@@ -118,11 +119,13 @@ export function Segredo({ pub, priv, act, toques = () => {} }: { pub: Pub; priv:
   if (g?.kind === 'previsoes') return <PrevisoesTelemovel key={g.phase} pub={pub} g={g} priv={priv} act={act} />
   if (g?.kind === 'torneio') return <TorneioTelemovel pub={pub} g={g} priv={priv} />
   if (g?.kind === 'premios') return <PremiosTelemovel pub={pub} g={g} priv={priv} />
-  if (g?.kind === 'corda' || g?.kind === 'ponte' || g?.kind === 'luz') return <GrupoTelemovel pub={pub} g={g} priv={priv} act={act} toques={toques} />
+  if (pubGrupo(g)) return <GrupoTelemovel pub={pub} g={g} priv={priv} act={act} toques={toques} />
   if (g?.kind === 'cavalos') return <MinhaAposta pub={pub} g={g} id={priv.id} act={act} />
+  const eu = pub.players.find(p => p.id === priv.id)
+  if (!g && eu) return <Espera eu={eu} lugar={priv.lugar ?? null} />
   return (
     <div className="space-y-5">
-      <h2 className="text-2xl font-semibold">{g ? 'Este jogo faz-se em voz alta' : 'Já entraste. O jogo começa na TV'}</h2>
+      <h2 className="text-2xl font-semibold">Este jogo faz-se em voz alta</h2>
       {g?.kind === 'card' && <Caixa decks={g.id === 'surpresa' ? ['euNunca', 'maisProvavel'] : ['euNunca']} priv={priv} act={act} />}
     </div>
   )

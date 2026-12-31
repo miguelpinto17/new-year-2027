@@ -128,7 +128,7 @@ export function useHost() {
       if (manda(l)) return true
       const eu = jogadorDe(l)
       if (!eu) return false
-      if (['ponte.escolher', 'luz.apanhado', 'duelo.aposta', 'duelo.jogada', 'duelo.recusar', 'roda.girar', 'missao.nova', 'missao.feita', 'missao.recusar', 'missao.tirar', 'missao.reparei', 'missao.julgar', 'missao.acusar', 'missao.escolher', 'previsao.nova', 'previsao.tirar', 'previsao.votar', 'ficha.responder', 'ficha.trocar', 'frase.nova', 'frase.tirar', 'player.avatar', 'player.aspeto', 'player.fora', 'desafio.novo', 'desafio.votar', 'desafio.voto', 'desafio.recusar', 'desafio.limite', 'desafio.numero'].includes(a.type) || a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
+      if (['ponte.escolher', 'luz.apanhado', 'bomba.passar', 'cadeira.sentar', 'laser.toque', 'chao.escolher', 'duelo.aposta', 'duelo.jogada', 'duelo.recusar', 'roda.girar', 'missao.nova', 'missao.feita', 'missao.recusar', 'missao.tirar', 'missao.reparei', 'missao.julgar', 'missao.acusar', 'missao.escolher', 'previsao.nova', 'previsao.tirar', 'previsao.votar', 'ficha.responder', 'ficha.trocar', 'frase.nova', 'frase.tirar', 'player.avatar', 'player.aspeto', 'player.fora', 'desafio.novo', 'desafio.votar', 'desafio.voto', 'desafio.recusar', 'desafio.limite', 'desafio.numero'].includes(a.type) || a.type === 'words.submit' || a.type.startsWith('duelo.p') || a.type === 'duelo.valor' || a.type === 'imp.seen' || a.type === 'imp.vote' || a.type === 'bet' || a.type === 'card.vote' || a.type === 'quiz.answer') return 'playerId' in a && a.playerId === eu
       const g = r.state.game
       if (g?.kind !== 'palavras' || performer(r.state, g)?.id !== eu) return false
       return a.type === 'word.got' || (a.type === 'next' && g.phase === 'pronto')
@@ -237,12 +237,12 @@ export function useHost() {
   // quando já toda a gente respondeu no telemóvel, revela sem ser preciso carregar em nada
   const jogo = state.game
   const presentes = useMemo(() => online.filter(id => !state.fora.includes(id)), [online, state.fora])
-  const feitos: Record<string, unknown> | null = jogo?.kind === 'ponte' && jogo.phase === 'escolha' ? jogo.escolhas : jogo?.kind === 'card' && !jogo.revealed ? jogo.votes : jogo?.kind === 'quiz' && jogo.phase === 'pergunta' ? jogo.answers
+  const feitos: Record<string, unknown> | null = jogo?.kind === 'ponte' && jogo.phase === 'escolha' ? jogo.escolhas : jogo?.kind === 'cadeiras' && jogo.phase === 'sentar' ? jogo.tempos : jogo?.kind === 'card' && !jogo.revealed ? jogo.votes : jogo?.kind === 'quiz' && jogo.phase === 'pergunta' ? jogo.answers
     : jogo?.kind === 'previsoes' && jogo.phase === 'ler' ? jogo.votos
     : jogo?.kind === 'impostor' && jogo.phase === 'apontar' ? Object.fromEntries(Object.entries(jogo.votes).filter(([, v]) => v.length === jogo.impostors.length)) : null
   // quem entrou a meio de uma ronda do Impostor não vota nela
-  const votantes = jogo?.kind === 'ponte' ? presentes.filter(id => jogo.vivos.includes(id)) : jogo?.kind === 'impostor' ? presentes.filter(id => jogo.order.includes(id)) : presentes
-  const todosFeitos = !!feitos && !state.duelo && !state.desafio && !state.cena && votantes.length >= 2 && (jogo?.kind === 'ponte' || votantes.length * 2 >= state.players.length - state.fora.length) && votantes.every(id => feitos[id] !== undefined)
+  const votantes = jogo?.kind === 'ponte' || jogo?.kind === 'cadeiras' ? presentes.filter(id => jogo.vivos.includes(id)) : jogo?.kind === 'impostor' ? presentes.filter(id => jogo.order.includes(id)) : presentes
+  const todosFeitos = !!feitos && !state.duelo && !state.desafio && !state.cena && votantes.length >= 2 && (jogo?.kind === 'ponte' || jogo?.kind === 'cadeiras' || votantes.length * 2 >= state.players.length - state.fora.length) && votantes.every(id => feitos[id] !== undefined)
   useEffect(() => {
     if (!todosFeitos) return
     const id = setTimeout(() => api.act({ type: 'reveal' }), 900)

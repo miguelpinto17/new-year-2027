@@ -5,6 +5,7 @@ import {
 import { jogos, regra, rondas } from '../lib/jogos'
 import { Cavalos } from './Corrida'
 import { FrasesTv } from './Caixa'
+import { ArenaTv } from './ArenaJogo'
 import { GrupoTv } from './GrupoJogo'
 import { ConhecerTv } from './Conhecer'
 import { QuizTv } from './Quiz'
@@ -190,6 +191,7 @@ export function JogoTv({ pub, act, room }: { pub: Pub; act: Act; room: string })
   if (!g) return null
   if (g.kind === 'card') return <Carta pub={pub} g={g} act={act} />
   if (g.kind === 'frases') return <FrasesTv pub={pub} g={g} room={room} />
+  if (g.kind === 'bomba' || g.kind === 'cadeiras' || g.kind === 'laser' || g.kind === 'chao') return <ArenaTv key={g.kind} pub={pub} g={g} />
   if (g.kind === 'corda' || g.kind === 'ponte' || g.kind === 'luz') return <GrupoTv key={g.kind} pub={pub} g={g} />
   if (g.kind === 'conhecer') return <ConhecerTv pub={pub} g={g} room={room} />
   if (g.kind === 'quiz') return <QuizTv pub={pub} g={g} room={room} />

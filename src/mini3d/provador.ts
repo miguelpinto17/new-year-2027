@@ -17,6 +17,7 @@ export class Provador extends Palco<Gente> {
     this.foco('#fff0dc', 95, [2, 5, 5], [0, 0.8, 0], 0.4); this.foco('#ff5fae', 40, [-4, 3, 1], [0, 0.8, 0], 0.5, false); this.cena.add(new THREE.HemisphereLight('#ffe3f1', '#5a1478', 0.9))
     this.por()
   }
+  festejar() { this.festa = 2.5 }
   protected mudou(a: Gente) { if (a.avatar !== this.e.avatar) this.por(); else if (this.e.aspeto) this.b.vestir(this.e.aspeto); this.festa = 1.3 }
   protected passo(dt: number) {
     const { b, tempo: T } = this

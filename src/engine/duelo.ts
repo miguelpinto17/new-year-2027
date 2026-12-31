@@ -155,7 +155,7 @@ export function intervalo(antes: State, s: State): boolean {
   if (!g) return h !== null && h.kind !== 'premios' && h.kind !== 'previsoes'
   if (g === h || h?.kind !== g.kind) return false
   if (g.kind === 'card') return h.kind === 'card' && g.n !== h.n
-  return (eGrupo(g) && g.phase === 'pronto') || (g.kind === 'cavalos' && g.phase === 'apostas') || (g.kind === 'palavras' && g.phase === 'pronto') || (g.kind === 'impostor' && g.phase === 'ver')
+  return (eGrupo(g) && g.phase === 'pronto') || (g.kind === 'palavras' && g.phase === 'pronto') || (g.kind === 'impostor' && g.phase === 'ver')
 }
 export function surpresa(antes: State, s: State, a: Action, ctx: Ctx): State {
   if (!s.duelos || s.duelo || s.desafio || antes.desafio || s.cena || antes.cena || s.game?.kind === 'previsoes' || ctx.sossego || antes.duelo || (a.type !== 'next' && a.type !== 'go') || !intervalo(antes, s)) return s
