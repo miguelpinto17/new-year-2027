@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { GrupoId } from '../engine/grupo'
 import type { GameId } from '../engine/types'
-import { Boneco, CORES, type Gente } from './boneco'
+import { Boneco, CORES, segura, type Gente } from './boneco'
 import { clarao, confetes, degrade, Feixes } from './cenario'
 import { limita, malha, mat, mistura, Palco, type OpcoesPalco, type Pedacos, suave, tela, torno } from './palco'
 
@@ -67,7 +67,7 @@ export class Montra extends Palco<EstadoMontra> {
     const g = new THREE.Group()
     g.add(new THREE.Mesh(torno([[0, 0], [0.045, 0], [0.062, 0.15]], 20), new THREE.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, roughness: 0.05, side: THREE.DoubleSide })))
     g.add(new THREE.Mesh(torno([[0, 0.012], [0.042, 0.012], [0.054, 0.115], [0, 0.115]], 20), mat(cor, 0.2, 0, { emissive: cor, emissiveIntensity: 0.35 })))
-    g.position.set(0.06, -0.17, 0); g.rotation.z = Math.PI / 2 - 0.35; b.bracoD.children[1].add(g)
+    segura(b, g)
   }
 
   protected montar() {

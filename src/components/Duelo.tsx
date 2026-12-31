@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ALVO_MS, textoPenalti, TOQUES_MS } from '../engine/duelo'
-import { TEM_3D } from '../engine/mini'
+import { RONDAS, TEM_3D } from '../engine/mini'
 import type { TipoDuelo } from '../engine/types'
 import { goles } from '../engine/decks'
 import type { Priv, Pub, PubDuelo } from '../engine/views'
@@ -12,12 +12,9 @@ import { INFO, MiniTelemovel, MiniTv, preparar, resultadoMini } from './Mini'
 import { juntar } from './Votos'
 
 const jogos = INFO
-const segundos = (ms: number) => `${(ms / 1000).toFixed(2).replace('.', ',')} s`
 function resultado(tipo: TipoDuelo, v: number | undefined) {
   if (v === undefined) return 'Sem resposta'
-  if (TEM_3D.includes(tipo)) return resultadoMini(tipo, v)
-  if (v < 0) return 'Tocou demasiado cedo'
-  return tipo === 'toques' ? `${v} ${v === 1 ? 'toque' : 'toques'}` : tipo === 'reflexos' ? `${v} ms` : segundos(v)
+  return resultadoMini(tipo, v)
 }
 
 /** Quem ganhou e perdeu a aposta. Num empate ninguém paga. */
@@ -48,7 +45,7 @@ export function DueloTv({ pub, d, act }: { pub: Pub; d: PubDuelo; act: Act }) {
   const nome = (id: string) => pub.players.find(p => p.id === id)?.name ?? ''
   const perde = d.vencedor && d.quem.find(id => id !== d.vencedor)
   const max = Math.max(60, ...Object.values(vivos))
-  useEffect(() => { preparar(d.tipo) }, [d.tipo])
+  useEffect(() => { preparar(d.tipo, true) }, [d.tipo])
   const ganhou = d.recusou ? `${nome(perde!)} não quis arriscar` : !perde ? (d.autor ? 'Empate!' : 'Empate! Penálti para os dois!') : pub.rodas || d.autor ? `Ganhou ${nome(d.vencedor!)}!` : `Penálti para ${nome(perde)}!`
   const aCumprir = <div className="space-y-[1vh]"><p className="regra mx-auto text-[clamp(1.2rem,min(2.4vw,4.6vh),3rem)] [overflow-wrap:anywhere]">{castigo(pub, d, perde, nome)}</p>{apostas(pub, d) && <p className="tv-texto rounded-2xl bg-ameixa/85 px-4 py-2">{apostas(pub, d)}</p>}</div>
   // quem ganhou sobe ao pódio, com quem perdeu ao lado, a lamentar-se
@@ -89,7 +86,7 @@ export function DueloTv({ pub, d, act }: { pub: Pub; d: PubDuelo; act: Act }) {
       </div>
     )
   }
-  if (TEM_3D.includes(d.tipo) && !d.recusou && ['contagem', 'jogo', 'fim'].includes(d.fase)) return (
+  if ((TEM_3D.includes(d.tipo) || RONDAS[d.tipo] || pode3D()) && !d.recusou && ['contagem', 'jogo', 'fim'].includes(d.fase)) return (
     <MiniTv key={d.id} pub={pub} d={d} act={act} vivos={vivos} titulo={d.fase === 'fim' ? ganhou : d.fase === 'contagem' ? j.nome : j.tv}
       rodape={d.fase === 'contagem' ? <div className="painel space-y-[1vh] px-[1.6vw] py-[1.6vh]"><p className="tv-texto">{j.regra}</p><Temporizador pub={pub} className="tv-texto mx-auto w-[min(30rem,60vw)]" /></div>
         : <div className="space-y-[1vh]"><p className="regra mx-auto text-[clamp(1.2rem,min(2.4vw,4.6vh),3rem)] [overflow-wrap:anywhere]">{castigo(pub, d, perde, nome)}</p>{apostas(pub, d) && <p className="tv-texto rounded-2xl bg-ameixa/85 px-4 py-2">{apostas(pub, d)}</p>}</div>} />
@@ -219,7 +216,7 @@ export function DueloTelemovel({ pub, d, priv, act, toques }: { pub: Pub; d: Pub
     )
   }
   const fim = (v: number) => { if (feito) return; setFeito(true); act({ type: 'duelo.valor', playerId: id, v }) }
-  if (TEM_3D.includes(d.tipo) && (d.fase === 'contagem' || d.fase === 'jogo')) return <MiniTelemovel pub={pub} d={d} id={id} act={act} fim={fim} toques={toques} />
+  if ((TEM_3D.includes(d.tipo) || RONDAS[d.tipo]) && (d.fase === 'contagem' || d.fase === 'jogo')) return <MiniTelemovel pub={pub} d={d} id={id} act={act} fim={fim} toques={toques} />
   if (d.fase === 'contagem') return <div className="space-y-4"><h2 className="font-letreiro text-4xl text-amarelo">{jogos[d.tipo].nome}</h2><p className="text-lg">{jogos[d.tipo].regra}</p><Temporizador pub={pub} className="text-3xl" /></div>
   if (d.fase === 'fim') return (
     <div role="status" className={`space-y-2 rounded-3xl p-6 text-ameixa ${d.vencedor === id ? 'bg-lima' : 'bg-rubi'}`}>

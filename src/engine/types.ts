@@ -77,7 +77,16 @@ export interface ImpostorGame {
 }
 /** O que se vai contando de cada pessoa ao longo da noite. */
 export interface Conta { alvo: number; quiz: number; cavalos: number; treta: number; minoria: number; escapou: number; faro: number; duelos: number; /** vezes em que foi quem melhor conhecia alguém */ conhece?: number; torneios?: number }
-export type TipoDuelo = 'toques' | 'reflexos' | 'relogio' | 'penaltis' | 'shot' | 'braco' | 'torre' | 'setas' | 'rolha'
+export type TipoDuelo = 'toques' | 'reflexos' | 'relogio' | 'penaltis' | 'shot' | 'braco' | 'torre' | 'setas' | 'rolha' | 'pistola' | 'sumo'
+/** Pistola e sumo: em cada ronda os dois escolhem em segredo e a TV mostra o que deu. */
+export interface Ronda {
+  n: number; fase: 'escolha' | 'mostra'; escolhas: Record<string, number>
+  /** só na pistola */
+  balas: [number, number]
+  /** só no sumo: de -100 a 100, positivo quando é o primeiro que está a ganhar terreno */
+  pos: number
+  lances: [number, number][]; ganha: 0 | 1 | null
+}
 /** Remates alternados: os dois escolhem um lado em segredo (0, 1, 2, como se vê na TV). */
 export interface Penaltis {
   n: number; fase: 'escolha' | 'remate'; escolhas: Record<string, number>; golos: [number, number]
@@ -94,6 +103,7 @@ export interface Duelo {
   /** nos minijogos com várias jogadas, o que cada um já fez */
   jogadas: Record<string, number[]>
   pen?: Penaltis
+  ron?: Ronda
   /** já jogaram os dois: é só dar tempo à TV de mostrar a última jogada */
   fechado?: boolean
   /** quando nasce de um desafio: quem o lançou e o que paga quem perder, em vez da roda */
@@ -201,6 +211,8 @@ export interface State {
   /** desafios à espera de uma pausa */
   fila: Desafio[]
   desafiar: boolean
+  /** minutos que cada pessoa espera entre dois desafios seus; o grupo descansa metade */
+  espera: number
   caixa: Frase[]
   /** a partir de quando cada pessoa pode voltar a desafiar */
   descanso: Record<string, number>
@@ -236,6 +248,7 @@ export type Action =
   | { type: 'zerar' }
   | { type: 'set'; key: 'seco' | 'som' | 'relogio' | 'simples' | 'duelos' | 'desafiar' | 'rodas'; value: boolean }
   | { type: 'nivel'; value: Nivel | 'tudo' }
+  | { type: 'espera'; min: number }
   | { type: 'go'; screen: 'lobby' | 'menu' }
   | { type: 'vote' }
   | { type: 'start'; id: GameId }

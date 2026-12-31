@@ -38,7 +38,7 @@ export function pontosJustos(g: Pick<ConhecerGame, 'pontos' | 'feitas'>, id: str
   return jogou ? Math.round(((g.pontos[id] ?? 0) * total) / jogou) : 0
 }
 
-/** Primeiro as perguntas que ninguém tem neste jogo, e dessas as que ainda não saíram esta noite. */
+/** À sorte, mas primeiro as que ninguém tem neste jogo, e dessas as que ninguém trocou. */
 function escolher(fichas: Record<string, Ficha[]>, n: number, fora: number[], usadas: number[], rand: () => number): number[] {
   const usos = Object.values(fichas).flat().map(f => f.q)
   const conta = (xs: number[], i: number) => xs.filter(q => q === i).length
@@ -55,7 +55,8 @@ export function novoConhecer(s: State, { rand }: Ctx): State {
     kind: 'conhecer', phase: 'escrever', fichas: {}, ordem: [], at: 0, n: 0, opcoes: [], certa: 0,
     answers: {}, ganhos: {}, ronda: {}, acertos: {}, pontos: {}, feitas: {},
   }
-  let n: State = { ...s, screen: 'game', timer: null, game: g }
+  // cada jogo sorteia entre todas: as de jogos anteriores podem voltar a sair
+  let n: State = { ...s, screen: 'game', timer: null, game: g, used: { ...s.used, conhecer: [] } }
   // à sorte, para não serem sempre os mesmos a ficar com as perguntas repetidas
   for (const p of baralhar(s.players, rand)) n = darFicha(n, n.game as ConhecerGame, p.id, rand)
   return n

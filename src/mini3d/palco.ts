@@ -51,7 +51,8 @@ export abstract class Palco<E> {
     this.medir(); this.passo(0)
     await this.r.compileAsync(this.cena, this.cam)
     if (!this.vivo) return
-    const ro = new ResizeObserver(() => this.medir()); ro.observe(this.o.canvas); this.tira.push(() => ro.disconnect())
+    // mudar o tamanho apaga a imagem: desenha-se logo outra vez, para não piscar
+    const ro = new ResizeObserver(() => { this.medir(); this.r.render(this.cena, this.cam) }); ro.observe(this.o.canvas); this.tira.push(() => ro.disconnect())
     this.antes = performance.now()
     this.ciclo(this.antes)
     this.o.pronto()
@@ -80,7 +81,8 @@ export abstract class Palco<E> {
   private ciclo = (agora: number) => {
     if (!this.vivo) return
     this.quadro = requestAnimationFrame(this.ciclo)
-    const real = (agora - this.antes) / 1000
+    // o primeiro fotograma pode vir datado de antes do arranque: o tempo nunca anda para trás
+    const real = Math.max(0, agora - this.antes) / 1000
     this.antes = agora
     if (document.hidden) return
     this.vigiar(real)

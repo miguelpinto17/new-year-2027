@@ -4,6 +4,7 @@ import { MAX_POR_PESSOA, tamanhos, timeLeft } from '../engine/reducer'
 import type { Action, Player, Suit } from '../engine/types'
 import type { Pub, PubGame } from '../engine/views'
 import { nivelNome } from '../engine/decks'
+import { MAX_ESPERA } from '../engine/desafio'
 import { controlos, naipes } from '../lib/jogos'
 import { useTick } from '../lib/util'
 import { Volumes } from './MesaSom'
@@ -126,6 +127,24 @@ function Interruptor({ on, set, children }: { on: boolean; set: (v: boolean) => 
   )
 }
 
+/** De um em um até 10 minutos, depois de cinco em cinco. */
+function EsperaDesafios({ pub, act }: { pub: Pub; act: Act }) {
+  const v = pub.espera, set = (min: number) => act({ type: 'espera', min })
+  return (
+    <div className="w-full space-y-1 pt-2" role="group" aria-label="Tempo entre desafios">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="font-semibold">Tempo entre desafios</span>
+        <span className="flex items-center gap-3">
+          <button className="btn w-12 px-0" aria-label="Menos tempo entre desafios" disabled={v <= 0} onClick={() => set(v > 10 ? Math.max(10, v - 5) : v - 1)}>−</button>
+          <strong className="min-w-24 text-center tabular-nums" aria-live="polite">{v ? `${v} min` : 'Sem espera'}</strong>
+          <button className="btn w-12 px-0" aria-label="Mais tempo entre desafios" disabled={v >= MAX_ESPERA} onClick={() => set(v >= 10 ? Math.min(MAX_ESPERA, v + 5) : v + 1)}>+</button>
+        </span>
+      </div>
+      <p className="text-suave">{v ? 'É o que cada pessoa espera para voltar a desafiar. Entre desafios de pessoas diferentes, passa metade.' : 'Cada pessoa pode voltar a desafiar logo a seguir.'}</p>
+    </div>
+  )
+}
+
 export function Opcoes({ pub, act }: { pub: Pub; act: Act }) {
   return (
     <div className="flex flex-wrap gap-x-7 gap-y-1">
@@ -136,6 +155,7 @@ export function Opcoes({ pub, act }: { pub: Pub; act: Act }) {
       <Interruptor on={pub.duelos} set={value => act({ type: 'set', key: 'duelos', value })}>Duelos surpresa</Interruptor>
       <Interruptor on={pub.desafiar} set={value => act({ type: 'set', key: 'desafiar', value })}>Desafios e missões</Interruptor>
       <Interruptor on={pub.rodas} set={value => act({ type: 'set', key: 'rodas', value })}>Roda dos castigos</Interruptor>
+      {pub.desafiar && <EsperaDesafios pub={pub} act={act} />}
       <div className="w-full pt-2"><Volumes pub={pub} act={act} /></div>
     </div>
   )

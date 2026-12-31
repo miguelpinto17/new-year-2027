@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { DESCANSO_MS, INTERVALO_MS } from './desafio'
+import { ESPERA } from './desafio'
 import { initial, reduce } from './reducer'
 import type { Action, State } from './types'
 import { privateView, publicView } from './views'
+
+const DESCANSO_MS = ESPERA * 60_000, INTERVALO_MS = DESCANSO_MS / 2
 
 function mesa(n = 6) {
   let x = 5
@@ -155,5 +157,32 @@ describe('quais são as hipóteses?', () => {
     expect(m.s.desafio).toBeNull()
     pede(m); m.go({ type: 'player.remove', id: m.ids[1] })
     expect(m.s.desafio).toBeNull()
+  })
+})
+
+describe('tempo entre desafios', () => {
+  it('vale logo para quem já está à espera, e sem espera desafia-se a seguir', () => {
+    const m = mesa()
+    m.lanca(0, [1]); m.go({ type: 'desafio.sair' })
+    expect(privateView(m.s, m.ids[0], 1000).descanso).toBe(DESCANSO_MS)
+    m.go({ type: 'espera', min: 3 })
+    expect(privateView(m.s, m.ids[0], 1000).descanso).toBe(3 * 60_000)
+    m.go({ type: 'espera', min: 0 }); m.lanca(0, [1])
+    expect(m.s.desafio!.autor).toBe(m.ids[0])
+  })
+  it('aumentar não volta a prender quem já podia, e o grupo espera metade', () => {
+    const m = mesa()
+    m.lanca(0, [1]); m.go({ type: 'desafio.sair' }); m.passa(DESCANSO_MS)
+    m.go({ type: 'espera', min: 20 })
+    m.lanca(0, [1]); expect(m.s.desafio!.autor).toBe(m.ids[0])
+    m.go({ type: 'desafio.sair' }); m.lanca(2, [3])
+    expect(privateView(m.s, m.ids[2], 1000 + DESCANSO_MS).naFila).toBe(10 * 60_000)
+  })
+  it('recusa valores fora dos limites e mantém-se ao começar do zero', () => {
+    const m = mesa()
+    for (const min of [-1, 61, 2.5, NaN]) m.go({ type: 'espera', min })
+    expect(m.s.espera).toBe(ESPERA)
+    m.go({ type: 'espera', min: 4 }); m.go({ type: 'zerar' })
+    expect(m.s.espera).toBe(4)
   })
 })

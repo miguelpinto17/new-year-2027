@@ -8,6 +8,7 @@ import type { Pub } from '../engine/views'
 import type { Act } from './Comuns'
 import { VestirBoneco } from './VestirBoneco'
 
+export const ABRIR_BONECO = 'nye-abrir-boneco'
 interface Pedir { comandar: (p: string) => void; erro: string | null }
 
 export function FormPasse({ comandar, erro }: Pedir) {
@@ -25,6 +26,8 @@ export function FormPasse({ comandar, erro }: Pedir) {
 export function MeuEmoji({ chama, pub, eu, act, pedir }: { /** muda quando o jogo passa a precisar da pessoa */ chama: string; pub: Pub; eu: Player; act: Act; pedir: Pedir | null }) {
   const [aberto, setAberto] = useState(false)
   const [aba, setAba] = useState<'boneco' | 'emoji'>('boneco')
+  // o botão do ecrã de espera também abre esta folha
+  useEffect(() => { const abre = () => { setAba('boneco'); setAberto(true) }; addEventListener(ABRIR_BONECO, abre); return () => removeEventListener(ABRIR_BONECO, abre) }, [])
   // quem está a vestir o boneco não pode perder um duelo ou uma ronda
   useEffect(() => setAberto(false), [chama])
   useVoltar(aberto, () => setAberto(false))
@@ -38,7 +41,7 @@ export function MeuEmoji({ chama, pub, eu, act, pedir }: { /** muda quando o jog
       {aberto && (
         <div className="fixed inset-0 z-30 overflow-y-auto folha-tel" role="dialog" aria-modal="true" aria-label="O teu boneco">
           <div className="mx-auto max-w-xl space-y-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <div className="flex items-center justify-between gap-3"><h2 className="font-letreiro text-2xl leading-tight text-amarelo">O teu boneco</h2><button className="btn" onClick={() => setAberto(false)}>Fechar</button></div>
+            <div className="flex items-center justify-between gap-3"><h2 className="font-letreiro text-2xl leading-tight text-amarelo">O teu boneco</h2><button className="btn" onClick={() => setAberto(false)}>Pronto</button></div>
             <div className="comuta">{([['boneco', 'Boneco'], ['emoji', 'Emoji']] as const).map(([id, nome]) => <button key={id} aria-pressed={aba === id} onClick={() => setAba(id)}>{nome}</button>)}</div>
             {aba === 'boneco' ? <VestirBoneco eu={eu} act={act} /> : <>
             <p className="text-base text-suave">Vai estampado na camisola do teu boneco. Os que estão esbatidos já têm dono.</p>

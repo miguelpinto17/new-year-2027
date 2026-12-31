@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mesaDe } from '../engine/mini'
 import type { EstadoMini, OpcoesMini } from './estado'
 import { fundoBar } from './cenario'
-import { Torcida } from './torcida'
+import { Festejo, Torcida } from './torcida'
 import { bokeh, limita, madeira, malha, mat, mistura, Palco, Pedacos, suave, tela, torno } from './palco'
 
 const TRAVA = 2.3, ALTO = 0.95
@@ -16,6 +16,8 @@ export class Shot extends Palco<EstadoMini> {
   private olho = new THREE.Vector3()
   private op: OpcoesMini
   private torcida: Torcida | null = null
+  private festejo: Festejo | null = null
+  private abana = 0
   constructor(o: OpcoesMini, e: EstadoMini) { super(o, e); this.op = o }
 
   private copo(cor: string) {
@@ -51,8 +53,8 @@ export class Shot extends Palco<EstadoMini> {
     const bar = fundoBar(op.perto ? 9 : 8, op.perto ? 4.4 : 3.8)
     if (op.perto) bar.position.set(0, 0.7, -L - 4.6); else { bar.position.set(-4.6, 0.35, -L + 2.9); bar.lookAt(0.92, 0.35, -L - 0.46) }
     this.cena.add(bar)
-    if (!op.perto) this.torcida = new Torcida(this.cena, op, [[-0.95, -0.5, -L + 0.2], [-0.85, -0.5, -L + 1]], 0.44, 0.3)
-    if (!op.perto) for (const z of [-L + 0.2, -L + 1]) { const b = malha(new THREE.CylinderGeometry(0.2, 0.24, ALTO - 0.5, 28), mat('#2a1236', 0.45, 0.3)); b.position.set(z < -L + 0.5 ? -0.95 : -0.85, -(ALTO + 0.5) / 2, z); const a = malha(new THREE.TorusGeometry(0.2, 0.012, 8, 36).rotateX(Math.PI / 2), mat('#c99a45', 0.25, 1)); a.position.set(b.position.x, -0.505, z); this.cena.add(b, a) }
+    if (!op.perto) { this.torcida = new Torcida(this.cena, op, [[-0.85, -0.27, -L + 1], [-0.95, -0.5, -L + 0.2]], 0.44, 0.3); this.festejo = new Festejo(this.cena, -ALTO + 0.004, 0.016) }
+    if (!op.perto) for (const [x, y, z] of [[-0.95, 0.5, -L + 0.2], [-0.85, 0.27, -L + 1]]) { const b = malha(new THREE.CylinderGeometry(0.2, 0.24, ALTO - y, 28), mat('#2a1236', 0.45, 0.3)); b.position.set(x, -(ALTO + y) / 2, z); const a = malha(new THREE.TorusGeometry(0.2, 0.012, 8, 36).rotateX(Math.PI / 2), mat('#c99a45', 0.25, 1)); a.position.set(x, -y - 0.005, z); this.cena.add(b, a) }
     if (!op.perto) { const b = bokeh(16, 11, 2.6, 0, 0.35); b.rotation.y = Math.PI / 2; b.position.set(-4.4, 0, -L + 2.4); this.cena.add(b) }
     this.foco('#ffd2a0', 26, [0.7, 2.3, -L * 0.55], [0, 0, -L * 0.7], 0.75)
     this.foco('#ff4fa3', 5, [-2, 1.2, -L - 1.4], [0, 0, -L * 0.6], 0.7, false); this.foco('#4fd6ff', 7, [2.2, 1, 0.4], [0, 0, -L * 0.6], 0.7, false)
@@ -90,7 +92,7 @@ export class Shot extends Palco<EstadoMini> {
       if (p.y < -ALTO + 0.03) {
         for (let k = 0; k < 46; k++) this.vidros.solta(p.x, -ALTO + 0.03, p.z, [0, 1.5, -v * 0.6], 1.3, 0.011, 2.4)
         for (let k = 0; k < 50; k++) this.gotas.solta(p.x, -ALTO + 0.03, p.z, [0, 1.8, -v * 0.6], 1.1, 0.008, 1.4)
-        c.fase = 'partido'; c.t = 0; c.g.visible = false
+        c.fase = 'partido'; c.t = 0; c.g.visible = false; this.abana = 1
       }
     }
   }
@@ -108,7 +110,9 @@ export class Shot extends Palco<EstadoMini> {
     } else {
       const s = Math.sin(this.tempo * 0.25)
       this.enquadrar(0.85, 0.56, 1.15)
-      cam.position.set(0.92 + s * 0.05, 0.3, -L - 0.46 + s * 0.05); cam.lookAt(-0.04, 0.02, -L + 0.24)
+      this.abana *= Math.exp(-dt * 7)
+      cam.position.set(0.92 + s * 0.05, 0.3 + this.abana * 0.01 * Math.sin(this.tempo * 60), -L - 0.46 + s * 0.05); cam.lookAt(-0.04, 0.02, -L + 0.24)
+      const g = this.e.ganha; this.festejo?.passo(dt, g, -0.75, 0.62, g ? -L + 0.2 : -L + 0.9, 0.7)
     }
     this.torcida?.passo(this.tempo, cam, this.e.ganha, i => this.copos[i]?.fase === 'cai' || this.copos[i]?.fase === 'partido')
   }

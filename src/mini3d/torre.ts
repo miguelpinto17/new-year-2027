@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { balanco, torre } from '../engine/mini'
 import type { EstadoMini, OpcoesMini } from './estado'
 import { fundoBar } from './cenario'
-import { Torcida } from './torcida'
+import { Festejo, Torcida } from './torcida'
 import { bokeh, madeira, malha, mat, mistura, Palco, torno } from './palco'
 
 const H = 0.118, MM = 0.001
@@ -14,6 +14,8 @@ export class TorreCopos extends Palco<EstadoMini> {
   private topo = 0.2
   private op: OpcoesMini
   private torcida: Torcida | null = null
+  private festejo: Festejo | null = null
+  private abana = 0
   constructor(o: OpcoesMini, e: EstadoMini) { super(o, e); this.op = o }
 
   private copo(cor: string) {
@@ -33,7 +35,7 @@ export class TorreCopos extends Palco<EstadoMini> {
     const mesa = malha(new THREE.BoxGeometry(5, 0.06, 1.6), mat('#ffffff', 0.3, 0, { map: t })); mesa.position.y = -0.03; this.cena.add(mesa)
     this.cena.add(bokeh(op.perto ? 10 : 16, 7, 6, -2.9, 1.6))
     const bar = fundoBar(9, 5); bar.position.set(0, 1.5, -3.4); this.cena.add(bar)
-    if (op.meu === null) this.torcida = new Torcida(this.cena, op, [[-0.78, -0.3, -1.15], [0.78, -0.3, -1.15]], 0.72)
+    if (op.meu === null) { this.torcida = new Torcida(this.cena, op, [[-0.96, -0.3, -1.15], [0.96, -0.3, -1.15]], 0.72); this.festejo = new Festejo(this.cena, 0.003, 0.022) }
     this.foco('#ffdcb0', 30, [0.9, 3.4, 2.2], [0, 0.4, 0], 0.6)
     this.foco('#ff4fa3', 5, [-2.4, 1.6, -1.4], [0, 0.5, 0], 0.8, false); this.foco('#4fd6ff', 5, [2.6, 1.2, -1.2], [0, 0.5, 0], 0.8, false)
     ;(op.meu === null ? [0, 1] : [op.meu]).forEach((i, k) => {
@@ -66,7 +68,7 @@ export class TorreCopos extends Palco<EstadoMini> {
       const n = t.copos.length; t.t += dt
       t.ar.visible = this.e.aJogar && !t.caiu && (op.meu === null ? this.e.valores[t.i] === undefined && t.t > 0.35 : op.vivo.mostra)
       if (t.ar.visible) this.vira(t.ar, n, (op.meu === null ? balanco(t.t - 0.35, n) : op.vivo.x) * MM, n * H + 0.09)
-      if (t.caiu) { const a = t.caiu; t.caiu += dt; if (a < 0.24 && t.caiu >= 0.24) this.derruba(t) }
+      if (t.caiu) { const a = t.caiu; t.caiu += dt; if (a < 0.24 && t.caiu >= 0.24) { this.derruba(t); this.abana = 1 } }
       t.copos.forEach((c, k) => {
         c.t += dt
         if (c.v) {
@@ -92,8 +94,10 @@ export class TorreCopos extends Palco<EstadoMini> {
       this.enquadrar(0.42, 0.52, 1.1); cam.position.set(0, this.topo + 0.17, 1.1); cam.lookAt(0, this.topo + 0.015, 0)
     } else {
       // afasta-se à medida que as torres crescem, para se verem inteiras
-      const h = Math.max(0.62, this.topo + 0.32), s = Math.sin(this.tempo * 0.2) * 0.12
-      this.enquadrar(Math.max(1.3, h * 1.2), h * 1.5, 1.9); cam.position.set(s, h * 0.62 + 0.1, 1.9); cam.lookAt(0, h * 0.42, 0)
+      const h = Math.max(0.62, this.topo + 0.32), s = Math.sin(this.tempo * 0.2) * 0.12, g = this.e.ganha
+      this.abana *= Math.exp(-dt * 5)
+      this.enquadrar(Math.max(1.3, h * 1.2), h * 1.5, 1.9); cam.position.set(s, h * 0.62 + 0.1 + this.abana * 0.012 * Math.sin(this.tempo * 55), 1.9); cam.lookAt(0, h * 0.42, 0)
+      this.festejo?.passo(dt, g, g ? 0.55 : -0.55, h * 1.25, -0.3, 0.9)
     }
     this.torcida?.passo(this.tempo, cam, this.e.ganha, i => !!this.torres[i]?.caiu)
   }

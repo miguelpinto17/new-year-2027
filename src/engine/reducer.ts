@@ -8,7 +8,7 @@ import { adivinhar, conhecerCartas, darFicha, novoConhecer, passoConhecer, respo
 import { acusar, alvosDe, chamarMissao, devolver, mexerMissao, novaMissao, passoMissao, sortearAgente } from './missao'
 import { abrirPrevisoes, avisarPrevisoes, largarPrevisoes, maisTarde, novaPrevisao, passoPrevisoes, sairPrevisoes, votarPrevisao } from './previsoes'
 import { marcarRoda, novaRoda, passoRoda } from './roda'
-import { chamar, novoDesafio, passoDesafio } from './desafio'
+import { chamar, ESPERA, mudarEspera, novoDesafio, passoDesafio } from './desafio'
 import { abrirTorneio, marcarTorneio, passoTorneio } from './torneio'
 import { eGrupo, idGrupo, mexerGrupo, novoGrupo, passoGrupo, sairGrupo, tempoGrupo } from './grupo'
 import { deckSize, euNuncaCartas, quizCartas } from './decks'
@@ -38,7 +38,7 @@ const SURPRESA: CardDeck[] = ['euNunca', 'maisProvavel', 'istoOuAquilo', 'facto'
 
 export const initial = (): State => ({
   screen: 'lobby', players: [], seco: false, som: true, efeitos: 1, relogio: true, simples: false, nivel: 'tudo',
-  used: {}, vote: null, timer: null, game: null, contas: {}, pontos: {}, contados: {}, lugares: {}, cena: null, rodas: true, missoes: [], acusacoes: [], acusou: {}, agentes: {}, proxAgente: 0, previsoes: [], previsoesFeitas: false, previsoesDepois: 0, duelo: null, desafio: null, fila: [], desafiar: true, caixa: [], descanso: {}, proxDesafio: 0, lancados: {}, duelos: true, proxDuelo: 0, duelados: {}, ultimoDuelo: null, fora: [], musica: 2, torneio: null, aviso: null,
+  used: {}, vote: null, timer: null, game: null, contas: {}, pontos: {}, contados: {}, lugares: {}, cena: null, rodas: true, missoes: [], acusacoes: [], acusou: {}, agentes: {}, proxAgente: 0, previsoes: [], previsoesFeitas: false, previsoesDepois: 0, duelo: null, desafio: null, fila: [], desafiar: true, espera: ESPERA, caixa: [], descanso: {}, proxDesafio: 0, lancados: {}, duelos: true, proxDuelo: 0, duelados: {}, ultimoDuelo: null, fora: [], musica: 2, torneio: null, aviso: null,
 })
 
 export function shuffle<T>(xs: readonly T[], rand: () => number): T[] {
@@ -333,7 +333,7 @@ function sairOuVoltar(s: State, { playerId: id, fora }: { playerId: string; fora
 }
 
 function step(s: State, a: Action, ctx: Ctx): State {
-  if (a.type === 'zerar') return { ...initial(), seco: s.seco, som: s.som, musica: s.musica, efeitos: s.efeitos, relogio: s.relogio, simples: s.simples, nivel: s.nivel, duelos: s.duelos, desafiar: s.desafiar, rodas: s.rodas }
+  if (a.type === 'zerar') return { ...initial(), seco: s.seco, som: s.som, musica: s.musica, efeitos: s.efeitos, relogio: s.relogio, simples: s.simples, nivel: s.nivel, duelos: s.duelos, desafiar: s.desafiar, espera: s.espera, rodas: s.rodas }
   if (a.type === 'frase.nova') return novaFrase(s, a)
   if (a.type === 'frase.tirar') return s.caixa.some(f => f.id === a.id && f.autor === a.playerId) ? { ...s, caixa: s.caixa.filter(f => f.id !== a.id || f.autor !== a.playerId) } : s
   if (a.type === 'desafio.novo') return novoDesafio(s, a, ctx)
@@ -342,6 +342,7 @@ function step(s: State, a: Action, ctx: Ctx): State {
   if (a.type === 'missao.feita' || a.type === 'missao.recusar' || a.type === 'missao.tirar') return mexerMissao(s, a)
   if (a.type === 'player.fora') return sairOuVoltar(s, a)
   if (a.type === 'musica') return { ...s, musica: a.v }
+  if (a.type === 'espera') return mudarEspera(s, a.min, ctx)
   if (a.type === 'efeitos') return { ...s, efeitos: a.v }
   if (a.type === 'player.remove') s = sairPrevisoes({ ...s, fora: s.fora.filter(x => x !== a.id), torneio: semPessoa(s.torneio, a.id), missoes: s.missoes.filter(m => m.autor !== a.id && !alvosDe(m).includes(a.id)), acusacoes: s.acusacoes.filter(x => x.por !== a.id && x.alvo !== a.id) }, a.id, ctx)
   if (a.type === 'player.remove') s = { ...s, caixa: s.caixa.filter(f => f.autor !== a.id), fila: s.fila.filter(d => d.autor !== a.id && !d.quem.includes(a.id)) }

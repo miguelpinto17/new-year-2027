@@ -1,10 +1,11 @@
-import type { Penaltis, TipoDuelo } from './types'
+import type { Penaltis, Ronda, TipoDuelo } from './types'
 
 /**
  * As contas dos minijogos. São as mesmas no telemóvel de quem joga, na TV e na versão sem 3D:
  * quem desenha só mostra o que daqui sai.
  */
-export const JOGOS: TipoDuelo[] = ['penaltis', 'shot', 'braco', 'torre', 'setas', 'rolha', 'relogio', 'reflexos', 'toques']
+export const JOGOS: TipoDuelo[] = ['penaltis', 'pistola', 'sumo', 'shot', 'braco', 'torre', 'setas', 'rolha', 'relogio', 'reflexos', 'toques']
+/** Os que também são em 3D no telemóvel de quem joga. Na TV são todos. */
 export const TEM_3D: TipoDuelo[] = ['penaltis', 'shot', 'braco', 'torre', 'setas', 'rolha']
 const limita = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 /** Um número entre 0 e 1, sempre o mesmo para a mesma semente. */
@@ -82,6 +83,62 @@ export function penaltisAcabados({ n, golos: [a, b] }: Penaltis) {
   if (n >= 2 * REMATES) return n % 2 === 0 && (a !== b || n >= MAX_REMATES)
   const faltaA = REMATES - Math.ceil(n / 2), faltaB = REMATES - Math.floor(n / 2)
   return a > b + faltaB || b > a + faltaA
+}
+
+// ---------------------------------------------------------------- pistola e sumo, às rondas
+export const RONDAS: Partial<Record<TipoDuelo, number>> = { pistola: 10, sumo: 8 }
+export const CARREGA = 0, DISPARA = 1, DEFENDE = 2, MAX_BALAS = 3
+/** No sumo a jogada é a força, de 1 a 100, ou uma destas duas. */
+export const PARADO = 0, DESVIA = 101
+/** Até aqui o empurrão é curto e apanha quem se desvia; a partir de CAI, quem falha vai parar ao chão. */
+export const CURTO = 45, CAI = 85
+export const novaRonda = (): Ronda => ({ n: 0, fase: 'escolha', escolhas: {}, balas: [0, 0], pos: 0, lances: [], ganha: null })
+export const jogadaValida = (tipo: TipoDuelo, v: number, balas: number) => Number.isInteger(v) && v >= 0 && (tipo === 'pistola' ? v <= DEFENDE && (v !== DISPARA || balas > 0) : v <= DESVIA)
+/** Quem não escolheu a tempo carrega a arma, ou fica parado. */
+export function resolver(tipo: TipoDuelo, r: Ronda, a: number, b: number): Ronda {
+  const n: Ronda = { ...r, fase: 'mostra', lances: [...r.lances, [a, b]] }
+  if (tipo === 'pistola') {
+    // com as três balas dispara-as todas, e nem o escudo as para
+    const tiro = [a, b].map((v, i) => (v === DISPARA && r.balas[i] > 0 ? (r.balas[i] >= MAX_BALAS ? MAX_BALAS : 1) : 0)), acerta = (i: number) => tiro[i] > tiro[1 - i] && ([a, b][1 - i] !== DEFENDE || tiro[i] === MAX_BALAS)
+    n.balas = [a, b].map((v, i) => (v === CARREGA ? Math.min(MAX_BALAS, r.balas[i] + 1) : r.balas[i] - tiro[i])) as [number, number]
+    n.ganha = acerta(0) ? 0 : acerta(1) ? 1 : null
+    return n
+  }
+  const empurra = (v: number) => v > PARADO && v < DESVIA
+  // quanto ganha quem empurra contra quem se desviou
+  const falha = (f: number) => (f < CURTO ? 35 : -Math.round(f * 0.7))
+  let pos = r.pos
+  if (a === DESVIA || b === DESVIA) {
+    if (empurra(a)) pos += falha(a)
+    if (empurra(b)) pos -= falha(b)
+    if (empurra(a) && a >= CAI) n.ganha = 1
+    if (empurra(b) && b >= CAI) n.ganha = 0
+  } else pos += Math.round((a - b) * 0.6)
+  n.pos = limita(pos, -100, 100)
+  if (n.ganha === null && Math.abs(n.pos) === 100) n.ganha = n.pos > 0 ? 0 : 1
+  return n
+}
+/** No fim das rondas do sumo ganha quem tiver mais terreno; na pistola, se ninguém acertou, é empate. */
+export function fimDasRondas(tipo: TipoDuelo, r: Ronda): 0 | 1 | null | undefined {
+  if (r.ganha !== null) return r.ganha
+  if (r.n + 1 < RONDAS[tipo]!) return undefined
+  return tipo === 'sumo' && Math.abs(r.pos) > 5 ? (r.pos > 0 ? 0 : 1) : null
+}
+/** O que aconteceu na última ronda, para se ler na TV e nos telemóveis. */
+export function contaRonda(tipo: TipoDuelo, r: Ronda, nomes: string[]): string {
+  const [a, b] = r.lances[r.lances.length - 1]
+  if (tipo === 'pistola') {
+    if (r.ganha !== null) return [a, b][1 - r.ganha] === DEFENDE ? `O tiro de ${nomes[r.ganha]} furou o escudo!` : `${nomes[r.ganha]} acertou!`
+    if (a === DISPARA && b === DISPARA) return 'As balas chocaram!'
+    if (a === DISPARA || b === DISPARA) return `${nomes[a === DISPARA ? 1 : 0]} defendeu o tiro!`
+    return a === CARREGA && b === CARREGA ? 'Carregaram os dois!' : a === DEFENDE && b === DEFENDE ? 'Defenderam-se os dois!' : 'Ninguém disparou!'
+  }
+  if (a === DESVIA && b === DESVIA) return 'Desviaram-se os dois!'
+  if (a === DESVIA || b === DESVIA) {
+    const i = a === DESVIA ? 1 : 0, f = [a, b][i]
+    return f === PARADO ? `${nomes[1 - i]} desviou-se para nada!` : f < CURTO ? `${nomes[i]} apanhou ${nomes[1 - i]} a desviar-se!` : f >= CAI ? `${nomes[i]} foi parar ao chão!` : `${nomes[1 - i]} desviou-se a tempo!`
+  }
+  return a === b ? (a ? 'Ninguém cedeu!' : 'Ninguém se mexeu!') : `${nomes[a > b ? 0 : 1]} empurrou com mais força!`
 }
 
 /** O valor que fica no marcador, a partir das jogadas; undefined para quem não chegou a jogar. */

@@ -6,10 +6,22 @@ import type { Ctx } from './reducer'
 export const MAX_DESAFIO = 90
 export const MAX_PRECO = 40
 const MAX_FILA = 6
+/** Minutos que se podem escolher nas opções. */
+export const ESPERA = 10
+export const MAX_ESPERA = 60
 /** Depois de lançar um, cada pessoa espera antes do seguinte. */
-export const DESCANSO_MS = 10 * 60_000
+export const descansoMs = (s: Pick<State, 'espera'>) => s.espera * 60_000
 /** Entre dois desafios ou duelos, sejam de quem forem, joga-se ao resto. */
-export const INTERVALO_MS = 5 * 60_000
+export const intervaloMs = (s: Pick<State, 'espera'>) => s.espera * 30_000
+
+/** Vale logo para quem já está à espera; quem já podia desafiar continua a poder. */
+export function mudarEspera(s: State, min: number, { now }: Ctx): State {
+  if (!Number.isInteger(min) || min < 0 || min > MAX_ESPERA) return s
+  const n = { ...s, espera: min }
+  const acerta = (ate: number, dif: number) => ate > now ? Math.max(now, ate + dif) : ate
+  const dif = descansoMs(n) - descansoMs(s)
+  return { ...n, descanso: Object.fromEntries(Object.entries(s.descanso).map(([id, ate]) => [id, acerta(ate, dif)])), proxDesafio: acerta(s.proxDesafio, intervaloMs(n) - intervaloMs(s)) }
+}
 export const MIN_LIMITE = 2
 export const MAX_LIMITE = 100
 const limpar = (t: string, n: number) => t.trim().replace(/\s+/g, ' ').slice(0, n)
@@ -36,7 +48,7 @@ export function chamar(antes: State, s: State, a: Action, ctx: Ctx): State {
   // quem saiu por um bocado não é chamado: o desafio espera por essa pessoa
   const desafio = porOrdem(s).find(d => ![d.autor, ...d.quem].some(id => s.fora.includes(id)))
   if (!desafio) return s
-  const n: State = { ...s, fila: s.fila.filter(d => d !== desafio), proxDesafio: ctx.now + INTERVALO_MS, lancados: { ...s.lancados, [desafio.autor]: (s.lancados[desafio.autor] ?? 0) + 1 } }
+  const n: State = { ...s, fila: s.fila.filter(d => d !== desafio), proxDesafio: ctx.now + intervaloMs(s), lancados: { ...s.lancados, [desafio.autor]: (s.lancados[desafio.autor] ?? 0) + 1 } }
   return desafio.mini ? dueloDeDesafio(n, desafio, ctx) : { ...n, desafio, vote: null }
 }
 
@@ -56,13 +68,13 @@ export function novoDesafio(s: State, a: Extract<Action, { type: 'desafio.novo' 
   if (s.fila.length >= MAX_FILA || ctx.now < (s.descanso[a.playerId] ?? 0)) return s
   if (s.desafio?.autor === a.playerId || s.duelo?.autor === a.playerId || s.fila.some(d => d.autor === a.playerId)) return s
   const d: Desafio = { id: Math.floor(ctx.rand() * 1e9), autor: a.playerId, texto, quem, preco, fase: a.hip ? 'limite' : 'aberto', votos: {}, ganha: [], paga: [], recusou: false, ...(a.mini ? { mini: a.mini } : {}), ...(a.hip ? { hip: { limite: null, nums: {} } } : {}) }
-  return { ...s, fila: [...s.fila, d], descanso: { ...s.descanso, [a.playerId]: ctx.now + DESCANSO_MS } }
+  return { ...s, fila: [...s.fila, d], descanso: { ...s.descanso, [a.playerId]: ctx.now + descansoMs(s) } }
 }
 
 /** Milissegundos até o desafio desta pessoa poder aparecer; null se não tem nenhum à espera. */
 export function esperaNaFila(s: State, id: string, now: number): number | null {
   const i = porOrdem(s).findIndex(d => d.autor === id)
-  return i < 0 ? null : Math.max(0, s.proxDesafio - now) + i * INTERVALO_MS
+  return i < 0 ? null : Math.max(0, s.proxDesafio - now) + i * intervaloMs(s)
 }
 
 /** v é 0 ou 1: quem ganhou, ou, quando é só uma pessoa, conseguiu ou não. null é empate. */

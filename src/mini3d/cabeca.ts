@@ -2,15 +2,20 @@ import * as THREE from 'three'
 import { relogio } from './palco'
 import { type Aspeto, CABELOS, TONS } from '../engine/aspeto'
 import { adornos } from './cabelo'
-import { CORADO, FURIA, junta, NARIZ, PELE_, pinta, SOBR, tecido, type Tintas } from './pecas'
+import { CORADO, FURIA, junta, molda, NARIZ, PELE_, pinta, SOBR, tecido, type Tintas } from './pecas'
 
 export const tomDe = (a?: Aspeto) => TONS[a?.pele ?? 1]
 const SIMPLES: Aspeto = { pele: 1, corte: 0, cor: 2, barba: 0, oculos: 0, topo: 0 }
 export type Humor = 'feliz' | 'pisca' | 'riso' | 'susto' | 'triste' | 'esforco' | 'serio'
 const feitas = new Map<string, THREE.BufferGeometry>()
 /** Cabeça com 1 de diâmetro, virada para +x: olhos, sobrancelhas, bochechas e sorriso. O cabelo vem à parte. */
-function forma(humor: Humor) {
-  const ja = feitas.get(humor)
+function forma(humor: Humor, olhos = 0, boca_ = 0) {
+  // só a cara do dia a dia muda com os olhos e a boca de cada um; as caretas são iguais para todos
+  const calma = humor === 'feliz' || humor === 'pisca'
+  if (!calma && humor !== 'serio' && humor !== 'triste') olhos = 0
+  if (humor === 'pisca' || (!calma && olhos === 5)) olhos = 0
+  if (!calma) boca_ = 0
+  const chave = `${humor}${olhos}${boca_}`, ja = feitas.get(chave)
   if (ja) return ja
   // ponto da cara: y e z medidos no ecrã, x em cima da pele
   const na = (y: number, z: number, fora = 0) => new THREE.Vector3(Math.sqrt(Math.max(0, 0.25 - y * y - z * z)) + fora, y, z)
@@ -19,7 +24,7 @@ function forma(humor: Humor) {
     const p = na(y, z, fora)
     return pinta(new THREE.SphereGeometry(1, 14, 10).scale(...r).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), na(y, z).normalize())).translate(p.x, p.y, p.z), cor)
   }
-  const gs = [pinta(new THREE.SphereGeometry(0.5, 30, 20), PELE_), conta(-0.055, 0, [0.036, 0.034, 0.042], NARIZ, 0.008)]
+  const gs = [pinta(new THREE.SphereGeometry(0.5, 30, 20), PELE_), conta(-0.052, 0, [0.046, 0.036, 0.046], NARIZ, 0.01)]
   const olho = '#2b1220', boca = '#7a1f33', zangado = humor === 'serio' || humor === 'esforco'
   for (const s of [-1, 1]) {
     const z = s * 0.165
@@ -27,10 +32,17 @@ function forma(humor: Humor) {
     else if (humor === 'pisca') gs.push(risco([[0.02, z - 0.055], [0.005, z], [0.02, z + 0.055]], 0.015, olho, 0.004))
     else if (humor === 'esforco') gs.push(risco([[0.06, s * 0.225], [0.02, s * 0.115], [-0.02, s * 0.225]], 0.018, olho, 0.004))
     else if (humor === 'susto') gs.push(conta(0.035, z, [0.022, 0.1, 0.082], '#ffffff'), conta(0.03, z, [0.014, 0.036, 0.03], olho, 0.021))
-    else gs.push(conta(0.02, z, [0.02, 0.072, 0.052], olho), conta(0.048, z - 0.018, [0.012, 0.022, 0.018], '#ffffff', 0.02), conta(-0.012, z + 0.017, [0.009, 0.01, 0.009], '#ffffff', 0.018))
+    else if (olhos === 5) gs.push(risco([[-0.005, z - 0.062], [0.05, z], [-0.005, z + 0.062]], 0.017, olho, 0.004))
+    else if (olhos === 2) gs.push(conta(0.018, z, [0.016, 0.062, 0.041], olho), conta(0.044, z - 0.012, [0.009, 0.017, 0.013], '#ffffff', 0.012))
+    else gs.push( // olhos com íris, pupila, dois brilhos e a pestana por cima
+      conta(0.02, z, [0.02, 0.084, 0.062], olho), conta(0.002, z, [0.012, 0.052, 0.047], ['#9a5426', '#2f7fd0', '', '#3f9a55', '#7a5a48'][olhos], 0.0105), conta(0.014, z, [0.012, 0.042, 0.031], '#140709', 0.0145),
+      conta(0.052, z - 0.021, [0.011, 0.024, 0.02], '#ffffff', 0.021), conta(-0.018, z + 0.02, [0.009, 0.011, 0.01], '#ffffff', 0.019),
+      // só os castanhos e os verdes têm a pestana virada; os ensonados têm a pálpebra a meio
+      ...(olhos === 4 ? [conta(0.072, z, [0.034, 0.05, 0.08], PELE_, 0.004), risco([[0.026, z - 0.068], [0.03, z], [0.026, z + 0.068]], 0.0105, olho, 0.022)]
+        : [risco(olhos === 1 ? [[0.066, z - s * 0.055], [0.108, z], [0.066, z + s * 0.058]] : [[0.062, z - s * 0.052], [0.107, z], [0.066, z + s * 0.06], [0.078, z + s * 0.082]], 0.0095, olho, 0.006)]))
     gs.push(conta(-0.105, s * 0.265, [0.01, 0.042, 0.058], zangado ? FURIA : CORADO))
     if (humor === 'triste') gs.push(conta(-0.085, s * 0.175, [0.02, 0.042, 0.026], '#7fd8ff', 0.004))
-    gs.push(pinta(new THREE.SphereGeometry(0.09, 16, 12).scale(0.8, 1.1, 0.6).translate(0, -0.01, s * 0.5), PELE_))
+    gs.push(pinta(new THREE.SphereGeometry(0.09, 16, 12).scale(0.8, 1.1, 0.6).translate(0, -0.01, s * 0.5), PELE_), pinta(new THREE.SphereGeometry(0.05, 10, 8).scale(0.8, 1.15, 0.4).translate(0.022, -0.008, s * 0.545), NARIZ))
     const sobr: [number, number][] = zangado ? [[0.17, s * 0.25], [0.155, s * 0.17], [0.115, s * 0.09]] : humor === 'triste' ? [[0.115, s * 0.25], [0.15, s * 0.17], [0.185, s * 0.1]] : humor === 'susto' ? [[0.175, s * 0.235], [0.215, s * 0.165], [0.2, s * 0.095]] : [[0.145, s * 0.235], [0.175, s * 0.17], [0.155, s * 0.105]]
     gs.push(risco(sobr, zangado ? 0.021 : 0.014, SOBR, humor === 'susto' ? 0.03 : 0.004))
   }
@@ -39,9 +51,14 @@ function forma(humor: Humor) {
   else if (humor === 'esforco') {
     gs.push(conta(-0.165, 0, [0.012, 0.052, 0.115], boca), conta(-0.165, 0, [0.014, 0.04, 0.1], '#ffffff', 0.004), risco([[-0.165, -0.098], [-0.168, 0], [-0.165, 0.098]], 0.006, boca, 0.018))
     for (const z of [-0.05, 0, 0.05]) gs.push(risco([[-0.13, z], [-0.165, z], [-0.2, z]], 0.005, boca, 0.018))
-  } else gs.push(risco(humor === 'serio' ? [[-0.17, -0.1], [-0.155, 0], [-0.17, 0.1]] : humor === 'triste' ? [[-0.215, -0.1], [-0.17, -0.05], [-0.158, 0], [-0.17, 0.05], [-0.215, 0.1]] : [[-0.125, -0.135], [-0.178, -0.075], [-0.195, 0], [-0.178, 0.075], [-0.125, 0.135]], 0.016, boca, 0.002))
-  const g = junta(gs); g.userData.fica = true
-  feitas.set(humor, g)
+  } else if (boca_ === 1) gs.push(conta(-0.155, 0, [0.014, 0.058, 0.112], boca), conta(-0.128, 0, [0.012, 0.02, 0.088], '#ffffff', 0.008), conta(-0.19, 0, [0.012, 0.02, 0.055], '#ff7f94', 0.007))
+  else if (boca_ === 2) gs.push(risco([[-0.168, -0.085], [-0.182, -0.02], [-0.168, 0.06], [-0.122, 0.125]], 0.016, boca, 0.002), conta(-0.116, 0.132, [0.008, 0.016, 0.014], NARIZ, 0.002))
+  else if (boca_ === 3) gs.push(risco([[-0.152, -0.058], [-0.175, 0], [-0.152, 0.058]], 0.0165, boca, 0.002))
+  else gs.push(risco(humor === 'serio' ? [[-0.17, -0.1], [-0.155, 0], [-0.17, 0.1]] : humor === 'triste' ? [[-0.215, -0.1], [-0.17, -0.05], [-0.158, 0], [-0.17, 0.05], [-0.215, 0.1]] : [[-0.125, -0.135], [-0.178, -0.075], [-0.195, 0], [-0.178, 0.075], [-0.125, 0.135]], 0.016, boca, 0.002),
+    ...(humor === 'serio' || humor === 'triste' ? [] : [-1, 1].map(s => conta(-0.122, s * 0.14, [0.008, 0.016, 0.014], NARIZ, 0.002))),
+    ...(boca_ === 4 ? [conta(-0.225, 0.03, [0.022, 0.058, 0.05], '#ff6f88', 0.002), risco([[-0.2, 0.03], [-0.218, 0.03], [-0.24, 0.03]], 0.006, '#d9446a', 0.022)] : []))
+  const g = molda(junta(gs)); g.userData.fica = true
+  feitas.set(chave, g)
   return g
 }
 
@@ -74,17 +91,21 @@ export class Cabeca {
   private acaso = Math.random() * 9
   private salto = 0
   private posta: Humor
+  private olhos = 0
+  private boca = 0
   constructor(private tamanho: number, o: { humor?: Humor; aspeto?: Aspeto } = {}) {
     this.humor = this.posta = o.humor ?? 'feliz'
     // ficam todas feitas à partida, para nenhuma mudança de cara prender a imagem
     for (const h of ['pisca', 'riso', 'susto', 'triste', 'esforco'] as const) forma(h)
     const m = tecido(this.tintas)
-    this.malha = new THREE.Mesh(forma(this.humor), m); this.malha.castShadow = true
+    this.malha = new THREE.Mesh(forma(this.humor, o.aspeto?.olhos, o.aspeto?.boca), m); this.malha.castShadow = true
     this.pelo = new THREE.Mesh(undefined, m); this.malha.add(this.pelo); this.vestir(o.aspeto ?? SIMPLES)
     this.malha.scale.setScalar(tamanho); this.malha.rotation.order = 'YZX'
   }
   vestir(a: Aspeto) {
     this.tintas.pele.value.set(tomDe(a)); this.tintas.cabelo.value.set(CABELOS[a.cor])
+    this.olhos = a.olhos ?? 0; this.boca = a.boca ?? 0; this.malha.geometry = forma(this.humor, this.olhos, this.boca)
+    for (const h of ['pisca', 'serio', 'triste'] as const) forma(h, this.olhos, this.boca)
     const g = adornos(a); this.pelo.visible = !!g; if (g) this.pelo.geometry = g
     this.pelo.castShadow = a.topo > 0 || (a.corte > 1 && a.corte < 7)
   }
@@ -95,7 +116,7 @@ export class Cabeca {
     if (this.humor !== this.posta) { this.posta = this.humor; this.salto = 1 }
     this.salto *= Math.exp(-relogio.dt * 9); const p = Math.sin(this.salto * Math.PI) * 0.07
     this.malha.scale.set(this.tamanho * (1 - p * 0.5), this.tamanho * (1 + p), this.tamanho * (1 - p * 0.5))
-    this.malha.geometry = forma(pisca ? 'pisca' : this.humor)
+    this.malha.geometry = forma(pisca ? 'pisca' : this.humor, this.olhos, this.boca)
   }
   /** de 0 a 1 */
   set espuma(q: number) {

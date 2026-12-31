@@ -3,6 +3,7 @@ import { aspetoDe } from '../engine/aspeto'
 import type { Player } from '../engine/types'
 import type { Gente } from '../mini3d/boneco'
 import { vibrar } from '../lib/util'
+import { ABRIR_BONECO } from './Emoji'
 import { Cena3D } from './Cena3D'
 import { usar3D } from './Vista3D'
 
@@ -27,7 +28,7 @@ export function Espera({ eu }: { eu: Player }) {
         {sim && <button className="absolute inset-0" aria-label="Pôr o boneco a dançar" onClick={() => { vibrar(30); setVez(v => v + 1) }} />}
       </div>
       <h2 className="font-letreiro text-3xl leading-tight">O próximo jogo aparece na TV</h2>
-      <p className="text-lg text-suave">Para mudares o teu boneco, toca no teu nome lá em cima.</p>
+      <button className="btn min-h-14 w-full text-lg" onClick={() => dispatchEvent(new Event(ABRIR_BONECO))}>{eu.aspeto ? 'Mudar o meu boneco' : 'Vestir o meu boneco'}</button>
     </div>
   )
 }

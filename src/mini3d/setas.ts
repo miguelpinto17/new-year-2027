@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { separaXY, SETORES } from '../engine/mini'
 import type { EstadoMini, OpcoesMini } from './estado'
-import { bokeh, malha, mat, Palco, suave, tela, torno } from './palco'
+import { bokeh, malha, mat, Palco, Pedacos, suave, tela, torno } from './palco'
+import { Festejo } from './torcida'
 
 const R = 0.2255, ALTURA = 1.73, MM = 0.001
 const face = () => tela(1024, 1024, x => {
@@ -33,6 +34,11 @@ function seta(cor: string) {
 export class Setas extends Palco<EstadoMini> {
   private alvos: { x: number; i: number; setas: { g: THREE.Group; x: number; y: number; t: number }[]; treme: number; g: THREE.Group }[] = []
   private miraG = new THREE.Group()
+  private po!: Pedacos
+  private festejo: Festejo | null = null
+  private aros: THREE.MeshStandardMaterial[] = []
+  private ondas: { m: THREE.Mesh; t: number }[] = []
+  private abana = 0
   private op: OpcoesMini
   constructor(o: OpcoesMini, e: EstadoMini) { super(o, e); this.op = o }
 
@@ -57,10 +63,13 @@ export class Setas extends Palco<EstadoMini> {
       const f = malha(new THREE.CircleGeometry(R, 72), mat('#ffffff', 0.9, 0, { map: tex })); g.add(f)
       const lado = malha(new THREE.CylinderGeometry(R, R, 0.038, 72, 1, true).rotateX(Math.PI / 2), mat('#111', 0.6)); lado.position.z = -0.019; g.add(lado)
       const coroa = malha(new THREE.TorusGeometry(R + 0.04, 0.038, 20, 72), borracha); coroa.scale.z = 0.72; coroa.position.z = -0.022; g.add(coroa)
-      const cor = malha(new THREE.TorusGeometry(R + 0.04, 0.0035, 8, 72), mat(op.cores[i], 0.4, 0, { emissive: op.cores[i], emissiveIntensity: 0.9 })); cor.position.z = 0.0055; g.add(cor)
+      const aro = mat(op.cores[i], 0.4, 0, { emissive: op.cores[i], emissiveIntensity: 0.9 }); this.aros[i] = aro
+      const cor = malha(new THREE.TorusGeometry(R + 0.04, 0.0045, 8, 72), aro); cor.position.z = 0.0055; g.add(cor)
       for (const r of [6.35, 15.9, 99, 107, 162, 170]) { const w = malha(new THREE.TorusGeometry(r * MM, 0.00055, 6, 72), arame); w.position.z = 0.0006; g.add(w) }
       for (let s = 0; s < 20; s++) { const w = malha(new THREE.BoxGeometry(0.0009, 0.154, 0.0011), arame), h = new THREE.Group(); w.position.set(0, 0.093, 0.0006); h.add(w); h.rotation.z = ((s * 18 + 9) * Math.PI) / 180; g.add(h) }
       this.cena.add(g)
+      // onda da cor de quem lançou, no sítio onde a seta espetou
+      const onda = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: op.cores[i], transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); onda.visible = false; this.cena.add(onda); this.ondas[i] = { m: onda, t: 9 }
       this.alvos.push({ x, i, setas: [], treme: 0, g })
       this.foco('#fff0d8', op.meu === null ? 9 : 8, [x + 0.25, ALTURA + 1.15, 1.3], [x, ALTURA, 0], 0.42)
     })
@@ -74,6 +83,8 @@ export class Setas extends Palco<EstadoMini> {
     }
     this.miraG.renderOrder = 9; this.miraG.children.forEach((x, i) => x.traverse(y => { y.renderOrder = 9 + i }))
     this.miraG.visible = false; this.cena.add(this.miraG)
+    this.po = new Pedacos(60, new THREE.TetrahedronGeometry(1), mat('#c9b88a', 0.9), 0, 3, 0); this.cena.add(this.po.malha)
+    if (!op.perto) this.festejo = new Festejo(this.cena, 0, 0.016)
     if (!op.perto) { const g = bokeh(14, 4.4, 0.5, 0.15, ALTURA + 0.95); this.cena.add(g) }
     this.mudou()
     for (const a of this.alvos) for (const s of a.setas) s.t = 9
@@ -95,9 +106,12 @@ export class Setas extends Palco<EstadoMini> {
       s.g.position.set(s.x + (1 - k) * 0.12, s.y - (1 - k) * 0.2 + 0.18 * k * (1 - k), (1 - k) * 1.7 + (fora ? -0.05 : 0))
       const treme = s.t > V ? 0.1 * Math.exp(-(s.t - V) * 9) * Math.sin((s.t - V) * 70) : 0
       s.g.rotation.set(-0.12 * (1 - k) + 0.13 + n * 0.04 + treme, (n - 1) * 0.09, s.t < V ? s.t * 20 : n)
-      if (antes < V && s.t >= V) a.treme = 1
+      if (antes < V && s.t >= V && s.t < V + 0.3) { a.treme = 1; this.abana = 1; if (!fora) { const o = this.ondas[a.i]; o.t = 0; o.m.position.set(s.x, s.y, 0.004); for (let k = 0; k < 9; k++) this.po.solta(s.x, s.y, 0.01, [0, 0.1, 0.35], 0.22, 0.0022, 0.6) } }
     }
     for (const a of this.alvos) { a.treme *= Math.exp(-dt * 12); a.g.position.z = -a.treme * 0.006 }
+    this.po.passo(dt); this.abana *= Math.exp(-dt * 10)
+    for (const o of this.ondas) if (o) { o.t += dt; const k = o.t / 0.55; o.m.visible = k < 1; if (k < 1) { o.m.scale.setScalar(0.012 + 0.07 * suave(0, 1, k)); (o.m.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k) } }
+    if (op.meu === null) this.aros.forEach((m, i) => { m.emissiveIntensity = this.e.ganha === null ? 0.9 : this.e.ganha === i ? 1.6 + 0.9 * Math.sin(this.tempo * 7) : 0.15 })
     this.miraG.visible = op.vivo.mostra
     if (op.meu !== null) {
       this.miraG.position.set(op.vivo.x * MM, ALTURA + op.vivo.y * MM, 0.02)
@@ -105,8 +119,10 @@ export class Setas extends Palco<EstadoMini> {
       cam.position.set(op.vivo.x * MM * 0.12, ALTURA + 0.02 + op.vivo.y * MM * 0.12, 1.2); cam.lookAt(0, ALTURA, 0)
     } else {
       const s = Math.sin(this.tempo * 0.3), f = 1 - suave(0, 1.4, this.tempo)
-      this.enquadrar(1.36, 0.8, 1.7)
-      cam.position.set(s * 0.12, ALTURA - 0.1 + f * 0.1, 1.7 + f * 0.6); cam.lookAt(0, ALTURA - 0.03, 0)
+      // os alvos ficam abaixo dos cartões, e de lado veem-se melhor as setas espetadas
+      this.enquadrar(1.42, 0.94, 1.7)
+      cam.position.set(s * 0.32, ALTURA + 0.26 + f * 0.1, 1.68 + f * 0.6 - this.abana * 0.012); cam.lookAt(0, ALTURA + 0.055, 0)
+      const g = this.e.ganha; this.festejo?.passo(dt, g, g ? 0.35 : -0.35, ALTURA + 0.55, 0.35, 0.7)
     }
   }
 }

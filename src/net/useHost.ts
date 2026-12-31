@@ -185,24 +185,28 @@ export function useHost() {
     let fim = false
     let ocupada = 0
     let espera: ReturnType<typeof setTimeout>
-    const depois = (f: () => void, ms: number) => { clearTimeout(espera); espera = setTimeout(() => { if (!fim) f() }, ms) }
+    let marcada = false
+    const depois = (f: () => void, ms: number) => { clearTimeout(espera); marcada = true; espera = setTimeout(() => { marcada = false; if (!fim) f() }, ms) }
     const abrir = () => {
       peer?.destroy()
       const p = (peer = new Peer(idDaSala(ref.current.room)))
+      // depois de um erro a biblioteca diz também que se desligou: isso não pode cancelar a nova tentativa já marcada
+      let falhou = false
       // às vezes o servidor aceita a ligação e nunca responde, sem dar erro nenhum: abre o outro caminho e tenta de novo
       depois(() => { setRede('sem rede'); setPodeRele(true); abrir() }, 9000)
-      p.on('open', () => { clearTimeout(espera); ocupada = 0; guardar(CHAVE, ref.current); setRede('ligada'); setPodeRele(true) })
+      p.on('open', () => { clearTimeout(espera); marcada = false; ocupada = 0; guardar(CHAVE, ref.current); setRede('ligada'); setPodeRele(true) })
       p.on('connection', conn => {
         if (ligs.current.size >= 40) return conn.close()
         conn.on('data', d => api.receber(conn, d))
         conn.on('close', () => api.largar(conn))
         conn.on('error', () => api.largar(conn))
       })
-      p.on('disconnected', () => { if (!fim && !p.destroyed) { setRede('sem rede'); depois(() => { if (peer !== p || p.destroyed) return; p.reconnect(); depois(() => { if (peer === p && !p.destroyed && !p.open) p.disconnect() }, 9000) }, 2000) } })
+      p.on('disconnected', () => { if (!fim && !falhou && peer === p && !p.destroyed) { setRede('sem rede'); depois(() => { if (peer !== p || p.destroyed) return; p.reconnect(); depois(() => { if (peer === p && !p.destroyed && !p.open) p.disconnect() }, 9000) }, 2000) } })
       p.on('error', e => {
         if (fim || peer !== p) return
         if (e.type === 'unavailable-id') {
           // depois de um refresh, o servidor demora uns segundos a libertar o código
+          falhou = true
           if (guardada.current && ++ocupada < 8) return depois(abrir, 2500)
           ocupada = 0
           setPodeRele(false)
@@ -210,7 +214,7 @@ export function useHost() {
           setRoom(ref.current.room)
           return depois(abrir, 100)
         }
-        if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { setRede('sem rede'); setPodeRele(true); depois(abrir, 4000) }
+        if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { falhou = true; setRede('sem rede'); setPodeRele(true); depois(abrir, 4000) }
       })
     }
     abrir()
@@ -218,6 +222,8 @@ export function useHost() {
     let prova: Peer | null = null
     const procurar = setInterval(() => {
       const p = peer
+      // rede de segurança: fechada e sem nada marcado, a sala nunca mais abria
+      if (!p?.open && !marcada) return abrir()
       if (prova || !p?.open || api.vivas().length) return
       const t = (prova = new Peer())
       const larga = () => { clearTimeout(limite); if (prova === t) prova = null; t.destroy() }

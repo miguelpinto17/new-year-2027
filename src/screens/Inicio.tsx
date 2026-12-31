@@ -79,7 +79,7 @@ function InicioTelemovel() {
               <input ref={campo} maxLength={4} autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="characters" enterKeyHint="go" aria-label="Código da TV" value={codigo}
                 onChange={e => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} onFocus={e => { const x = e.currentTarget; setTimeout(() => x.setSelectionRange(4, 4), 0) }} />
             </span></label>
-          <button className="btn btn-amarelo min-h-16 w-full font-letreiro! text-2xl font-normal!" disabled={!pronto}>Entrar para jogar</button>
+          <button className="btn btn-amarelo min-h-16 w-full font-letreiro! text-2xl" disabled={!pronto}>Entrar para jogar</button>
           <button type="button" className="btn min-h-14 w-full" disabled={!pronto} onClick={() => entrar('comando')}>Ficar com o comando</button>
         </form>
         <ComoApp />

@@ -41,5 +41,11 @@ describe('o boneco de cada pessoa', () => {
     expect(iguais).toBeLessThan(50)
     expect(baralho('a')).not.toBe(baralho('b'))
   })
+  it('aceita olhos e boca, e também quem se vestiu antes de eles existirem', () => {
+    expect(lerAspeto(bom)).toEqual(bom)
+    expect(lerAspeto({ ...bom, olhos: 3, boca: 4 })).toEqual({ ...bom, olhos: 3, boca: 4 })
+    expect(lerAspeto({ ...bom, olhos: 9 })).toBeNull()
+    expect(lerAspeto({ ...bom, boca: '1' })).toBeNull()
+  })
   it('há uma cor para cada nome', () => { expect(TONS).toHaveLength(OPCOES.pele.length); expect(CABELOS).toHaveLength(OPCOES.cor.length) })
 })

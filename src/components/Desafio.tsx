@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import hipoteses from '../data/hipoteses.json'
 import ideias from '../data/ideias.json'
 import { MAX_DESAFIO, MAX_PRECO } from '../engine/desafio'
-import { JOGOS, TEM_3D } from '../engine/mini'
+import { JOGOS } from '../engine/mini'
 import type { TipoDuelo } from '../engine/types'
 import type { Priv, Pub, PubDesafio } from '../engine/views'
 import { useVoltar } from '../lib/app'
@@ -134,7 +134,7 @@ export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: 
         <div className="comuta" role="group" aria-label="Minijogo ou desafio livre">{[true, false].map(v => (
           <button key={String(v)} type="button" aria-pressed={mini === v} onClick={() => setMini(v)} className={"comuta-grande"}>{v ? 'Minijogo' : 'Desafio livre'}</button>))}</div>
         {mini && <fieldset className="space-y-2"><legend className="text-lg font-semibold">Que jogo?</legend>
-          <div className="grid grid-cols-2 gap-2">{JOGOS.map(t => <button key={t} type="button" aria-pressed={jogo === t} onClick={() => setJogo(t)} className={`btn min-h-14 leading-tight ${jogo === t ? 'btn-amarelo' : ''}`}><span>{INFO[t].nome}</span>{TEM_3D.includes(t) && <span className="rounded-md bg-ciano px-1.5 text-sm font-bold text-ameixa">3D</span>}</button>)}</div>
+          <div className="grid grid-cols-2 gap-2">{JOGOS.map(t => <button key={t} type="button" aria-pressed={jogo === t} onClick={() => setJogo(t)} className={`btn min-h-14 leading-tight ${jogo === t ? 'btn-amarelo' : ''}`}><span>{INFO[t].nome}</span></button>)}</div>
           <p className="min-h-12 text-suave" role="status">{jogo ? INFO[jogo].regra : 'Jogam os dois no telemóvel e a TV mostra tudo.'}</p>
         </fieldset>}
         {!mini && <div className="comuta" role="group" aria-label="Tipo de desafio">{[false, true].map(v => (

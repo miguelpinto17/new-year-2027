@@ -67,6 +67,8 @@ function useSons(pub: Pub) {
         // o som do golo ou da defesa espera que a bola lá chegue
         if (l && l.length > (a.duelo.pen?.lances.length ?? 0)) { rufo(1.6); setTimeout(() => tocar(l[l.length - 1].golo ? 'certo' : 'errado'), 1700); return }
         // já jogaram os dois: falta um instante para se saber quem ganhou
+        const ron = pub.duelo.ron
+        if (ron && ron.lances.length > (a.duelo.ron?.lances.length ?? 0)) { rufo(0.8); setTimeout(() => tocar(ron.ganha !== null ? 'certo' : 'clique'), 1000); return }
         if (pub.duelo.fechado && !a.duelo.fechado) return rufo((pub.timer?.total ?? 1200) / 1000)
         return tocar('clique')
       }
@@ -117,7 +119,7 @@ function useSons(pub: Pub) {
   }, [pub])
   useEffect(() => {
     // enquanto se vê a resposta, o tempo corre sem contagem
-    if (!pub.timer || pub.timer.endsAt === null || (pub.game?.kind === 'conhecer' && pub.game.phase !== 'pergunta') || pub.cena?.kind === 'tabela' || pub.duelo?.fechado || pub.duelo?.pen?.fase === 'remate') return
+    if (!pub.timer || pub.timer.endsAt === null || (pub.game?.kind === 'conhecer' && pub.game.phase !== 'pergunta') || pub.cena?.kind === 'tabela' || pub.duelo?.fechado || pub.duelo?.pen?.fase === 'remate' || pub.duelo?.ron?.fase === 'mostra') return
     const t = pub.timer
     // nas perguntas, os últimos dois segundos são de tambor
     const pergunta = !pub.cena && !pub.duelo && !pub.desafio && (pub.game?.kind === 'quiz' || pub.game?.kind === 'conhecer') && pub.game.phase === 'pergunta'

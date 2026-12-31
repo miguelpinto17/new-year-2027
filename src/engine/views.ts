@@ -117,7 +117,8 @@ export function publicView(s: State, online: string[] = []): Pub {
   return {
     ...rest, game, online, fila: fila.map(d => d.autor), chamavel: fila.length > 0 && podeInterromper(s, { now: 0, rand: Math.random }), previsoes: previsoes.length,
     cheios: s.players.map(p => p.id).filter(id => cheio(s, id)), agente: haAgente(s),
-    duelo: duelo && { ...duelo, apostas: duelo.fase === 'apostas' ? {} : duelo.apostas, apostaram: Object.keys(duelo.apostas), escolheram: Object.keys(duelo.pen?.escolhas ?? {}),
+    duelo: duelo && { ...duelo, apostas: duelo.fase === 'apostas' ? {} : duelo.apostas, apostaram: Object.keys(duelo.apostas), escolheram: Object.keys((duelo.pen ?? duelo.ron)?.escolhas ?? {}),
+      ...(duelo.ron?.fase === 'escolha' ? { ron: { ...duelo.ron, escolhas: {} } } : {}),
       ...(duelo.pen?.fase === 'escolha' ? { pen: { ...duelo.pen, escolhas: {} } } : {}) },
     cena: cena?.kind === 'missao' ? missaoPublica(cena) : cena,
     desafio: desafio && { ...desafio, votos: desafio.fase === 'fim' ? desafio.votos : {}, votaram: Object.keys(desafio.hip ? desafio.hip.nums : desafio.votos),

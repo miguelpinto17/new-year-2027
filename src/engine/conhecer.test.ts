@@ -40,12 +40,13 @@ describe('Quem Me Conhece', () => {
     for (const id of m.ids.slice(1, 5)) m.go({ type: 'ficha.trocar', playerId: id, i: 0 })
     expect(new Set(m.ids.flatMap(id => m.g().fichas[id].map(f => f.q))).size).toBe(120)
   })
-  it('um segundo jogo na mesma noite traz perguntas novas', () => {
+  it('um segundo jogo na mesma noite sorteia do zero: as perguntas anteriores podem voltar', () => {
     const m = mesa('ABCDEFG'.split(''))
     const todas = () => m.ids.flatMap(id => m.g().fichas[id].map(f => f.q))
     const antes = todas()
-    m.go({ type: 'start', id: 'conhecer' })
-    expect(todas().filter(q => antes.includes(q))).toHaveLength(0)
+    let voltaram = 0
+    for (let i = 0; i < 5; i++) { m.go({ type: 'start', id: 'conhecer' }); voltaram += todas().filter(q => antes.includes(q)).length }
+    expect(voltaram).toBeGreaterThan(0)
   })
   it('joga-se do princípio ao fim, sem dizer a resposta antes do tempo', () => {
     const m = mesa(['Ana', 'Rui', 'Bia'])
