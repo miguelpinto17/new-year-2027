@@ -7,7 +7,6 @@ import { freezeTimer, privateView, publicView } from '../engine/views'
 import { faltaParaMeiaNoite, guardar, ler } from '../lib/util'
 import { releDisponivel, releTv, type Canal } from './rele'
 import { conferir, limparPasse, MIN_PASSE } from './passe'
-import { fazerCopia, lerCopia } from '../engine/copia'
 import { VERSAO, idDaSala, lerAcao, novaSala, REACOES, type Reacao, type Papel, type ParaTelemovel, type ParaTv } from './protocol'
 
 const CHAVE = 'nye27-mesa'
@@ -16,18 +15,18 @@ const longeDaMeiaNoite = () => Math.abs(faltaParaMeiaNoite()) > 4 * 60_000
 interface Guardado { room: string; state: State; claims: Record<string, string>; cmd: string | null; passe?: string | null }
 interface Ligacao { conn: Canal; papel: Papel; token: string; peek: string | null; visto: number; reagiu?: number }
 
-export const haMesaGuardada = () => ler<Guardado>(CHAVE) !== null
+/** O que a página inicial mostra da noite guardada neste computador. */
+export function resumoMesa() {
+  const g = ler<Guardado>(CHAVE)
+  if (!g?.state?.players) return null
+  const s = recuperar(g.state), pontos = (id: string) => s.pontos[id] ?? 0, ps = [...s.players].sort((a, b) => pontos(b.id) - pontos(a.id))
+  const max = ps.length ? pontos(ps[0].id) : 0, frente = max > 0 ? ps.filter(p => pontos(p.id) === max) : []
+  return { sala: g.room, gente: s.players, frente, pontos: max }
+}
 /** Com passe, só quem a sabe apaga a sala. */
 export const podeApagarMesa = (tentativa: string) => { const p = ler<Guardado>(CHAVE)?.passe; return !p || limparPasse(tentativa) === p }
 export const temPasseGuardada = () => !!ler<Guardado>(CHAVE)?.passe
 export const apagarMesa = () => { try { localStorage.removeItem(CHAVE) } catch { /* nada a apagar */ } }
-
-/** Troca a sala deste computador pela da cópia. Sem palavra-passe nem telemóveis: esses voltam a entrar com o mesmo código. */
-export function abrirCopia(texto: string): boolean {
-  const c = lerCopia(texto)
-  if (c) guardar(CHAVE, { ...c, claims: {}, cmd: null } satisfies Guardado)
-  return !!c
-}
 
 /** O PC é a única fonte de verdade: guarda o estado e responde aos telemóveis. */
 export function useHost() {
@@ -190,14 +189,16 @@ export function useHost() {
     const abrir = () => {
       peer?.destroy()
       const p = (peer = new Peer(idDaSala(ref.current.room)))
-      p.on('open', () => { ocupada = 0; guardar(CHAVE, ref.current); setRede('ligada'); setPodeRele(true) })
+      // às vezes o servidor aceita a ligação e nunca responde, sem dar erro nenhum: abre o outro caminho e tenta de novo
+      depois(() => { setRede('sem rede'); setPodeRele(true); abrir() }, 9000)
+      p.on('open', () => { clearTimeout(espera); ocupada = 0; guardar(CHAVE, ref.current); setRede('ligada'); setPodeRele(true) })
       p.on('connection', conn => {
         if (ligs.current.size >= 40) return conn.close()
         conn.on('data', d => api.receber(conn, d))
         conn.on('close', () => api.largar(conn))
         conn.on('error', () => api.largar(conn))
       })
-      p.on('disconnected', () => { if (!fim && !p.destroyed) { setRede('sem rede'); depois(() => { if (peer === p && !p.destroyed) p.reconnect() }, 2000) } })
+      p.on('disconnected', () => { if (!fim && !p.destroyed) { setRede('sem rede'); depois(() => { if (peer !== p || p.destroyed) return; p.reconnect(); depois(() => { if (peer === p && !p.destroyed && !p.open) p.disconnect() }, 9000) }, 2000) } })
       p.on('error', e => {
         if (fim || peer !== p) return
         if (e.type === 'unavailable-id') {
@@ -213,12 +214,23 @@ export function useHost() {
       })
     }
     abrir()
+    // o servidor pode esquecer-se da sala sem avisar a TV: sem ninguém ligado, a TV procura-se a si própria e, se não se encontrar, abre outra vez
+    let prova: Peer | null = null
+    const procurar = setInterval(() => {
+      const p = peer
+      if (prova || !p?.open || api.vivas().length) return
+      const t = (prova = new Peer())
+      const larga = () => { clearTimeout(limite); if (prova === t) prova = null; t.destroy() }
+      const limite = setTimeout(larga, 8000)
+      t.on('open', () => { const c = t.connect(idDaSala(ref.current.room)); c.on('open', larga) })
+      t.on('error', e => { larga(); if (!fim && peer === p && e.type === 'peer-unavailable' && !api.vivas().length) { setRede('sem rede'); setPodeRele(false); abrir() } })
+    }, 12_000)
     const vigia = setInterval(() => {
       for (const l of api.vivas()) if (Date.now() - l.visto > 15000) { l.conn.close(); api.largar(l.conn) }
     }, 3000)
     const fechar = () => peer?.destroy()
     addEventListener('pagehide', fechar)
-    return () => { fim = true; clearTimeout(espera); clearInterval(vigia); removeEventListener('pagehide', fechar); fechar() }
+    return () => { fim = true; clearTimeout(espera); clearInterval(vigia); clearInterval(procurar); prova?.destroy(); removeEventListener('pagehide', fechar); fechar() }
   }, [api])
 
   useEffect(() => {
@@ -291,6 +303,5 @@ export function useHost() {
 
   const pub = useMemo(() => publicView(state, online), [state, online])
   const ver = useCallback((id: string) => privateView(state, id), [state])
-  const copia = () => fazerCopia(ref.current.room, ref.current.state, new Date().toISOString())
-  return { copia, pub, act: api.act, ver, room, rede: rele ? 'ligada' as const : rede, comando, temPasse, mudarPasse: api.mudarPasse }
+  return { pub, act: api.act, ver, room, rede: rele ? 'ligada' as const : rede, comando, temPasse, mudarPasse: api.mudarPasse }
 }

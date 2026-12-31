@@ -48,13 +48,14 @@ export class Feixes {
   }
 }
 
+const PELES = ['#f0c09a', '#d99a6c', '#a5673f', '#6e4128', '#e6ad84'], CABELOS = ['#2a1712', '#4a2a18', '#120c12', '#8a5a2a', '#5a2030']
 /** Público às escuras, a saltar. Poucas formas e muita gente. */
 export class Plateia {
   malha: THREE.InstancedMesh
   private p: { x: number; y: number; z: number; f: number; e: number }[] = []
   private o = new THREE.Object3D()
   constructor(n: number, sitio: (i: number, a: number, b: number) => [number, number, number], tom = 0.5, olha = 0) {
-    // 0 é roupa, que muda de cor; 1 é pele; 2 é cabelo
+    // 0 é roupa, que muda de cor; 1 é pele; 2 é cabelo; 3 é a barra de luz, que só alguns trazem
     const parte = (g: THREE.BufferGeometry, q: number) => { g.setAttribute('parte', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(q), 1)); g.deleteAttribute('uv'); return g }
     const osso = (a: [number, number, number], b: [number, number, number], r: number) => {
       const p = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(p), l = d.length()
@@ -65,18 +66,25 @@ export class Plateia {
       parte(new THREE.SphereGeometry(0.165, 12, 9).translate(0, 1.13, 0), 1), parte(new THREE.SphereGeometry(0.178, 12, 6, 0, Math.PI * 2, 0, 1.45).rotateX(-0.35).translate(0, 1.145, -0.005), 2),
       // braços no ar, com cotovelo e mão
       ...[-1, 1].flatMap(s => [parte(osso([s * 0.2, 0.82, 0], [s * 0.36, 1.06, 0.05], 0.066), 0), parte(osso([s * 0.36, 1.05, 0.05], [s * 0.3, 1.36, 0.09], 0.052), 1), parte(new THREE.SphereGeometry(0.062, 8, 6).translate(s * 0.3, 1.41, 0.1), 1)]),
+      parte(new THREE.CylinderGeometry(0.03, 0.03, 0.46, 7).rotateZ(-0.35).translate(0.37, 1.62, 0.1), 3),
     ])
-    const m = new THREE.MeshStandardMaterial({ roughness: 0.75 }), tons = new THREE.Vector3(0.62, 0.33, 0.24).multiplyScalar(tom), escuro = new THREE.Vector3(0.09, 0.05, 0.08).multiplyScalar(tom)
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.75 }), cor = (h: string, k: number) => new THREE.Color(h).multiplyScalar(k)
+    const lista = (f: (i: number) => THREE.Color) => new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: n }, (_, i) => f(i).toArray()).flat()), 3)
+    pessoa.setAttribute('pele', lista(i => cor(PELES[Math.floor(acaso(i + 31) * PELES.length)], tom * 1.25)))
+    pessoa.setAttribute('cabelo', lista(i => cor(CABELOS[Math.floor(acaso(i + 63) * CABELOS.length)], tom)))
+    pessoa.setAttribute('barra', lista(i => (acaso(i + 210) < 0.36 ? cor(FESTA[Math.floor(acaso(i + 5) * FESTA.length)], 1) : new THREE.Color(0, 0, 0))))
     m.onBeforeCompile = s => {
-      s.uniforms.pele = { value: tons }; s.uniforms.cabelo = { value: escuro }
-      s.vertexShader = 'attribute float parte; uniform vec3 pele, cabelo;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = parte > 1.5 ? cabelo : parte > .5 ? pele : vColor.rgb;')
+      s.vertexShader = 'attribute float parte; attribute vec3 pele, cabelo, barra; varying vec3 vBarra;\n' + s.vertexShader
+        .replace('#include <color_vertex>', '#include <color_vertex>\nvBarra = parte > 2.5 ? barra : vec3(0.); vColor.rgb = parte > 2.5 ? vec3(0.) : parte > 1.5 ? cabelo : parte > .5 ? pele : vColor.rgb;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (parte > 2.5 && barra.r + barra.g + barra.b < .01) transformed = vec3(.3, 1.4, .1);')
+      s.fragmentShader = 'varying vec3 vBarra;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vBarra * 1.5;')
     }
     m.customProgramCacheKey = () => 'plateia'
     this.malha = new THREE.InstancedMesh(pessoa, m, n); this.malha.frustumCulled = false
     const c = new THREE.Color()
     for (let i = 0; i < n; i++) {
       const [x, y, z] = sitio(i, acaso(i), acaso(i + 500))
-      this.p.push({ x, y, z, f: acaso(i + 900) * 6.28, e: 0.88 + acaso(i + 77) * 0.28 }); this.malha.setColorAt(i, c.set(FESTA[i % FESTA.length]).lerp(new THREE.Color('#5a1f86'), 0.62).multiplyScalar(tom))
+      this.p.push({ x, y, z, f: acaso(i + 900) * 6.28, e: 0.88 + acaso(i + 77) * 0.28 }); this.malha.setColorAt(i, c.set(FESTA[Math.floor(acaso(i + 140) * FESTA.length)]).lerp(new THREE.Color('#5a1f86'), 0.42).multiplyScalar(tom))
     }
     this.o.rotation.y = olha; this.passo(0, 0)
   }

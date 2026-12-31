@@ -20,7 +20,8 @@ export function avisarPrevisoes(antes: State, s: State, a: Action, ctx: Ctx): St
   if (!h || antes.cena || antes.duelo || antes.desafio || s.cena || h.kind === 'previsoes' || h.kind === 'premios' || s.game?.kind === 'previsoes') return s
   const g = s.game
   const saiu = a.type === 'go' && !g && s.screen === 'menu'
-  const acabou = a.type === 'next' && 'phase' in h && h.phase === 'fim'
+  // a meio de um torneio, o que vem a seguir é o placar ou o pódio
+  const acabou = a.type === 'next' && 'phase' in h && h.phase === 'fim' && !antes.torneio?.aDecorrer
   const entreCartas = a.type === 'next' && falta <= ENTRE_CARTAS_MS && g?.kind === 'card' && h.kind === 'card' && g.n !== h.n
   if (!saiu && !acabou && !entreCartas) return s
   return { ...s, screen: 'game', vote: null, timer: null, game: jogo('aviso', entreCartas && g?.kind === 'card' ? g : null) }

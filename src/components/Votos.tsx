@@ -4,7 +4,7 @@ import { factoCartas, goles, istoCartas, textoProvavel } from '../engine/decks'
 import type { Player } from '../engine/types'
 import { apanhados } from '../engine/premios'
 import type { Pub, PubCard, PubImpostor, Priv } from '../engine/views'
-import { tocar } from '../lib/sound'
+import { rufo, tocar } from '../lib/sound'
 import { vibrar } from '../lib/util'
 import { Cena3D } from './Cena3D'
 import { Temporizador, type Act } from './Comuns'
@@ -30,11 +30,11 @@ export function IstoTv({ pub, g }: { pub: Pub; g: PubCard }) {
     <>
       <div className="grid w-full grid-cols-1 items-stretch gap-[2vw] sm:grid-cols-2">
         {istoCartas[g.index].map((texto, i) => (
-          <div key={texto} className={`bloco flex min-h-[34vh] flex-col justify-center gap-[1.2vh] px-[1.4vw] py-[2vh] text-center ${i ? 'bg-ciano' : 'bg-amarelo'}`}>
+          <div key={texto} className={`bloco lado-votos flex min-h-[34vh] flex-col justify-center gap-[1.2vh] px-[1.4vw] py-[2vh] text-center ${i ? 'bg-ciano' : 'bg-amarelo'}`}>
             <p className="frase-m mx-auto" style={{ textShadow: 'none' }}>{texto}</p>
             {mostra && <>
               <p className="font-letreiro text-[clamp(1.8rem,5.5vh,4rem)] leading-none">{lados[i].length}</p>
-              <ul className="flex flex-wrap justify-center gap-[0.35em] text-[clamp(0.85rem,min(1.4vw,2.6vh),1.6rem)]">
+              <ul className="nomes-lado flex flex-wrap justify-center gap-[0.35em] text-[clamp(0.85rem,min(1.4vw,2.6vh),1.6rem)]">
                 {lados[i].map(p => <li key={p.id} className="rounded-xl bg-ameixa px-[0.6em] py-[0.1em] font-semibold text-claro">{p.avatar} {p.name}</li>)}
               </ul>
             </>}
@@ -61,7 +61,7 @@ function Contagem({ linhas, marca, quantas = 5 }: { linhas: Linha[]; marca?: str
   const max = linhas[0]?.de.length ?? 1
   return (
     <>
-      <ol className="painel tv-texto w-full space-y-[0.8vh] px-[1.6vw] py-[1.8vh]">
+      <ol className="contagem painel tv-texto w-full space-y-[0.8vh] px-[1.6vw] py-[1.8vh]">
         {linhas.slice(0, quantas).map(({ p, de }) => (
           <li key={p.id} className="flex items-center gap-[1.2vw]">
             <span className="w-[11.5em] shrink-0 truncate font-bold">{p.avatar} {p.name}</span>
@@ -71,7 +71,7 @@ function Contagem({ linhas, marca, quantas = 5 }: { linhas: Linha[]; marca?: str
           </li>
         ))}
       </ol>
-      {linhas.length > quantas && <p className="tv-mini text-suave">Também com votos: {juntar(linhas.slice(quantas).map(l => l.p.name))}</p>}
+      {linhas.length > quantas && <p className="contagem-resto tv-mini text-suave">Também com votos: {juntar(linhas.slice(quantas).map(l => l.p.name))}</p>}
     </>
   )
 }
@@ -101,7 +101,7 @@ function Podio({ pub, linhas, acabou }: { pub: Pub; linhas: Linha[]; acabou: () 
     let k = 0, id: ReturnType<typeof setTimeout>
     const cai = () => {
       if (k < total) { setN(++k); setTimeout(() => tocar('ficha'), 400); id = setTimeout(cai, entreVotos(total)) }
-      else id = setTimeout(() => { setFim(true); tocar('certo'); acabou() }, 700)
+      else { rufo(0.65); id = setTimeout(() => { setFim(true); tocar('certo'); acabou() }, 700) }
     }
     id = setTimeout(cai, 1200)
     return () => clearTimeout(id)
@@ -148,7 +148,7 @@ export function FactoTv({ pub, g }: { pub: Pub; g: PubCard }) {
     <>
       <p className={g.revealed ? 'frase-m' : 'frase'}>{c.t}</p>
       {g.revealed ? <>
-        <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-x-[1.6vw] gap-y-2">
           <p className={`bloco w-fit px-[0.35em] py-[0.12em] font-letreiro text-[clamp(2.2rem,min(6vw,10vh),6rem)] leading-tight ${c.v ? 'bg-lima' : 'bg-laranja'}`}>{c.v ? 'Verdade' : 'Treta'}</p>
           <p className="tv-texto max-w-[60ch]">{c.e}</p>
         </div>
@@ -198,9 +198,9 @@ export function VotarImpostor({ pub, g, priv, act }: { pub: Pub; g: PubImpostor;
   return (
     <div className="space-y-4">
       <h2 className="text-2xl font-semibold leading-snug">{g.count > 1 ? `Quem são os ${g.count} impostores?` : 'Quem é o impostor?'}</h2>
-      <div className="grid grid-cols-2 gap-2">{pub.players.filter(p => p.id !== priv.id && g.order.includes(p.id)).map(p => (
+      <div className="pessoas">{pub.players.filter(p => p.id !== priv.id && g.order.includes(p.id)).map(p => (
         <button key={p.id} aria-label={`Votar em ${p.name}`} aria-pressed={meus.includes(p.id)} onClick={() => { vibrar(30); act({ type: 'imp.vote', playerId: priv.id, to: p.id }) }}
-          className={`btn min-h-14 justify-start ${meus.includes(p.id) ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>))}</div>
+          className={`btn pessoa ${meus.includes(p.id) ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>))}</div>
       <p className="text-suave" role="status">{faltam > 0 ? `Escolhe ${meus.length ? 'mais ' : ''}${faltam}. Ninguém vê o teu voto até todos votarem.` : 'Voto feito. Podes mudar até aparecer na TV.'}</p>
     </div>
   )
@@ -240,15 +240,15 @@ export function Votar({ pub, g, priv, act }: { pub: Pub; g: PubCard; priv: Priv;
     )
   }
   return (
-    <div className="space-y-4">
+    <div className="ecra-cheio">
       <h2 className="text-2xl font-semibold leading-snug [overflow-wrap:anywhere]">{facto ? factoCartas[g.index].t : isto ? 'O que preferes?' : textoProvavel(g)}</h2>
       {isto
-        ? <div className="grid gap-3">{opcoes.map((o, i) => (
+        ? <div className="respostas">{opcoes.map((o, i) => (
             <button key={o} aria-label={`Escolher ${o}`} aria-pressed={priv.vote === String(i)} onClick={() => votar(String(i))}
-              className={`min-h-36 rounded-3xl border-4 p-4 font-letreiro text-3xl leading-tight text-ameixa ${facto ? (i ? 'bg-lima' : 'bg-laranja') : i ? 'bg-ciano' : 'bg-amarelo'} ${priv.vote === String(i) ? 'border-claro' : 'border-transparent'} ${priv.vote !== null && priv.vote !== String(i) ? 'opacity-50' : ''}`}>{o}</button>))}</div>
-        : <div className="grid grid-cols-2 gap-2">{pub.players.map(p => (
+              className={`escolha ${facto ? (i ? 'bg-lima' : 'bg-laranja') : i ? 'bg-ciano' : 'bg-amarelo'} ${priv.vote === String(i) ? 'escolha-minha' : priv.vote !== null ? 'escolha-outra' : ''}`}>{o}</button>))}</div>
+        : <div className="pessoas">{pub.players.map(p => (
             <button key={p.id} aria-label={`Votar em ${p.name}`} aria-pressed={priv.vote === p.id} onClick={() => votar(p.id)}
-              className={`btn min-h-14 justify-start ${priv.vote === p.id ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.id === priv.id ? 'Eu' : p.name}</span></button>))}</div>}
+              className={`btn pessoa ${priv.vote === p.id ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.id === priv.id ? 'Eu' : p.name}</span></button>))}</div>}
       <p className="text-suave" role="status">{priv.vote === null ? 'Ninguém vê o teu voto até todos votarem.' : `${isto ? 'Escolha feita' : `Votaste em ${priv.vote === priv.id ? 'ti' : nome(priv.vote)}`}. Podes mudar até aparecer na TV.`}</p>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { TODOS } from '../engine/reducer'
 import { factoCartas } from '../engine/decks'
 import { pubGrupo, type Pub } from '../engine/views'
@@ -6,12 +6,13 @@ import { cartaz, controlos } from '../lib/jogos'
 import { ambienteDe, climaDe } from '../lib/clima'
 import { guardarMusicas } from '../lib/guardadas'
 import { precarregar3D } from '../lib/precarga'
-import { acordarSom, calarMusica, cortarMeta, porAmbiente, porCorrida, porMusica, proximasMusicas, setEfeitos, setSom, somPronto, tocar } from '../lib/sound'
+import { porSimples } from '../lib/simples'
+import { acordarSom, calarMusica, cortarMeta, porAmbiente, porCorrida, porMusica, proximasMusicas, setEfeitos, setSom, somPronto, calarRufo, rufo, tocar } from '../lib/sound'
 import { faltaParaMeiaNoite, festa, useEcraLigado, useTick } from '../lib/util'
 import { paused, PISTA, timeLeft } from '../engine/reducer'
 import { MAX_PASSE, MIN_PASSE } from '../net/passe'
 import { useHost } from '../net/useHost'
-import { Consola, Grupo, Opcoes, Qr, type Act } from '../components/Comuns'
+import { Consola, Qr, type Act } from '../components/Comuns'
 import { MesaTv } from '../components/MesaSom'
 import { DeMaoEmMao } from '../components/Segredo'
 import { CHEGADA } from '../components/Corrida'
@@ -21,9 +22,14 @@ import { RodaTv } from '../components/Roda'
 import { DesafioTv } from '../components/Desafio'
 import { DueloTv } from '../components/Duelo'
 import { JogoTv } from '../components/JogoTv'
+import { Passagem, Pausa } from '../components/Passagem'
+import { ComGrupo } from '../components/ComGrupo'
+import { ElencoTv } from '../components/ElencoTv'
+import { genteDe } from '../components/GrupoJogo'
 import { MenuTv, TECLAS } from '../components/MenuTv'
 import { Abertura, jogoDe, useCor } from '../components/Abertura'
-import { MeiaNoite, RelogioGrande, RelogioPequeno } from '../components/Relogio'
+import { Capa3D, Contagem } from '../components/Capa3D'
+import { MeiaNoite, RelogioPequeno } from '../components/Relogio'
 import { Entradas } from '../components/Festa'
 import { ReacoesTv } from '../components/Reacoes'
 import { Chao, Focos } from '../components/Pista'
@@ -38,6 +44,8 @@ function useSons(pub: Pub) {
     antes.current = pub
     const g = pub.game
     const h = a.game
+    // o rufo cala-se assim que se sabe o resultado
+    if (pub.duelo?.fase !== a.duelo?.fase || (g && 'phase' in g ? g.phase : 0) !== (h && 'phase' in h ? h.phase : 0)) calarRufo()
     if (pub.cena?.id !== a.cena?.id) return tocar(!pub.cena ? 'clique' : pub.cena.kind === 'tabela' ? 'vitoria' : 'alarme')
     if (pub.cena && pub.cena !== a.cena) {
       if (pub.cena.fase === a.cena?.fase) { if (pub.cena.kind === 'missao' && a.cena.kind === 'missao' && pub.cena.responderam.length > a.cena.responderam.length) tocar('clique'); return }
@@ -57,10 +65,12 @@ function useSons(pub: Pub) {
       if (pub.duelo.fase === a.duelo?.fase) {
         const l = pub.duelo.pen?.lances
         // o som do golo ou da defesa espera que a bola lá chegue
-        if (l && l.length > (a.duelo.pen?.lances.length ?? 0)) { setTimeout(() => tocar(l[l.length - 1].golo ? 'certo' : 'errado'), 1700); return }
+        if (l && l.length > (a.duelo.pen?.lances.length ?? 0)) { rufo(1.6); setTimeout(() => tocar(l[l.length - 1].golo ? 'certo' : 'errado'), 1700); return }
+        // já jogaram os dois: falta um instante para se saber quem ganhou
+        if (pub.duelo.fechado && !a.duelo.fechado) return rufo((pub.timer?.total ?? 1200) / 1000)
         return tocar('clique')
       }
-      if (pub.duelo.fase === 'fim') { tocar(pub.duelo.vencedor ? 'vitoria' : 'errado'); if (pub.duelo.vencedor) festa(); return }
+      if (pub.duelo.fase === 'fim') { tocar(pub.duelo.vencedor ? 'vitoriaDuelo' : 'errado'); if (pub.duelo.vencedor) festa(); return }
       return tocar('carta')
     }
     if (pub.screen !== a.screen || pub.vote !== a.vote) return tocar('clique')
@@ -74,6 +84,7 @@ function useSons(pub: Pub) {
       else if (g.voted.length > h.voted.length || pub.previsoes > a.previsoes) tocar('clique')
       return
     }
+    if (g?.kind === 'torneio' && g.phase === 'fim' && !(h?.kind === 'torneio' && h.phase === 'fim')) { tocar('vitoriaTorneio'); tocar('aplauso'); festa(); return }
     if (!g || !h || g === h) return
     if (g.kind === 'card' && h.kind === 'card') {
       if (g.index !== h.index || g.deck !== h.deck) return tocar('carta')
@@ -86,7 +97,7 @@ function useSons(pub: Pub) {
       else tocar(g.phase === 'resposta' ? 'certo' : 'carta')
     } else if (g.kind === 'conhecer' && h.kind === 'conhecer') {
       if (g.phase === h.phase) { if (g.answered.length > h.answered.length || g.prontos.length > h.prontos.length) tocar('clique') }
-      else if (g.phase === 'ronda' || g.phase === 'fim') { tocar('vitoria'); festa() }
+      else if (g.phase === 'ronda' || g.phase === 'fim') { tocar(g.phase === 'fim' ? 'vitoria' : 'vitoriaRonda'); festa() }
       else tocar(g.phase === 'resposta' ? 'certo' : 'carta')
     } else if (g.kind === 'cavalos' && h.kind === 'cavalos') {
       if (g.winner !== null && h.winner === null) setTimeout(() => { cortarMeta(); tocar('vitoria'); festa() }, CHEGADA)
@@ -94,7 +105,7 @@ function useSons(pub: Pub) {
     } else if (g.kind === 'palavras' && h.kind === 'palavras') {
       if (g.phase !== h.phase) {
         if (g.phase === 'fimTurno') tocar('errado')
-        else if (g.phase === 'fimRonda' || g.phase === 'fim') { tocar('vitoria'); festa() }
+        else if (g.phase === 'fimRonda' || g.phase === 'fim') { tocar(g.phase === 'fim' ? 'vitoria' : 'vitoriaRonda'); festa() }
         else tocar('carta')
       } else if (g.got > h.got) tocar('certo')
       else if (g.phase === 'turno') tocar('passa')
@@ -108,26 +119,15 @@ function useSons(pub: Pub) {
     // enquanto se vê a resposta, o tempo corre sem contagem
     if (!pub.timer || pub.timer.endsAt === null || (pub.game?.kind === 'conhecer' && pub.game.phase !== 'pergunta') || pub.cena?.kind === 'tabela' || pub.duelo?.fechado || pub.duelo?.pen?.fase === 'remate') return
     const t = pub.timer
+    // nas perguntas, os últimos dois segundos são de tambor
+    const pergunta = !pub.cena && !pub.duelo && !pub.desafio && (pub.game?.kind === 'quiz' || pub.game?.kind === 'conhecer') && pub.game.phase === 'pergunta'
     const id = setInterval(() => {
       const s = Math.ceil(timeLeft(t, Date.now()) / 1000)
-      if (s !== tique.current && s > 0 && s <= 5) tocar('tique')
+      if (s !== tique.current && s > 0 && s <= 5) { if (pergunta && s === 2) rufo(2); else if (!pergunta || s > 2) tocar('tique') }
       tique.current = s
     }, 100)
     return () => clearInterval(id)
   }, [pub.timer])
-}
-
-function descarregar(nome: string, texto: string) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([texto], { type: 'application/json' }))
-  a.download = nome
-  document.body.append(a); a.click(); a.remove()
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
-}
-function Copia({ room, copia }: { room: string; copia: () => string }) {
-  const [feita, setFeita] = useState('')
-  const guardar = () => { const h = new Date(), hora = `${String(h.getHours()).padStart(2, '0')}h${String(h.getMinutes()).padStart(2, '0')}`; descarregar(`nye-party-hub-${room}-${hora}.json`, copia()); setFeita(`Cópia das ${hora} guardada nas transferências. Noutro computador, usa “Abrir uma cópia” na página inicial.`) }
-  return <div className="tv-mini flex flex-wrap items-center gap-x-4 gap-y-2"><button className="btn min-h-10 px-3 py-1" onClick={guardar}>Guardar cópia do grupo e dos pontos</button><span role="status" className="flex-1 text-suave empty:hidden">{feita}</span></div>
 }
 
 /** Música nos menus e nas esperas; na corrida, o som do hipódromo. */
@@ -160,19 +160,14 @@ function useMusica(pub: Pub) {
   }, [])
 }
 
-function Lobby({ pub, act, comando, room, copia, ligar }: { ligar: () => void; pub: Pub; act: Act; comando: boolean; room: string; copia: () => string }) {
+function Lobby({ pub, act, comando, room }: { room: string; pub: Pub; act: Act; comando: boolean }) {
+  const gente = useMemo(() => genteDe(pub, pub.players.map(p => p.id)), [pub.players])
   return (
-    <div className="grid items-center gap-x-[4vw] gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-      <RelogioGrande className="mx-auto w-[min(62vh,86vw)] text-[clamp(1rem,min(1.7vw,3vh),2rem)]" />
-      <div className="space-y-[3vh]">
-        <h1 className="titulo text-[clamp(2.6rem,5.2vw,7rem)] leading-none">NYE Party Hub</h1>
-        {!pub.online.length && <button className="btn btn-amarelo tv-texto" onClick={ligar}>Ligar telemóveis</button>}
-        <div className="painel space-y-[1.8vh] p-[clamp(1.1rem,min(2vw,3vh),2.2rem)]">
-          <Grupo pub={pub} act={act} tirar={!comando} />
-          <Opcoes pub={pub} act={act} />
-          {pub.players.length > 0 && <Copia room={room} copia={copia} />}
-        </div>
-      </div>
+    <div className="capa-texto capa-sala">
+      <div className="fixed inset-0 -z-[5] bg-ameixa" aria-hidden="true"><Capa3D gente={gente} sala /><div className="capa-veu" /></div>
+      <h1 className="montra-titulo">Quem joga hoje?</h1>
+      <Contagem />
+      <ElencoTv pub={pub} act={act} tirar={!comando} room={room} />
     </div>
   )
 }
@@ -235,7 +230,7 @@ function Codigos({ room, rede, comando, pub, fechar, temPasse, mudarPasse }: { t
 }
 
 export function Tv() {
-  const { copia, pub, act, ver, room, rede, comando, temPasse, mudarPasse } = useHost()
+  const { pub, act, ver, room, rede, comando, temPasse, mudarPasse } = useHost()
   const [emMao, setEmMao] = useState(false)
   const [quem, setQuem] = useState<string | null>(null)
   const [codigos, setCodigos] = useState(false)
@@ -250,9 +245,10 @@ export function Tv() {
   }, [haGente])
   useSons(pub)
   useMusica(pub)
+  useEffect(() => porSimples(pub.simples), [pub.simples])
   // as fotografias do menu ficam logo prontas, para não piscarem ao passar de um jogo para o outro
   useEffect(() => { const fotos = TODOS.flatMap(id => [false, true].map(g => { const i = new Image(); i.src = cartaz(id, g); return i })); return () => { fotos.length = 0 } }, [])
-  useEffect(() => { const a = guardarMusicas(proximasMusicas), b = precarregar3D(); return () => { a(); b() } }, [])
+  useEffect(() => { const a = guardarMusicas(proximasMusicas), b = pub.simples ? () => {} : precarregar3D(); return () => { a(); b() } }, [pub.simples])
   useTick(1000)
   const g = pub.game
   const interrompido = !!pub.duelo || !!pub.desafio || !!pub.cena
@@ -303,9 +299,9 @@ export function Tv() {
         </header>
       )}
       <main className={`flex flex-1 flex-col justify-center ${pub.screen === 'menu' && !interrompido ? '' : 'py-[2vh]'}`}>
-        {pub.screen === 'lobby' && <Lobby pub={pub} act={act} comando={comando} room={room} copia={copia} ligar={() => setCodigos(true)} />}
-        {pub.cena && (pub.cena.kind === 'tabela' ? <TabelaTv pub={pub} t={pub.cena} /> : pub.cena.kind === 'roda' ? <RodaTv pub={pub} r={pub.cena} /> : <MissaoTv pub={pub} c={pub.cena} />)}
-        {pub.desafio && <DesafioTv pub={pub} d={pub.desafio} />}
+        {pub.screen === 'lobby' && <Lobby pub={pub} act={act} comando={comando} room={room} />}
+        {pub.cena && (pub.cena.kind === 'tabela' ? <ComGrupo key="tabela" pub={pub}><TabelaTv pub={pub} t={pub.cena} /></ComGrupo> : pub.cena.kind === 'roda' ? <RodaTv pub={pub} r={pub.cena} /> : <ComGrupo key="missao" pub={pub}><MissaoTv pub={pub} c={pub.cena} /></ComGrupo>)}
+        {pub.desafio && <ComGrupo key="desafio" pub={pub}><DesafioTv pub={pub} d={pub.desafio} /></ComGrupo>}
         {pub.duelo && <DueloTv pub={pub} d={pub.duelo} act={act} />}
         {!interrompido && pub.screen === 'menu' && <MenuTv pub={pub} act={act} ativo={!codigos} />}
         {!interrompido && pub.screen === 'game' && <JogoTv pub={pub} act={act} room={room} />}
@@ -319,6 +315,8 @@ export function Tv() {
         <Aviso pub={pub} />
       </footer>
 
+      <Pausa pub={pub} />
+      <Passagem pub={pub} />
       <Abertura pub={pub} />
       <ReacoesTv />
       <Entradas pub={pub} pode={(pub.screen === 'lobby' || pub.screen === 'menu') && !interrompido && !codigos} />

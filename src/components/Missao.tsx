@@ -52,7 +52,7 @@ export function MissaoTv({ pub, c }: { pub: Pub; c: PubMissao }) {
   return (
     <div className="space-y-[3vh]">
       <h2 className="duelo-entra titulo text-[clamp(2.2rem,min(6.4vw,12vh),7.4rem)] leading-none text-amarelo">{c.acusacao ? 'Acusação!' : c.agente ? 'Agente secreto!' : c.relampago ? 'Missão-relâmpago!' : 'Missão secreta!'}</h2>
-      <p className="frase-m max-w-none! [overflow-wrap:anywhere]">{c.fase === 'reparou' ? `${alvo?.avatar} ${quemFez(pub, c)} ${c.par ? 'acabaram' : 'acabou'} de cumprir uma. Alguém reparou?` : c.acusacao ? `${nome(c.por ?? '')} diz que ${nome(c.alvo)} anda a cumprir uma missão.` : `${juntar(c.repararam.map(nome))}: o que foi?`}</p>
+      <p className={`${c.fase !== 'reparou' && c.repararam.length > 5 ? 'tv-texto font-bold' : 'frase-m'} max-w-none! [overflow-wrap:anywhere]`}>{c.fase === 'reparou' ? `${alvo?.avatar} ${quemFez(pub, c)} ${c.par ? 'acabaram' : 'acabou'} de cumprir uma. Alguém reparou?` : c.acusacao ? `${nome(c.por ?? '')} diz que ${nome(c.alvo)} anda a cumprir uma missão.` : `${juntar(c.repararam.map(nome))}: o que foi?`}</p>
       {c.fase === 'reparou' ? <>
         <Temporizador pub={pub} className="tv-texto w-full max-w-3xl" />
         <p className="tv-texto">Respondam no telemóvel. {c.responderam.length === 1 ? '1 pessoa já respondeu.' : `${c.responderam.length} pessoas já responderam.`} Quem disser que reparou vai ter de o provar.</p>
@@ -150,14 +150,15 @@ function Acusar({ pub, priv, act, feito }: { pub: Pub; priv: Priv; act: Act; fei
   return (
     <div className="space-y-5">
       <p className="text-suave">{pub.agente && <strong className="text-ciano">Há um agente secreto entre vocês. </strong>}Desconfias de alguém? Na próxima pausa, a TV pede-te que digas qual é a missão. Se falhares, pagas tu, e a missão continua.</p>
-      <div className="grid grid-cols-2 gap-2">{pub.players.filter(p => p.id !== priv.id).map(p => (
-        <button key={p.id} type="button" aria-label={`Acusar ${p.name}`} aria-pressed={quem === p.id} onClick={() => setQuem(p.id)} className={`btn justify-start ${quem === p.id ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>))}</div>
+      <div className="pessoas">{pub.players.filter(p => p.id !== priv.id).map(p => (
+        <button key={p.id} type="button" aria-label={`Acusar ${p.name}`} aria-pressed={quem === p.id} onClick={() => setQuem(p.id)} className={`btn pessoa ${quem === p.id ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>))}</div>
       <button type="button" className="btn btn-amarelo min-h-16 w-full text-xl" disabled={!quem} onClick={() => { if (!quem) return; vibrar([40, 40, 80]); act({ type: 'missao.acusar', playerId: priv.id, alvo: quem }); feito() }}>{quem ? `Acusar ${nomeDe(pub)(quem)}` : 'Escolhe a pessoa'}</button>
     </div>
   )
 }
 
-export function MandarMissao({ pub, priv, act }: { pub: Pub; priv: Priv; act: Act }) {
+/** Fica sempre montada: se um jogo começar a meio, o que já estava escrito não se perde. */
+export function MandarMissao({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: Act; pode: boolean }) {
   const [aberto, setAberto] = useState(false)
   const [texto, setTexto] = useState('')
   const [alvo, setAlvo] = useState<string | null>(null)
@@ -168,8 +169,9 @@ export function MandarMissao({ pub, priv, act }: { pub: Pub; priv: Priv; act: Ac
   const nome = nomeDe(pub)
   const sugestoes = useMemo(() => (tipo === 'dois' ? ideiasDois : ideias).map(t => ({ t, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 3), [volta, aberto, tipo])
   useVoltar(aberto, () => setAberto(false))
-  if (!pub.desafiar || pub.players.length < 3) return null
-  if (!aberto) return <button className="btn min-h-14 w-full" onClick={() => setAberto(true)}>Missão secreta</button>
+  useEffect(() => { if (!pode) setAberto(false) }, [pode])
+  if (!pode || !pub.desafiar || pub.players.length < 3) return null
+  if (!aberto) return <button className="btn tecla-missao min-h-14 w-full" onClick={() => setAberto(true)}>{texto.trim() ? 'Acabar a missão' : 'Missão secreta'}</button>
   const e = priv.enviada
   const vale = (id: string | null) => (id && pub.players.some(p => p.id === id) && !pub.cheios.includes(id) ? id : null)
   const existe = vale(alvo), dupla = tipo === 'dois' ? vale(par) : null
@@ -189,10 +191,10 @@ export function MandarMissao({ pub, priv, act }: { pub: Pub; priv: Priv; act: Ac
     setAberto(false); setTexto(''); setAlvo(null); setPar(null)
   }
   return (
-    <div className="fixed inset-0 z-20 overflow-y-auto bg-ameixa" role="dialog" aria-modal="true" aria-label="Mandar uma missão secreta">
+    <div className="fixed inset-0 z-20 overflow-y-auto folha-tel [--luz:var(--color-laranja)]" role="dialog" aria-modal="true" aria-label="Mandar uma missão secreta">
       <form className="mx-auto max-w-xl space-y-5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]" onSubmit={enviar}>
         <div className="flex items-center justify-between gap-3"><h2 className="font-letreiro text-3xl leading-tight text-amarelo">Missão secreta</h2><button type="button" className="btn" onClick={() => setAberto(false)}>Fechar</button></div>
-        <div className="grid grid-cols-2 gap-2">{([['mandar', 'Mandar'], ['acusar', 'Acusar']] as const).map(([id, t]) => <button key={id} type="button" aria-pressed={aba === id} className={`btn ${aba === id ? 'btn-amarelo' : ''}`} onClick={() => setAba(id)}>{t}</button>)}</div>
+        <div className="comuta">{([['mandar', 'Mandar'], ['acusar', 'Acusar']] as const).map(([id, t]) => <button key={id} type="button" aria-pressed={aba === id} onClick={() => setAba(id)}>{t}</button>)}</div>
         {aba === 'acusar' ? <Acusar pub={pub} priv={priv} act={act} feito={() => setAberto(false)} /> : e ? <div className="space-y-4">
           <p className="text-lg">Mandaste uma missão a {nome(e.alvo)}{e.par && ` e a ${nome(e.par)}`}. Só podes mandar outra quando esta acabar.</p>
           <p className="rounded-2xl bg-botao/60 p-4 text-lg font-semibold [overflow-wrap:anywhere]">{e.texto}</p>
@@ -200,7 +202,7 @@ export function MandarMissao({ pub, priv, act }: { pub: Pub; priv: Priv; act: Ac
             : <button type="button" className="btn w-full" onClick={() => act({ type: 'missao.tirar', playerId: priv.id, id: e.id })}>Retirar a missão</button>}
         </div> : <>
           <div className="space-y-2">
-            <div className="grid grid-cols-3 gap-2">{TIPOS.map(t => <button key={t.id} type="button" aria-pressed={tipo === t.id} className={`btn px-2 ${tipo === t.id ? 'btn-amarelo' : ''}`} onClick={() => { setTipo(t.id); setPar(null) }}>{t.nome}</button>)}</div>
+            <div className="comuta">{TIPOS.map(t => <button key={t.id} type="button" aria-pressed={tipo === t.id} onClick={() => { setTipo(t.id); setPar(null) }}>{t.nome}</button>)}</div>
             <p className="text-suave">{TIPOS.find(t => t.id === tipo)!.desc}</p>
           </div>
           <div className="space-y-2">
@@ -212,9 +214,9 @@ export function MandarMissao({ pub, priv, act }: { pub: Pub; priv: Priv; act: Ac
             </div>
           </div>
           <fieldset className="space-y-2"><legend className="text-lg font-semibold">{tipo === 'dois' ? 'Para quem? Escolhe duas pessoas' : 'Para quem?'}</legend>
-            <div className="grid grid-cols-2 gap-2">{pub.players.filter(p => p.id !== priv.id).map(p => (
+            <div className="pessoas">{pub.players.filter(p => p.id !== priv.id).map(p => (
               <button key={p.id} type="button" disabled={pub.cheios.includes(p.id)} aria-label={`Mandar a missão a ${p.name}`} aria-pressed={existe === p.id || dupla === p.id} onClick={() => escolher(p.id)}
-                className={`btn justify-start ${existe === p.id || dupla === p.id ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>))}</div>
+                className={`btn pessoa ${existe === p.id || dupla === p.id ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>))}</div>
           </fieldset>
           <button className="btn btn-amarelo min-h-16 w-full text-xl" disabled={!pronto || texto.trim().length < 3}>{texto.trim().length < 3 ? 'Escreve a missão' : !pronto ? (tipo === 'dois' ? 'Escolhe duas pessoas' : 'Escolhe a pessoa') : 'Mandar em segredo'}</button>
         </>}

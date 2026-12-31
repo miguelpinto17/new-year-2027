@@ -42,7 +42,7 @@ export type PubLuz = Omit<LuzGame, 'visto' | 'resta'>
 export type PubPonte = PonteGame & { voted: string[] }
 /** Os votos só se sabem no fim. */
 export type PubDesafio = Desafio & { votaram: string[] }
-export type Pub = Omit<State, 'game' | 'used' | 'contas' | 'pontos' | 'contados' | 'lugares' | 'proxTabela' | 'proxDuelo' | 'duelados' | 'ultimoDuelo' | 'desafio' | 'fila' | 'proxDesafio' | 'lancados' | 'descanso' | 'caixa' | 'missoes' | 'acusacoes' | 'acusou' | 'agentes' | 'proxAgente' | 'previsoes' | 'previsoesDepois' | 'cena' | 'duelo'> & { /** por abrir */ previsoes: number; cena: Roda | Tabela | PubMissao | null; duelo: PubDuelo | null; /** quem já não pode receber mais missões */ cheios: string[]; /** há um agente secreto à solta */ agente: boolean; game: PubGame | null; online: string[]; desafio: PubDesafio | null; /** quem tem um desafio à espera */ fila: string[]; /** há desafios à espera e este é um bom momento */ chamavel: boolean }
+export type Pub = Omit<State, 'game' | 'used' | 'contas' | 'pontos' | 'contados' | 'lugares' | 'proxDuelo' | 'duelados' | 'ultimoDuelo' | 'desafio' | 'fila' | 'proxDesafio' | 'lancados' | 'descanso' | 'caixa' | 'missoes' | 'acusacoes' | 'acusou' | 'agentes' | 'proxAgente' | 'previsoes' | 'previsoesDepois' | 'cena' | 'duelo'> & { /** por abrir */ previsoes: number; cena: Roda | Tabela | PubMissao | null; duelo: PubDuelo | null; /** quem já não pode receber mais missões */ cheios: string[]; /** há um agente secreto à solta */ agente: boolean; game: PubGame | null; online: string[]; desafio: PubDesafio | null; /** quem tem um desafio à espera */ fila: string[]; /** há desafios à espera e este é um bom momento */ chamavel: boolean }
 
 /** Antes do fim, ou se a acusação falhou, não se diz qual é a missão nem quem mais está metido nela. */
 function missaoPublica({ original: _, ...c }: CenaMissao): PubMissao {
@@ -55,7 +55,7 @@ function missaoPublica({ original: _, ...c }: CenaMissao): PubMissao {
 
 /** O que pode aparecer na TV e em qualquer telemóvel: sem palavras nem impostores. */
 export function publicView(s: State, online: string[] = []): Pub {
-  const { used: _u, contas: _c, pontos: _po, contados: _co, lugares: _lu, proxTabela: _pt, proxDuelo: _p, duelados: _d, ultimoDuelo: _ud, descanso: _de, proxDesafio: _px, lancados: _la, previsoesDepois: _pd, acusacoes: _ac, acusou: _as, agentes: _ag, proxAgente: _pa, missoes, previsoes, cena, duelo, caixa, desafio, fila, game: g, ...rest } = s
+  const { used: _u, contas: _c, pontos: _po, contados: _co, lugares: _lu, proxDuelo: _p, duelados: _d, ultimoDuelo: _ud, descanso: _de, proxDesafio: _px, lancados: _la, previsoesDepois: _pd, acusacoes: _ac, acusou: _as, agentes: _ag, proxAgente: _pa, missoes, previsoes, cena, duelo, caixa, desafio, fila, game: g, ...rest } = s
   let game: PubGame | null
   if (!g) game = null
   else if (g.kind === 'torneio') game = g

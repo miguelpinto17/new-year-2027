@@ -63,9 +63,9 @@ export function PrevisoesTelemovel({ pub, g, priv, act }: { pub: Pub; g: PubPrev
   const [texto, setTexto] = useState('')
   const nome = nomeDe(pub)
   const pessoas = (rotulo: string, marcado: string | null, escolher: (id: string) => void) => (
-    <div className="grid grid-cols-2 gap-2">{pub.players.filter(p => p.id !== priv.id).map(p => (
+    <div className="pessoas">{pub.players.filter(p => p.id !== priv.id).map(p => (
       <button key={p.id} type="button" aria-label={`${rotulo} ${p.name}`} aria-pressed={marcado === p.id} onClick={() => { vibrar(30); escolher(p.id) }}
-        className={`btn min-h-14 justify-start ${marcado === p.id ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>))}</div>
+        className={`btn pessoa ${marcado === p.id ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>))}</div>
   )
   if (g.phase === 'escrever') {
     const cheia = priv.previsoes.length >= MAX_POR_AUTOR

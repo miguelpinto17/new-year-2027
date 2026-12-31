@@ -22,8 +22,8 @@ export function VestirBoneco({ eu, act }: { eu: Player; act: Act }) {
   const estado = useMemo(() => ({ id: eu.id, nome: eu.name, avatar: eu.avatar, aspeto }), [eu.id, eu.name, eu.avatar, aspeto])
   return (
     <div className="space-y-5">
-      <div className="sticky top-0 z-10 -mx-4 bg-ameixa px-4 pb-3">
-        <div className="relative h-[34dvh] min-h-44 overflow-hidden rounded-3xl bg-botao">
+      <div className="sticky top-0 z-10 -mx-4 px-4 pb-3">
+        <div className="relative h-[34dvh] min-h-44 overflow-hidden rounded-3xl bg-botao shadow-[0_10px_24px_#1a0024]">
           {sim ? <Cena3D perto estado={estado} desistir={desistir} className="absolute inset-0" criar={async o => new (await carregar()).Provador(o, estado)} />
             : <p className="grid h-full place-items-center p-6 text-center text-lg">Este telemóvel não mostra o boneco em 3D. Escolhe na mesma: ele aparece assim na TV.</p>}
           <button className="btn btn-amarelo absolute right-2 bottom-2" onClick={() => por(aspetoSorteado(Math.random))}>À sorte</button>

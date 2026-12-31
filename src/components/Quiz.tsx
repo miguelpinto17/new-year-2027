@@ -1,8 +1,9 @@
-import { quizCartas, goles } from '../engine/decks'
+import { quizCartas } from '../engine/decks'
 import { valorDe } from '../engine/reducer'
 import type { Pub, PubQuiz, Priv } from '../engine/views'
 import { vibrar } from '../lib/util'
 import { Qr, Temporizador, type Act } from './Comuns'
+import { bebem, degraus, FinalPodio, mandam } from './Final'
 import { juntar } from './Votos'
 
 export const CORES = ['#ffe600', '#00d9ff', '#ff9a1f', '#b6f500']
@@ -42,8 +43,7 @@ export function QuizTv({ pub, g, room }: { pub: Pub; g: PubQuiz; room: string })
     const ultimos = tabela.filter(x => x.v === pior)
     const empate = primeiros.length === tabela.length
     return (
-      <div className="space-y-[2.6vh]">
-        <h2 className="frase-m">{!tabela.length || empate ? 'Empate geral!' : `${juntar(primeiros.map(x => x.p.name))} ${primeiros.length > 1 ? 'ganham' : 'ganha'} o quiz!`}</h2>
+      <FinalPodio pub={pub} titulo={!tabela.length || empate ? 'Empate geral!' : `${juntar(primeiros.map(x => x.p.name))} ${primeiros.length > 1 ? 'ganham' : 'ganha'} o quiz!`} lugares={empate ? [] : degraus(tabela.map(x => ({ id: x.p.id, v: x.v })))} contas={empate ? [] : [mandam(juntar(primeiros.map(x => x.p.name)), 3, primeiros.length > 1, pub.seco), bebem(juntar(ultimos.map(x => x.p.name)), 3, ultimos.length > 1, pub.seco)]}>
         <ol className="painel tv-texto gap-x-[3vw] px-[1.8vw] py-[1.8vh] md:columns-2">
           {tabela.map(({ p, v, lugar }) => (
             <li key={p.id} className={`flex break-inside-avoid items-baseline gap-[0.7em] ${lugar === 1 ? 'text-amarelo' : ''}`}>
@@ -53,34 +53,31 @@ export function QuizTv({ pub, g, room }: { pub: Pub; g: PubQuiz; room: string })
             </li>
           ))}
         </ol>
-        {!empate && <p className="regra tv-texto max-w-[64ch]">{pub.seco
-          ? `${juntar(primeiros.map(x => x.p.name))} ${primeiros.length > 1 ? 'escolhem' : 'escolhe'} o desafio. ${juntar(ultimos.map(x => x.p.name))} ${ultimos.length > 1 ? 'cumprem-no' : 'cumpre-o'}.`
-          : `${juntar(primeiros.map(x => x.p.name))} ${primeiros.length > 1 ? 'distribuem' : 'distribui'} ${goles(3)}. ${juntar(ultimos.map(x => x.p.name))} ${ultimos.length > 1 ? 'bebem' : 'bebe'} ${goles(3)}.`}</p>}
-      </div>
+      </FinalPodio>
     )
   }
   const fim = g.phase === 'resposta'
   return (
-    <div className="space-y-[2.4vh]">
+    <div className="coluna space-y-[2.4vh]">
       <Cabeca g={g} d={c.d} />
       <p key={g.n} className="vira frase-m">{c.p}</p>
       {g.phase === 'ler'
         ? <p className="tv-texto">Preparem os dedos...</p>
-        : <ol className="grid w-full gap-[1.4vh] sm:grid-cols-2 sm:gap-x-[1.6vw]">
+        : <ol className="opcoes grid w-full gap-[1.4vh] sm:grid-cols-2 sm:gap-x-[1.6vw]">
             {c.o.map((o, n) => {
               const quem = pub.players.filter(p => g.answers[p.id]?.o === n)
               return (
                 <li key={o} className={`bloco tv-texto flex items-center gap-4 px-[1.4vw] py-[1.6vh] font-bold ${fim && n !== c.c ? 'opacity-60' : ''}`} style={{ background: CORES[n] }}>
                   <span className="font-letreiro text-[1.7em] leading-none">{n + 1}</span>
                   <span className="min-w-0 flex-1">{o}
-                    {fim && quem.length > 0 && <span className="line-clamp-2 block text-[0.68em] font-medium leading-tight">{juntar(quem.map(p => p.name))}</span>}</span>
+                    {fim && quem.length > 0 && <span className="quem-disse line-clamp-2 block text-[0.68em] font-medium leading-tight">{juntar(quem.map(p => p.name))}</span>}</span>
                   {fim && n === c.c && <span className="rounded-xl bg-ameixa px-[0.7em] py-[0.2em] text-claro">Certa</span>}
                 </li>
               )
             })}
           </ol>}
       {!fim && pub.timer && <Temporizador pub={pub} className="tv-texto w-full" />}
-      {g.phase === 'pergunta' && <p className="tv-texto"><strong className="text-amarelo">{g.answered.length} de {Math.max(g.answered.length, pub.online.filter(id => !pub.fora.includes(id)).length || pub.players.length)}</strong> já responderam</p>}
+      {g.phase === 'pergunta' && <p className="ja-responderam tv-texto"><strong className="text-amarelo">{g.answered.length} de {Math.max(g.answered.length, pub.online.filter(id => !pub.fora.includes(id)).length || pub.players.length)}</strong> já responderam</p>}
       {fim && tabela.length > 0 && (
         <ol className="painel tv-texto grid grid-cols-5 gap-[1vw] px-[1.4vw] py-[1.4vh]" aria-label="Os cinco primeiros">
           {tabela.slice(0, 5).map(({ p, v, lugar }) => (
@@ -116,13 +113,13 @@ export function QuizTelemovel({ pub, g, priv, act }: { pub: Pub; g: PubQuiz; pri
   if (g.phase === 'pergunta') {
     const minha = priv.vote
     return (
-      <div className="space-y-4">
+      <div className="ecra-cheio">
         <Temporizador pub={pub} />
-        <h2 className="text-xl font-semibold leading-snug">{c.p}</h2>
-        <div className="grid gap-3">
+        <h2 className="text-2xl">{c.p}</h2>
+        <div className="respostas">
           {c.o.map((o, n) => (
             <button key={o} aria-label={`Responder ${o}`} aria-pressed={minha === String(n)} disabled={minha !== null} onClick={() => { vibrar(30); act({ type: 'quiz.answer', playerId: priv.id, o: n }) }}
-              className={`flex min-h-16 items-center gap-3 rounded-2xl border-4 px-4 text-left text-xl font-bold text-ameixa ${minha === String(n) ? 'border-claro opacity-100!' : 'border-transparent'}`} style={{ background: CORES[n] }}>
+              className={`resposta ${minha === String(n) ? 'resposta-minha' : ''}`} style={{ background: CORES[n] }}>
               <span className="font-letreiro text-2xl">{n + 1}</span>{o}
             </button>
           ))}

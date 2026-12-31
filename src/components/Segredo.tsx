@@ -66,6 +66,13 @@ function VerPapel({ priv, act }: { priv: Priv; act: Act }) {
   )
 }
 
+/** Um toque por palavra: fica à espera da palavra seguinte e só volta a aceitar se a resposta da TV se tiver perdido. */
+function Acertaram({ n, act }: { n: number; act: Act }) {
+  const [tocou, setTocou] = useState(false)
+  useEffect(() => { if (!tocou) return; const id = setTimeout(() => setTocou(false), 1500); return () => clearTimeout(id) }, [tocou])
+  return <button className="btn btn-amarelo min-h-28 text-2xl" disabled={tocou} onClick={() => { setTocou(true); vibrar(40); act({ type: 'word.got', n }) }}>Acertaram</button>
+}
+
 /** Tudo o que só uma pessoa pode ver, no telemóvel dela ou num aparelho passado de mão em mão. */
 export function Segredo({ pub, priv, act, toques = () => {} }: { pub: Pub; priv: Priv; act: Act; toques?: (v: number) => void }) {
   const g = pub.game
@@ -95,7 +102,7 @@ export function Segredo({ pub, priv, act, toques = () => {} }: { pub: Pub; priv:
       <div className="flex min-h-[60dvh] flex-col gap-4">
         <Temporizador pub={pub} />
         <p className="grid flex-1 place-items-center rounded-3xl bg-ciano p-4 text-center text-4xl font-bold text-ameixa [overflow-wrap:anywhere]">{priv.current}</p>
-        <button className="btn btn-amarelo min-h-28 text-2xl" onClick={() => { vibrar(40); act({ type: 'word.got' }) }}>Acertaram</button>
+        <Acertaram key={g.left} n={g.left} act={act} />
       </div>
     )
     const aJogar = (g.phase === 'pronto' || g.phase === 'turno') && g.performer
@@ -122,7 +129,7 @@ export function Segredo({ pub, priv, act, toques = () => {} }: { pub: Pub; priv:
   if (pubGrupo(g)) return <GrupoTelemovel pub={pub} g={g} priv={priv} act={act} toques={toques} />
   if (g?.kind === 'cavalos') return <MinhaAposta pub={pub} g={g} id={priv.id} act={act} />
   const eu = pub.players.find(p => p.id === priv.id)
-  if (!g && eu) return <Espera eu={eu} lugar={priv.lugar ?? null} />
+  if (!g && eu) return <Espera eu={eu} />
   return (
     <div className="space-y-5">
       <h2 className="text-2xl font-semibold">Este jogo faz-se em voz alta</h2>

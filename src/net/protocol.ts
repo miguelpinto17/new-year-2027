@@ -12,7 +12,7 @@ export interface Reacao { id: number; emoji: string; nome: string }
  * Sobe sempre que muda o que a TV envia aos telemóveis ou a ordem das perguntas do Quem Me Conhece, que viajam pelo número. Uma TV aberta desde antes de uma publicação
  * fala outra língua: em vez de rebentar, o telemóvel diz qual dos dois tem de ser atualizado.
  */
-export const VERSAO = 8
+export const VERSAO = 9
 
 export type Papel = 'comando' | 'jogador'
 export type ParaTv =
@@ -46,7 +46,8 @@ export function lerAcao(x: unknown): Action | null {
   const a = x as Record<string, unknown>
   const ok = (() => {
     switch (a.type) {
-      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'word.got': case 'defend': case 'premios': case 'tabela': case 'duelo': case 'duelo.sair': case 'desafio.sair': case 'zerar': case 'ficha.acabar': case 'roda': case 'cena.sair': case 'previsoes': case 'desafio.chamar': return true
+      case 'next': case 'skip': case 'reveal': case 'pause': case 'vote': case 'groups.shuffle': case 'defend': case 'premios': case 'tabela': case 'duelo': case 'duelo.sair': case 'desafio.sair': case 'zerar': case 'ficha.acabar': case 'roda': case 'cena.sair': case 'previsoes': case 'desafio.chamar': return true
+      case 'word.got': return a.n === undefined || Number.isInteger(a.n)
       case 'ponte.escolher': return str(a.playerId) && (a.v === 0 || a.v === 1)
       case 'luz.apanhado': return str(a.playerId) && Number.isInteger(a.n) && Number.isInteger(a.v)
       case 'bomba.passar': return str(a.playerId) && str(a.para) && Number.isInteger(a.v)
@@ -61,7 +62,7 @@ export function lerAcao(x: unknown): Action | null {
       case 'musica': case 'efeitos': return a.v === 0 || a.v === 1 || a.v === 2
       case 'torneio.sair': return true
       case 'torneio.config': return Number.isInteger(a.alvo) && (a.tipo === 'rapidos' || a.tipo === 'todos')
-      case 'set': return ['seco', 'som', 'relogio', 'duelos', 'desafiar', 'rodas'].includes(a.key as string) && typeof a.value === 'boolean'
+      case 'set': return ['seco', 'som', 'relogio', 'simples', 'duelos', 'desafiar', 'rodas'].includes(a.key as string) && typeof a.value === 'boolean'
       case 'nivel': return ['leve', 'atrevido', 'semFiltro', 'tudo'].includes(a.value as string)
       case 'go': return a.screen === 'lobby' || a.screen === 'menu'
       case 'start': return (TODOS as unknown[]).includes(a.id)

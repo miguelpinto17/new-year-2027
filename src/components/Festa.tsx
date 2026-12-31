@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { aspetoDe } from '../engine/aspeto'
 import type { Player } from '../engine/types'
 import type { Pub } from '../engine/views'
+import type { EstadoCombate } from '../mini3d/combate'
 import type { EstadoFesta } from '../mini3d/festa'
 import { tocar } from '../lib/sound'
 import { Cena3D } from './Cena3D'
@@ -12,17 +13,26 @@ const gente = (ps: Player[]) => ps.map(p => ({ id: p.id, nome: p.name, avatar: p
 const COROA = 2
 
 /** Os bonecos em festa: um pódio com quem ganhou e, à volta, quem veio dançar. Sem 3D não mostra nada; o texto chega. */
-export function Festa3D({ pub, lugares, resto = false, coroa = false, triste, modo = 'podio', className }: { pub: Pub; lugares: string[][]; /** toda a gente a dançar à volta */ resto?: boolean; coroa?: boolean; triste?: string | null; modo?: EstadoFesta['modo']; className: string }) {
+export function Festa3D({ pub, lugares, resto = false, coroa = false, triste, modo = 'podio', tapa, className }: { pub: Pub; lugares: string[][]; /** toda a gente a dançar à volta */ resto?: boolean; coroa?: boolean; triste?: string | null; modo?: EstadoFesta['modo']; /** parte de baixo do ecrã ocupada por texto */ tapa?: number; className: string }) {
   const { sim, desistir } = usar3D()
   // só muda quando muda quem lá está; o resto do estado da TV não pode recomeçar a festa
   const chave = JSON.stringify([lugares, triste, resto ? pub.players.map(p => p.id) : []])
   const estado = useMemo<EstadoFesta>(() => {
     const em = lugares.flat(), ids = resto ? [...em, ...pub.players.map(p => p.id).filter(id => !em.includes(id))] : [...em, ...(triste ? [triste] : [])]
     const ps = ids.flatMap(id => pub.players.find(p => p.id === id) ?? [])
-    return { modo, lugares, triste: triste ?? null, gente: gente(ps).map(g => (coroa && lugares[0]?.includes(g.id) ? { ...g, aspeto: { ...g.aspeto, topo: COROA } } : g)) }
-  }, [chave, modo, coroa])
+    return { modo, lugares, tapa, triste: triste ?? null, gente: gente(ps).map(g => (coroa && lugares[0]?.includes(g.id) ? { ...g, aspeto: { ...g.aspeto, topo: COROA } } : g)) }
+  }, [chave, modo, coroa, tapa])
   if (!sim) return null
   return <Cena3D key={chave} perto={false} estado={estado} desistir={desistir} className={className} criar={async o => new (await import('../mini3d/festa')).Festa(o, estado)} />
+}
+
+/** Os dois de um duelo frente a frente, com o público atrás de quem apoia. */
+export function Combate3D({ pub, quem, votos, className }: { pub: Pub; quem: string[]; votos: Record<string, string>; className: string }) {
+  const { sim, desistir } = usar3D()
+  const chave = JSON.stringify([quem, pub.players.map(p => p.id)]), v = JSON.stringify(votos)
+  const estado = useMemo<EstadoCombate>(() => ({ lutam: gente(quem.flatMap(id => pub.players.find(p => p.id === id) ?? [])), povo: gente(pub.players.filter(p => !quem.includes(p.id))), votos }), [chave, v])
+  if (!sim) return null
+  return <Cena3D key={chave} perto={false} estado={estado} desistir={desistir} className={className} criar={async o => new (await import('../mini3d/combate')).Combate(o, estado)} />
 }
 
 const VISTOS = 'nye27-entraram'

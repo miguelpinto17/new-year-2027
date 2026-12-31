@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DESAFIOS_QUE_CONTAM, MOSTRA_S, TABELA_MS, linhas, pontuar, porLugar } from './pontos'
+import { DESAFIOS_QUE_CONTAM, linhas, pontuar, porLugar } from './pontos'
 import { premiosDaNoite } from './premios'
 import { initial, reduce } from './reducer'
 import type { Action, Duelo, Game, State } from './types'
@@ -89,25 +89,18 @@ describe('classificação geral', () => {
     m.por({ pontos: {}, game: jogo({ [b]: [c], [c]: [d], [d]: [c], [e]: [c], [a]: [b] }) }); m.go({ type: 'next' })
     expect(m.s.pontos[a]).toBe(10)
   })
-  it('aparece de 20 em 20 minutos, só numa pausa, e sai sozinha', () => {
-    const m = mesa(4), [a, b, c, d] = m.ids, p = { [a]: 4, [b]: 3, [c]: 2, [d]: 1 }
-    m.quiz(p)
-    m.go({ type: 'go', screen: 'menu' }); expect(m.s.cena).toBeNull()
-    m.passa(TABELA_MS)
-    m.por({ screen: 'game', game: { kind: 'quiz', phase: 'pronto', ordem: [0], n: 0, answers: {}, pontos: {}, ganhos: {} } })
-    m.go({ type: 'next' }); expect(m.s.cena).toBeNull()
-    m.quiz({ [a]: 1, [b]: 9, [c]: 2, [d]: 3 }); expect(m.s.cena).toBeNull()
-    m.go({ type: 'next' })
-    const t = m.s.cena
-    expect(t?.kind).toBe('tabela')
-    expect(t?.kind === 'tabela' && t.linhas[0]).toEqual({ id: b, pontos: 17, lugar: 1, antes: null })
-    m.passa(MOSTRA_S * 1000); m.go({ type: 'timeout' })
-    expect(m.s.cena).toBeNull(); expect(m.s.timer).toBeNull(); expect(m.s.game?.kind).toBe('quiz')
-    m.go({ type: 'go', screen: 'menu' }); expect(m.s.cena).toBeNull()
-  })
-  it('depois da meia-noite só aparece a pedido, e o vencedor é o último prémio', () => {
+  it('nunca aparece sozinha: só a pedido', () => {
     const m = mesa(4), [a, b, c, d] = m.ids
-    m.quiz({ [a]: 4, [b]: 3, [c]: 2, [d]: 1 }); m.passa(TABELA_MS); m.meiaNoite()
+    m.quiz({ [a]: 4, [b]: 3, [c]: 2, [d]: 1 }); m.passa(90 * 60_000)
+    m.go({ type: 'next' }); expect(m.s.cena).toBeNull()
+    m.go({ type: 'go', screen: 'menu' }); expect(m.s.cena).toBeNull()
+    m.go({ type: 'tabela' })
+    expect(m.s.cena?.kind === 'tabela' && m.s.cena.linhas[0]).toEqual({ id: a, pontos: 10, lugar: 1, antes: null })
+    m.go({ type: 'next' }); expect(m.s.cena).toBeNull()
+  })
+  it('o vencedor é o último prémio', () => {
+    const m = mesa(4), [a, b, c, d] = m.ids
+    m.quiz({ [a]: 4, [b]: 3, [c]: 2, [d]: 1 }); m.meiaNoite()
     m.go({ type: 'go', screen: 'menu' }); expect(m.s.cena).toBeNull()
     const v = premiosDaNoite(m.s).at(-1)!
     expect(v).toEqual({ nome: 'Vencedor da Noite', quem: [a], porque: '10 pontos na classificação geral. Logo a seguir: Pessoa 1 (7) e Pessoa 2 (4)', podio: [[a], [b], [c]] })

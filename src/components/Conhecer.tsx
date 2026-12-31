@@ -6,6 +6,7 @@ import type { Priv, Pub, PubConhecer } from '../engine/views'
 import { vibrar } from '../lib/util'
 import { Qr, Temporizador, type Act } from './Comuns'
 import { CORES } from './Quiz'
+import { bebem, degraus, FinalPodio, mandam } from './Final'
 import { juntar } from './Votos'
 
 const pontos = (n: number) => (n < 0 ? `−${-n}` : String(n))
@@ -59,14 +60,9 @@ export function ConhecerTv({ pub, g, room }: { pub: Pub; g: PubConhecer; room: s
     const primeiros = tabela.filter(x => x.v === max)
     const ultimos = tabela.filter(x => x.v === tabela.at(-1)!.v)
     const empate = primeiros.length === tabela.length
-    const n1 = juntar(primeiros.map(x => x.p.name)), n2 = juntar(ultimos.map(x => x.p.name))
+    const n1 = juntar(primeiros.map(x => x.p.name))
     return (
-      <div className="space-y-[2.2vh]">
-        <h2 className="frase-m max-w-none!">{empate ? 'Empate geral!' : `${n1} ${primeiros.length > 1 ? 'são' : 'é'} quem melhor conhece este grupo!`}</h2>
-        <Tabela linhas={tabela} />
-        {!empate && <p className="regra tv-texto max-w-[64ch]">{pub.seco ? `${n1} ${primeiros.length > 1 ? 'escolhem' : 'escolhe'} o desafio. ${n2} ${ultimos.length > 1 ? 'cumprem-no' : 'cumpre-o'}.`
-          : `${n1} ${primeiros.length > 1 ? 'distribuem' : 'distribui'} ${goles(3)}. ${n2} ${ultimos.length > 1 ? 'bebem' : 'bebe'} ${goles(3)}.`}</p>}
-      </div>
+      <FinalPodio pub={pub} titulo={empate ? 'Empate geral!' : `${n1} ${primeiros.length > 1 ? 'são' : 'é'} quem melhor conhece este grupo!`} lugares={empate ? [] : degraus(tabela.map(x => ({ id: x.p.id, v: x.v })))} contas={empate ? [] : [mandam(n1, 3, primeiros.length > 1, pub.seco), bebem(juntar(ultimos.map(x => x.p.name)), 3, ultimos.length > 1, pub.seco)]}><Tabela linhas={tabela} /></FinalPodio>
     )
   }
   const alvo = pessoa(pub, g.ordem[g.at])
@@ -94,28 +90,28 @@ export function ConhecerTv({ pub, g, room }: { pub: Pub; g: PubConhecer; room: s
   }
   const fim = g.phase === 'resposta'
   return (
-    <div className="space-y-[2.2vh]">
+    <div className="coluna space-y-[2.2vh]">
       <p className="tv-texto flex flex-wrap items-center gap-x-[1.2em] gap-y-1 font-semibold">
         <span className="rounded-xl bg-ameixa px-[0.7em] py-[0.15em] text-amarelo">{alvo.avatar} {alvo.name}</span>
         <span>Pergunta {g.n + 1} de {g.total}</span>
       </p>
       <p key={g.n} className="vira frase-m">{dita(alvo.name, g.q)}</p>
       {g.phase === 'ler' ? <p className="tv-texto">Pensem no que {alvo.name} respondeu...</p>
-        : <ol className="grid w-full gap-[1.4vh] sm:grid-cols-2 sm:gap-x-[1.6vw]">
+        : <ol className="opcoes grid w-full gap-[1.4vh] sm:grid-cols-2 sm:gap-x-[1.6vw]">
             {g.opcoes.map((o, n) => {
               const quem = Object.keys(g.answers).filter(id => g.answers[id].o === n)
               return (
                 <li key={o} className={`bloco tv-texto flex items-center gap-4 px-[1.4vw] py-[1.4vh] font-bold ${fim && n !== g.certa ? 'opacity-60' : ''}`} style={{ background: CORES[n] }}>
                   <span className="font-letreiro text-[1.7em] leading-none">{n + 1}</span>
                   <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{o}
-                    {fim && quem.length > 0 && <span className="line-clamp-2 block text-[0.68em] font-medium leading-tight">{nomes(pub, quem)}</span>}</span>
+                    {fim && quem.length > 0 && <span className="quem-disse line-clamp-2 block text-[0.68em] font-medium leading-tight">{nomes(pub, quem)}</span>}</span>
                   {fim && n === g.certa && <span className="rounded-xl bg-ameixa px-[0.7em] py-[0.2em] text-claro">Certa</span>}
                 </li>
               )
             })}
           </ol>}
       {!fim && <Temporizador pub={pub} className="tv-texto w-full" />}
-      {g.phase === 'pergunta' && <p className="tv-texto"><strong className="text-amarelo">{g.answered.length} de {Math.max(g.answered.length, pub.online.filter(id => id !== alvo.id && !pub.fora.includes(id)).length || pub.players.length - 1)}</strong> já responderam</p>}
+      {g.phase === 'pergunta' && <p className="ja-responderam tv-texto"><strong className="text-amarelo">{g.answered.length} de {Math.max(g.answered.length, pub.online.filter(id => id !== alvo.id && !pub.fora.includes(id)).length || pub.players.length - 1)}</strong> já responderam</p>}
       {fim && (
         <ol className="painel tv-texto grid grid-cols-5 gap-[1vw] px-[1.4vw] py-[1.2vh]" aria-label={"Os cinco primeiros desta ronda"}>
           {daRonda(pub, g).slice(0, 5).map(({ p, v, lugar }) => (
@@ -218,15 +214,15 @@ export function ConhecerTelemovel({ pub, g, priv, act }: { pub: Pub; g: PubConhe
     </div>
   )
   if (g.phase === 'pergunta') return (
-    <div className="space-y-4">
+    <div className="ecra-cheio">
       <Temporizador pub={pub} />
-      <h2 className="text-xl font-semibold leading-snug">{dita(alvo.name, g.q)}</h2>
-      <div className="grid gap-3">
+      <h2 className="text-2xl">{dita(alvo.name, g.q)}</h2>
+      <div className="respostas">
         {g.opcoes.map((o, n) => {
           const minha = priv.vote === String(n)
           return (
             <button key={o} aria-label={`Responder ${o}`} aria-pressed={minha} disabled={priv.vote !== null} onClick={() => { vibrar(30); act({ type: 'quiz.answer', playerId: priv.id, o: n }) }}
-              className={`flex min-h-16 items-center gap-3 rounded-2xl border-4 px-4 text-left text-xl font-bold text-ameixa ${minha ? 'border-claro opacity-100!' : 'border-transparent'}`} style={{ background: CORES[n] }}>
+              className={`resposta ${minha ? 'resposta-minha' : ''}`} style={{ background: CORES[n] }}>
               <span className="font-letreiro text-2xl">{n + 1}</span><span className="min-w-0 [overflow-wrap:anywhere]">{o}</span>
             </button>
           )

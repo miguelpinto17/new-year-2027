@@ -34,12 +34,10 @@ export function Temporizador({ pub, className = '' }: { pub: Pub; className?: st
   const parado = pub.timer.endsAt === null
   return (
     <div className={className} role="timer" aria-label={`${s} segundos`}>
-      <div className="flex items-center gap-4 rounded-[0.9em] bg-ameixa px-[0.5em] py-[0.25em]">
-        <span className={`font-letreiro tabular-nums ${s <= 5 && !parado ? 'text-rubi' : 'text-amarelo'}`} style={{ fontSize: '2.4em', lineHeight: 1, minWidth: '1.4em' }}>{s}</span>
-        <div className="h-3 flex-1 overflow-hidden rounded-full bg-botao">
-          <div className={`h-full rounded-full ${s <= 5 ? 'bg-rubi' : 'bg-amarelo'}`} style={{ width: `${(100 * left) / pub.timer.total}%`, transition: 'width .2s linear' }} />
-        </div>
-        {parado && <span className="font-semibold text-amarelo">Em pausa</span>}
+      <div className={`tempo ${parado ? 'tempo-parado' : s <= 5 ? 'tempo-fim' : ''}`}>
+        <span key={!parado && s <= 5 ? s : 'n'} className="tempo-n">{s}</span>
+        <div className="tempo-barra"><i style={{ width: `${(100 * left) / pub.timer.total}%` }} /></div>
+        {parado && <span className="tempo-pausa">Em pausa</span>}
       </div>
     </div>
   )
@@ -133,6 +131,7 @@ export function Opcoes({ pub, act }: { pub: Pub; act: Act }) {
     <div className="flex flex-wrap gap-x-7 gap-y-1">
       <Interruptor on={pub.seco} set={value => act({ type: 'set', key: 'seco', value })}>Sem álcool</Interruptor>
       <Interruptor on={pub.som} set={value => act({ type: 'set', key: 'som', value })}>Som</Interruptor>
+      <Interruptor on={pub.simples} set={value => act({ type: 'set', key: 'simples', value })}>Modo simples (sem 3D)</Interruptor>
       <Interruptor on={pub.relogio} set={value => act({ type: 'set', key: 'relogio', value })}>Mostrar relógio</Interruptor>
       <Interruptor on={pub.duelos} set={value => act({ type: 'set', key: 'duelos', value })}>Duelos surpresa</Interruptor>
       <Interruptor on={pub.desafiar} set={value => act({ type: 'set', key: 'desafiar', value })}>Desafios e missões</Interruptor>

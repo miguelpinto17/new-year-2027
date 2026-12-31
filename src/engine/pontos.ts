@@ -1,15 +1,9 @@
 import { apanhados } from './premios'
 import { pontosJustos } from './conhecer'
-import { podeInterromper } from './desafio'
-import { intervalo } from './duelo'
 import { alvosDe } from './missao'
 import type { Ctx } from './reducer'
 import type { Action, LinhaTabela, State, Tabela } from './types'
 
-/** De quanto em quanto tempo a classificação aparece sozinha na TV. */
-export const TABELA_MS = 20 * 60_000
-/** Quanto tempo lá fica, se ninguém carregar em nada. */
-export const MOSTRA_S = 20
 /** Ganhar um duelo, um desafio ou uma missão vale pouco, e só contam os primeiros de cada pessoa, ganhos ou perdidos. */
 export const POR_DESAFIO = 3
 export const DESAFIOS_QUE_CONTAM = 5
@@ -74,8 +68,7 @@ export function pontuar(antes: State, s: State, ctx: Ctx): State {
   if (!novos.length && contados === s.contados) return s
   const pontos = { ...s.pontos }
   for (const [id, n] of novos) pontos[id] = (pontos[id] ?? 0) + n
-  // os 20 minutos contam a partir dos primeiros pontos da noite
-  return { ...s, pontos, contados, proxTabela: s.proxTabela || ctx.now + TABELA_MS }
+  return { ...s, pontos, contados }
 }
 
 export function linhas(s: State): LinhaTabela[] {
@@ -84,29 +77,17 @@ export function linhas(s: State): LinhaTabela[] {
     .sort((a, b) => b.pontos - a.pontos)
 }
 
-export function mostrarTabela(s: State, ctx: Ctx, sozinha = false): State {
+export function mostrarTabela(s: State, ctx: Ctx): State {
   const lista = linhas(s)
   if (!lista.some(x => x.pontos)) return { ...s, aviso: 'Ainda ninguém tem pontos. Joguem primeiro com os telemóveis.' }
   const cena: Tabela = { kind: 'tabela', id: Math.floor(ctx.rand() * 1e9), fase: 'mostra', linhas: lista }
-  const ms = MOSTRA_S * 1000
   return {
-    ...s, vote: null, cena, lugares: Object.fromEntries(lista.map(x => [x.id, x.lugar])), proxTabela: ctx.now + TABELA_MS,
-    timer: sozinha ? { total: ms, endsAt: ctx.now + ms, left: ms } : null,
+    ...s, vote: null, cena, lugares: Object.fromEntries(lista.map(x => [x.id, x.lugar])), timer: null,
   }
 }
 
-/** Só entre jogos ou entre cartas. Depois da meia-noite já não aparece sozinha, para não estragar a entrega do prémio. */
-export function chamarTabela(antes: State, s: State, a: Action, ctx: Ctx): State {
-  if (s.game?.kind === 'torneio' || !s.proxTabela || ctx.now < s.proxTabela || (ctx.falta ?? 1) <= 0 || (a.type !== 'next' && a.type !== 'go')) return s
-  const h = antes.game
-  const acabou = a.type === 'next' && !!h && 'phase' in h && h.phase === 'fim' && h.kind !== 'previsoes'
-  if (antes.cena || antes.duelo || antes.desafio || !podeInterromper(s, ctx) || !(acabou || intervalo(antes, s))) return s
-  return mostrarTabela(s, ctx, true)
-}
-
-export function passoTabela(s: State, a: Action, ctx: Ctx): State | null {
+export function passoTabela(s: State, a: Action): State | null {
   const fechar = { ...s, timer: null, cena: null }
-  if (a.type === 'next') return fechar
-  if (a.type === 'timeout') return s.timer?.endsAt && ctx.now >= s.timer.endsAt ? fechar : s
+  if (a.type === 'next' || a.type === 'timeout') return fechar
   return null
 }

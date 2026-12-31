@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { REACOES, type Reacao } from '../net/protocol'
+import { useVoltar } from '../lib/app'
 import { vibrar } from '../lib/util'
 
 const DURA = 3600
@@ -27,15 +28,28 @@ export function ReacoesTv() {
   )
 }
 
-/** No telemóvel: um toque e aparece na TV. */
+/** No topo do telemóvel: abre as reações, que ficam abertas para se mandar várias e fecham com um toque fora. */
 export function Reagir({ reagir }: { reagir: (e: number) => void }) {
-  const ultima = useRef(0)
+  const [aberto, setAberto] = useState(false)
+  const ultima = useRef(0), caixa = useRef<HTMLDivElement>(null)
+  useVoltar(aberto, () => setAberto(false))
+  useEffect(() => {
+    if (!aberto) return
+    const fora = (e: PointerEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false) }
+    addEventListener('pointerdown', fora)
+    return () => removeEventListener('pointerdown', fora)
+  }, [aberto])
   return (
-    <div role="group" aria-label="Reagir na TV" className="barra grid shrink-0 grid-cols-6 gap-2 border-t-4 border-rosa bg-ameixa px-4 pt-3 pb-[max(0.8rem,env(safe-area-inset-bottom))]">
-      {REACOES.map((e, i) => (
-        <button key={e} aria-label={`Reagir com ${e}`} className="min-h-14 rounded-2xl bg-botao text-3xl transition-transform active:scale-90"
-          onClick={() => { if (Date.now() - ultima.current < 500) return; ultima.current = Date.now(); vibrar(15); reagir(i) }}>{e}</button>
-      ))}
+    <div ref={caixa}>
+      <button className="app-emoji grid size-11 shrink-0 place-items-center rounded-xl bg-ameixa text-2xl leading-none" aria-label="Reagir na TV" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>😂</button>
+      {aberto && (
+        <div role="group" aria-label="Reações" className="app-base app-reacoes">
+          {REACOES.map((e, i) => (
+            <button key={e} aria-label={`Reagir com ${e}`} className="app-reacao"
+              onClick={() => { if (Date.now() - ultima.current < 500) return; ultima.current = Date.now(); vibrar(15); reagir(i) }}>{e}</button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

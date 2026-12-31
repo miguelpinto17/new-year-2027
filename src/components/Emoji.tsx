@@ -6,7 +6,6 @@ import { AVATARES } from '../engine/avatares'
 import type { Player } from '../engine/types'
 import type { Pub } from '../engine/views'
 import type { Act } from './Comuns'
-import { emPontos } from './Tabela'
 import { VestirBoneco } from './VestirBoneco'
 
 interface Pedir { comandar: (p: string) => void; erro: string | null }
@@ -23,7 +22,7 @@ export function FormPasse({ comandar, erro }: Pedir) {
 }
 
 /** O emoji de cada pessoa, no topo do telemóvel. Tocar abre a escolha do boneco e do emoji; os emojis que já têm dono ficam bloqueados. */
-export function MeuEmoji({ chama, pontos, pub, eu, act, pedir }: { /** muda quando o jogo passa a precisar da pessoa */ chama: string; pontos: number; pub: Pub; eu: Player; act: Act; pedir: Pedir | null }) {
+export function MeuEmoji({ chama, pub, eu, act, pedir }: { /** muda quando o jogo passa a precisar da pessoa */ chama: string; pub: Pub; eu: Player; act: Act; pedir: Pedir | null }) {
   const [aberto, setAberto] = useState(false)
   const [aba, setAba] = useState<'boneco' | 'emoji'>('boneco')
   // quem está a vestir o boneco não pode perder um duelo ou uma ronda
@@ -33,14 +32,14 @@ export function MeuEmoji({ chama, pontos, pub, eu, act, pedir }: { /** muda quan
   return (
     <>
       <button className="flex min-h-11 min-w-0 items-center gap-2 font-bold" aria-label={`${eu.name}, mudar o boneco ou o emoji`} onClick={() => setAberto(true)}>
-        <span className="flex shrink-0 items-center gap-1 rounded-xl bg-ameixa px-2 py-1 text-2xl">{eu.avatar}<span aria-hidden="true" className="text-sm text-amarelo">▾</span></span>
-        <span className="min-w-0 text-left leading-tight"><span className="block truncate">{eu.name}</span><span className="block text-sm font-semibold text-amarelo">{pontos > 0 ? emPontos(pontos) : 'Mudar boneco'}</span></span>
+        <span className="flex shrink-0 items-center gap-1 app-emoji rounded-xl bg-ameixa px-2 py-1 text-2xl">{eu.avatar}<span aria-hidden="true" className="text-sm text-amarelo">▾</span></span>
+        <span className="min-w-0 text-left leading-tight"><span className="block truncate">{eu.name}</span><span className="block truncate text-[0.8rem] font-semibold text-amarelo">Mudar</span></span>
       </button>
       {aberto && (
-        <div className="fixed inset-0 z-30 overflow-y-auto bg-ameixa" role="dialog" aria-modal="true" aria-label="O teu boneco">
+        <div className="fixed inset-0 z-30 overflow-y-auto folha-tel" role="dialog" aria-modal="true" aria-label="O teu boneco">
           <div className="mx-auto max-w-xl space-y-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
             <div className="flex items-center justify-between gap-3"><h2 className="font-letreiro text-2xl leading-tight text-amarelo">O teu boneco</h2><button className="btn" onClick={() => setAberto(false)}>Fechar</button></div>
-            <div className="grid grid-cols-2 gap-2">{([['boneco', 'Boneco'], ['emoji', 'Emoji']] as const).map(([id, nome]) => <button key={id} aria-pressed={aba === id} className={`btn ${aba === id ? 'btn-amarelo' : ''}`} onClick={() => setAba(id)}>{nome}</button>)}</div>
+            <div className="comuta">{([['boneco', 'Boneco'], ['emoji', 'Emoji']] as const).map(([id, nome]) => <button key={id} aria-pressed={aba === id} onClick={() => setAba(id)}>{nome}</button>)}</div>
             {aba === 'boneco' ? <VestirBoneco eu={eu} act={act} /> : <>
             <p className="text-base text-suave">Vai estampado na camisola do teu boneco. Os que estão esbatidos já têm dono.</p>
             <div className="grid grid-cols-5 gap-2">{AVATARES.map(x => (

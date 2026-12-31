@@ -203,3 +203,7 @@ export function sairGrupo(s: State, g: JogoGrupo, id: string): State {
   const acabou = g.phase !== 'pronto' && g.phase !== 'fim' && vivos.length <= 1
   return { ...s, ...(acabou ? { timer: null } : {}), game: { ...g, ids, vivos, caidos, ...(acabou ? { phase: 'fim' as const } : {}) } }
 }
+
+/** Quem já saiu, ou chegou a meio, só está a ver: pode reagir enquanto os outros jogam. Na ponte, quem caiu vota mas também reage. */
+export const soAssiste = (g: { kind: string; phase?: string; ids?: string[]; vivos?: string[] } | null | undefined, id: string) =>
+  eGrupo(g as { kind: string }) && g!.phase !== 'pronto' && g!.phase !== 'fim' && !((g!.vivos ?? g!.ids)?.includes(id) ?? true)

@@ -186,6 +186,8 @@ describe('jogo das palavras', () => {
       expect(new Set(ditas).size).toBe(total)
       expect(ditas).toHaveLength(total)
       expect(g().groups.reduce((a, x) => a + x.round, 0)).toBe(total)
+      for (const x of g().groups) if (!x.vezes) expect(x.round).toBe(0)
+      expect(g().groups.some(x => x.vezes)).toBe(true)
       if (ronda < 2) m.go({ type: 'next' })
     }
     expect(g().phase).toBe('fim')
@@ -206,6 +208,46 @@ describe('jogo das palavras', () => {
     m.go({ type: 'next' })
     expect(g().at).toBe(1)
     expect(performer(m.s, g())).toBeTruthy()
+  })
+  it('dois toques seguidos não dão por certa a palavra seguinte', () => {
+    const m = mesa(4), g = () => m.s.game as WordsGame
+    m.go({ type: 'start', id: 'palavras' })
+    m.s.players.forEach((p, i) => m.go({ type: 'words.submit', playerId: p.id, words: [`a${i}`, `b${i}`] }))
+    m.go({ type: 'next' }); m.go({ type: 'next' }); m.go({ type: 'next' })
+    const segunda = g().queue[1]
+    m.go({ type: 'word.got', n: 8 }); m.go({ type: 'word.got', n: 8 })
+    expect(g().got).toHaveLength(1); expect(g().queue[0]).toBe(segunda)
+    m.go({ type: 'word.got', n: 7 })
+    expect(g().got).toHaveLength(2)
+  })
+  it('com gente a sair e a voltar, as rondas têm sempre todas as palavras e só joga quem tem com quem', () => {
+    for (let seed = 0; seed < 400; seed++) {
+      const m = mesa(5 + (seed % 11), seed), r = rng(seed + 9999), g = () => m.s.game as WordsGame
+      const cá = (i: number) => g().groups[i].ids.filter(id => !m.s.fora.includes(id)).length
+      m.go({ type: 'start', id: 'palavras' }); m.go({ type: 'words.config', porPessoa: 2, tamanho: 2 + (seed % 3) })
+      m.s.players.forEach((p, i) => m.go({ type: 'words.submit', playerId: p.id, words: [`a${i}`, `b${i}`] }))
+      m.go({ type: 'next' }); m.go({ type: 'next' })
+      const total = m.s.players.length * 2
+      let ditas: string[] = [], presa: string | null = null, rondas = 0
+      for (let k = 0; k < 2000 && g().phase !== 'fim'; k++) {
+        if (r() < 0.1) m.go({ type: 'player.fora', playerId: m.s.players[Math.floor(r() * m.s.players.length)].id, fora: true })
+        if (r() < 0.1 && m.s.fora.length) m.go({ type: 'player.fora', playerId: m.s.fora[0], fora: false })
+        if (g().phase === 'turno') {
+          if (r() < 0.6) { ditas.push(g().queue[0]); m.go({ type: 'word.got', n: g().queue.length }) }
+          else { presa = g().queue[0]; m.espera(61000); m.go({ type: 'timeout' }); expect(g().phase).toBe('fimTurno') }
+        } else {
+          if (g().phase === 'pronto') {
+            if (g().groups.some((_, i) => cá(i) > 1)) { expect(cá(g().at)).toBeGreaterThan(1); expect(m.s.fora).not.toContain(performer(m.s, g())!.id) }
+            if (presa) expect(g().queue[0]).toBe(presa)
+            presa = null
+          }
+          if (g().phase === 'fimRonda') { expect(new Set(ditas).size).toBe(total); expect(ditas).toHaveLength(total); ditas = []; rondas++ }
+          m.go({ type: 'next' })
+        }
+      }
+      expect(g()).toMatchObject({ phase: 'fim', round: 2 }); expect(rondas).toBe(2)
+      expect(new Set(ditas).size).toBe(total); expect(ditas).toHaveLength(total)
+    }
   })
   it('mudar o número de palavras reabre a escrita', () => {
     const m = mesa(4)

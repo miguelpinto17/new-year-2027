@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CAI_MS, CAIR_S, caiChao, CEDO, LADRILHOS, LASER_S, quantosSaem, saltoLaser, SIMBOLOS } from '../engine/arena'
 import type { Priv, Pub, PubArena, PubBomba, PubCadeiras } from '../engine/views'
 import type { ChaoGame, LaserGame } from '../engine/types'
-import { goles } from '../engine/decks'
 import { jogos } from '../lib/jogos'
 import { tocar } from '../lib/sound'
 import { festa, vibrar } from '../lib/util'
@@ -11,7 +10,8 @@ import { voltaLaser } from '../lib/laser'
 import type { OpcoesPalco } from '../mini3d/palco'
 import { Cena3D } from './Cena3D'
 import { Temporizador, type Act } from './Comuns'
-import { BOTAO, Cabeca, Caras, Contar, fimDe, genteDe, manda, Moldura, nomeDe, useContador, usePassou } from './GrupoJogo'
+import { BOTAO, Cabeca, Caras, Contar, fimDe, genteDe, Moldura, nomeDe, useContador, usePassou } from './GrupoJogo'
+import { bebem, Final, mandam } from './Final'
 import { usar3D } from './Vista3D'
 import { juntar } from './Votos'
 
@@ -39,11 +39,9 @@ function Cena({ pub, g, mais, criar }: { pub: Pub; g: PubArena; mais: object; cr
 const primeiros = (g: PubArena) => { const min = Math.min(...g.caidos.map(x => x.n)); return g.caidos.filter(x => x.n === min).map(x => x.id) }
 function Fim({ pub, g }: { pub: Pub; g: PubArena }) {
   const nome = nomeDe(pub), p = primeiros(g), varios = g.vivos.length > 1
-  if (!g.caidos.length) return <p className="regra tv-texto">Ninguém caiu. Estão todos de parabéns.</p>
-  return <>
-    <p className="regra tv-texto">{juntar(g.vivos.map(nome))} {manda(3, varios, pub.seco)}.</p>
-    <p className="tv-texto max-w-[60ch] rounded-2xl bg-ameixa/85 px-[0.9em] py-[0.4em]">{p.length > 4 ? `Saíram ${p.length} pessoas logo de início` : `${p.length > 1 ? 'Os primeiros a sair foram' : 'O primeiro a sair foi'} ${juntar(p.map(nome))}`}: {pub.seco ? 'desafio' : goles(2)}. {g.caidos.length > p.length && (pub.seco ? 'Os outros safaram-se.' : 'Os outros bebem 1 gole.')}</p>
-  </>
+  if (!g.caidos.length) return <Final contas={[{ faz: 'Ninguém caiu', quem: 'Estão todos de parabéns' }]} />
+  const resto = g.caidos.filter(x => !p.includes(x.id)).map(x => x.id)
+  return <Final contas={[mandam(juntar(g.vivos.map(nome)), 3, varios, pub.seco), bebem(`${p.length > 4 ? `As ${p.length} pessoas que saíram logo de início` : juntar(p.map(nome))}`, 2, p.length > 1, pub.seco), ...(resto.length && !pub.seco ? [bebem(resto.length > 4 ? 'Os outros que caíram' : juntar(resto.map(nome)), 1, resto.length > 1, false)] : [])]} />
 }
 const ganhou = (pub: Pub, g: PubArena) => `${g.vivos.length > 1 ? 'Ganham' : 'Ganha'} ${g.vivos.length > 5 ? `${g.vivos.length} pessoas` : juntar(g.vivos.map(nomeDe(pub)))}!`
 const Restam = ({ g }: { g: PubArena }) => <p className="tv-texto rounded-2xl bg-ameixa/85 px-[0.9em] py-[0.3em]">Ainda em jogo: <strong className="text-amarelo">{g.vivos.length}</strong></p>

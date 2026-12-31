@@ -29,6 +29,7 @@ function cidade() {
 
 /** Ponte de vidro por cima do escuro, com calhas de néon. As pessoas avançam na direção da câmara. */
 export class Ponte3D extends Palco<EstadoPonte> {
+  protected sobeNoFim = 0.02
   private gente = new Map<string, { b: Boneco; de: THREE.Vector3; em: THREE.Vector3; lugar: number; caiu: number; v: number }>()
   private vidros: { m: THREE.Mesh; aro: THREE.MeshStandardMaterial; racha: THREE.MeshBasicMaterial }[][] = []
   private cacos!: Pedacos

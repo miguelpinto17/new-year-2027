@@ -10,7 +10,7 @@ export function BotaoInteiro({ room }: { room: string }) {
   if (!eTelemovel() || instalada() || document.fullscreenElement) return null
   return (
     <>
-      <button className="grid size-11 shrink-0 place-items-center rounded-xl bg-ameixa text-amarelo" aria-label="Ecrã inteiro" onClick={() => (ecraInteiro ? ecraInteiro() : setAberto(true))}>
+      <button className="grid app-emoji size-11 shrink-0 place-items-center rounded-xl bg-ameixa text-amarelo" aria-label="Ecrã inteiro" onClick={() => (ecraInteiro ? ecraInteiro() : setAberto(true))}>
         <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
       </button>
       {aberto && (
@@ -38,7 +38,7 @@ export function ComoApp({ room }: { room?: string }) {
           <li>No Safari, toca em Partilhar, o quadrado com a seta para cima. Se não o vires, está no menu “⋯”.</li>
           <li>Escolhe “Adicionar ao ecrã principal”.</li>
           <li>Fecha este separador e abre o jogo pelo ícone novo.</li>
-          <li>{room ? <>Escolhe o teu nome. Se pedir o código, é <strong>{room}</strong>.</> : 'Escreve o código da TV e escolhe o teu nome.'}</li>
+          <li>{room ? <>Escreve o teu nome. Se pedir o código, é <strong>{room}</strong>.</> : 'Escreve o código da TV e o teu nome.'}</li>
         </ol>
       </>
         : !instalar && <p>No menu do browser (⋮), escolhe “Adicionar ao ecrã principal”.</p>}

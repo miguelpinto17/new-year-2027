@@ -6,7 +6,7 @@ import { goles } from '../engine/decks'
 import type { Priv, Pub, PubDuelo } from '../engine/views'
 import { useTick, vibrar } from '../lib/util'
 import { Temporizador, type Act } from './Comuns'
-import { Festa3D } from './Festa'
+import { Combate3D, Festa3D } from './Festa'
 import { pode3D } from './Vista3D'
 import { INFO, MiniTelemovel, MiniTv, preparar, resultadoMini } from './Mini'
 import { juntar } from './Votos'
@@ -60,6 +60,35 @@ export function DueloTv({ pub, d, act }: { pub: Pub; d: PubDuelo; act: Act }) {
       <div className="self-center text-center">{aCumprir}</div>
     </div>
   )
+  // antes de jogarem, os dois frente a frente com o público atrás
+  if ((d.fase === 'apostas' || d.fase === 'anuncio') && pode3D()) {
+    const vota = d.fase === 'apostas'
+    return (
+      <div className="flex flex-1 flex-col justify-between gap-[2vh] text-center">
+        <Combate3D pub={pub} quem={d.quem} votos={d.apostas} className="fixed inset-0 -z-10" />
+        <div className="space-y-[1vh]">
+          <h2 className="duelo-entra titulo mx-auto text-[clamp(1.7rem,min(4.6vw,8.4vh),5.6rem)] leading-none text-amarelo [overflow-wrap:anywhere]">{vota ? (d.autor ? `Desafio de ${nome(d.autor)}!` : 'Pausa! Duelo!') : d.apostaram.length ? 'Apostas fechadas!' : d.autor ? `Desafio de ${nome(d.autor)}!` : 'Pausa! Duelo!'}</h2>
+          {vota && <Temporizador pub={pub} className="tv-texto mx-auto w-full max-w-3xl" />}
+        </div>
+        <div className="space-y-[1.4vh]">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-[1.6vw]">
+            {d.quem.map((id, i) => [
+              i === 1 && <span key="x" className="duelo-entra titulo text-[clamp(2rem,6vw,7rem)] leading-none text-amarelo">VS</span>,
+              <div key={id} className={`bloco min-w-0 px-[1.4vw] py-[1.2vh] ${i ? 'bg-ciano' : 'bg-laranja'}`}>
+                <p className="truncate font-letreiro text-[clamp(1.3rem,min(2.8vw,5.4vh),3.6rem)] leading-tight">{nome(id)}</p>
+                <p className="tv-texto font-bold">{d.prontos.includes(id) ? 'Está a postos' : 'Pega no telemóvel!'}{!vota && d.apostaram.length > 0 && (() => { const n = Object.values(d.apostas).filter(x => x === id).length; return ` · ${n === 1 ? '1 voto' : `${n} votos`}` })()}</p>
+              </div>,
+            ])}
+          </div>
+          <div className="painel mx-auto w-fit max-w-full px-[1.6vw] py-[1vh]">
+            {vota ? <p className="tv-texto">Votem no telemóvel em quem vai ganhar. {d.apostaram.length === 1 ? '1 pessoa já votou.' : `${d.apostaram.length} pessoas já votaram.`} {pub.seco ? 'Quem falhar faz 5 agachamentos.' : 'Quem falhar bebe 1 gole.'}</p>
+              : <p className="tv-texto"><strong className="text-amarelo">{j.nome}.</strong> {j.regra} {d.prontos.length < 2 ? 'Começa quando os dois carregarem em “Estou a postos”.' : 'Estão os dois a postos: vai começar.'}</p>}
+            {d.autor && <p className="tv-texto [overflow-wrap:anywhere]">{vota && `${j.nome}. `}Preço da derrota: {d.preco}</p>}
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (TEM_3D.includes(d.tipo) && !d.recusou && ['contagem', 'jogo', 'fim'].includes(d.fase)) return (
     <MiniTv key={d.id} pub={pub} d={d} act={act} vivos={vivos} titulo={d.fase === 'fim' ? ganhou : d.fase === 'contagem' ? j.nome : j.tv}
       rodape={d.fase === 'contagem' ? <div className="painel space-y-[1vh] px-[1.6vw] py-[1.6vh]"><p className="tv-texto">{j.regra}</p><Temporizador pub={pub} className="tv-texto mx-auto w-[min(30rem,60vw)]" /></div>
@@ -77,7 +106,7 @@ export function DueloTv({ pub, d, act }: { pub: Pub; d: PubDuelo; act: Act }) {
           const id = d.quem[i]
           const apagado = d.fase === 'fim' && d.vencedor && d.vencedor !== id
           return [
-            i === 1 && <span key="x" className="titulo text-[clamp(1.6rem,4vw,5rem)]">contra</span>,
+            i === 1 && <span key="x" className="titulo text-[clamp(1.6rem,4vw,5rem)]">VS</span>,
             <div key={id} className={`bloco min-w-0 px-[1.4vw] py-[2.2vh] text-center ${i ? 'bg-ciano' : 'bg-laranja'} ${apagado ? 'opacity-60' : ''}`}>
               <p className="text-[clamp(2.4rem,10vh,6.5rem)] leading-none">{p?.avatar}</p>
               <p className="mt-[1vh] truncate font-letreiro text-[clamp(1.3rem,min(2.8vw,5.4vh),3.6rem)] leading-tight">{p?.name}</p>
@@ -108,7 +137,7 @@ export function DueloTv({ pub, d, act }: { pub: Pub; d: PubDuelo; act: Act }) {
   )
 }
 
-const GRANDE = 'grid min-h-[55dvh] w-full touch-none select-none place-items-center rounded-3xl p-4 text-center font-letreiro text-4xl leading-tight text-ameixa'
+const GRANDE = 'tecla-jogo grid min-h-[58dvh] w-full touch-none select-none place-items-center rounded-3xl p-4 text-center font-letreiro text-4xl leading-tight text-ameixa'
 /** Toque imediato, sem esperar que o dedo levante; o teclado também serve. */
 const aoTocar = (f: () => void) => ({ onPointerDown: f, onClick: (e: React.MouseEvent) => { if (e.detail === 0) f() } })
 

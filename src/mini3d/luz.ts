@@ -6,7 +6,7 @@ import { limita, malha, mat, mistura, Palco, Pedacos, suave, tela, torno, type O
 import { Porteiro } from './porteiro'
 
 export interface EstadoLuz { fase: 'pronto' | 'contagem' | 'jogo' | 'fim'; gente: Gente[]; pos: Record<string, number>; luz: 'verde' | 'vermelha'; quedas: Record<string, number>; chegada: string[]; bebem: string[] }
-const COMP = 18, FAIXA = 0.56
+const COMP = 15.5, FAIXA = 0.56
 
 const ladrilho = () => { const t = tela(256, 256, x => { x.fillStyle = '#2b0a3c'; x.fillRect(0, 0, 256, 256); for (const [i, j] of [[0, 0], [1, 1]]) { x.fillStyle = '#381050'; x.fillRect(i * 128, j * 128, 128, 128) } x.strokeStyle = '#16041f'; x.lineWidth = 5; x.strokeRect(0, 0, 128, 128); x.strokeRect(128, 128, 128, 128) }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(22, 15); return t }
 
@@ -42,6 +42,8 @@ export class Luz3D extends Palco<EstadoLuz> {
   private gozo = 0
   private cor!: THREE.SpotLight
   private topo!: THREE.HemisphereLight
+  /** 0 vê-se a pista toda, 1 a câmara está em cima da meta */
+  private perto = 0
   constructor(o: OpcoesPalco, e: EstadoLuz) { super(o, e) }
 
   protected montar() {
@@ -91,7 +93,7 @@ export class Luz3D extends Palco<EstadoLuz> {
       const b = new Boneco(g, CORES[i % CORES.length]), z = (i - (n - 1) / 2) * FAIXA
       b.nome.visible = false
       const e = etiqueta(g.nome, Math.min(0.42, FAIXA * 0.8), '#2a0038', CORES[i % CORES.length]); e.center.set(0.5 + e.userData.largura / 2 / e.scale.x, 0.5); e.position.set(-0.55, 0.05, z); this.piso.add(e)
-      b.grupo.scale.setScalar(1.2); this.cena.add(b.grupo)
+      b.grupo.scale.setScalar(1.3); this.cena.add(b.grupo)
       return { b, x: this.onde(g.id), fase: i, z, quedas: this.e.quedas[g.id] ?? 0, voa: 9, de: 0 }
     })
   }
@@ -149,9 +151,13 @@ export class Luz3D extends Palco<EstadoLuz> {
       b.grupo.rotation.y += (frente - b.grupo.rotation.y) * (1 - Math.exp(-dt * 8))
     }
     this.po.passo(dt)
-    const larg = this.gente.length * FAIXA
-    this.enquadrar(COMP + 6.7 - this.choque * 0.35, Math.max(6.4, larg * 0.68 + 3.4), 32)
-    this.cam.position.set(COMP / 2 + 0.4 + Math.sin(T * 0.2) * 0.3, 21.3, 24); this.cam.lookAt(COMP / 2 + 0.45, 0.8, -0.35)
+    // a câmara aproxima-se quando alguém está quase a chegar e, no fim, vai ter com quem ganhou
+    const larg = this.gente.length * FAIXA, frente = Math.max(0, ...this.gente.map(p => p.x)) / COMP, ganhou = e.fase === 'fim' ? this.gente.find(p => p.b.g.id === e.chegada[0]) : undefined
+    this.perto += ((ganhou ? 1 : 0) - this.perto) * (1 - Math.exp(-dt * 1.7))
+    const k = this.perto, tenso = joga ? suave(0.62, 0.95, frente) : 0
+    this.enquadrar(mistura(COMP + 7.5 - tenso * 1.1 - this.choque * 0.35, 11.5, k), mistura(Math.max(6.2, larg * 0.68 + 3), 6.4, k), 32)
+    const x = mistura(COMP / 2 + 0.6 + tenso * 0.45, COMP - 0.9, k), z = mistura(-0.35, ganhou?.z ?? 0, k)
+    this.cam.position.set(x + Math.sin(T * 0.2) * 0.3, mistura(22, 17, k), mistura(23.4, 27.4, k) + z); this.cam.lookAt(x, 0.75, z)
     this.cam.updateMatrixWorld(); for (const p of this.gente) p.b.encara(this.cam)
   }
 }

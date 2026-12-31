@@ -70,6 +70,8 @@ export function useClient(room: string, papel: Papel) {
         visto = Date.now()
         const m = raw as ParaTelemovel
         if (m.t === 'view' && m.v !== VERSAO) { setAntigo((m.v ?? 0) < VERSAO ? 'tv' : 'telemovel'); return }
+        // uma vista mais antiga do que a que já se tem chegou atrasada
+        if (m.t === 'view' && n !== undefined && m.n < n) return
         if (m.t === 'view') { if (n === undefined) guardar('nye27-sala', room); setAntigo(null); n = m.n; setEstado('ligado'); setErro(null); setVista({ ...m, pub: thawTimer(m.pub, Date.now()) }) }
         if (m.t === 'passe') setErrPasse(m.msg)
         if (m.t === 'erro') setErro(m.msg)

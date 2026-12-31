@@ -128,17 +128,17 @@ export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: 
     setAberto(false); setJogo(null); setTexto(''); setQuem([]); setPreco('')
   }
   return (
-    <div className="fixed inset-0 z-20 overflow-y-auto bg-ameixa" role="dialog" aria-modal="true" aria-label="Desafia alguém">
+    <div className="fixed inset-0 z-20 overflow-y-auto folha-tel [--luz:var(--color-ciano)]" role="dialog" aria-modal="true" aria-label="Desafia alguém">
       <form className="mx-auto max-w-xl space-y-5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]" onSubmit={enviar}>
         <div className="flex items-center justify-between gap-3"><h2 className="font-letreiro text-3xl text-amarelo">Desafia alguém</h2><button type="button" className="btn" onClick={() => setAberto(false)}>Fechar</button></div>
-        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Minijogo ou desafio livre">{[true, false].map(v => (
-          <button key={String(v)} type="button" aria-pressed={mini === v} onClick={() => setMini(v)} className={`btn min-h-20 font-letreiro text-xl leading-tight ${mini === v ? 'btn-amarelo' : ''}`}>{v ? 'Minijogo' : 'Desafio livre'}</button>))}</div>
+        <div className="comuta" role="group" aria-label="Minijogo ou desafio livre">{[true, false].map(v => (
+          <button key={String(v)} type="button" aria-pressed={mini === v} onClick={() => setMini(v)} className={"comuta-grande"}>{v ? 'Minijogo' : 'Desafio livre'}</button>))}</div>
         {mini && <fieldset className="space-y-2"><legend className="text-lg font-semibold">Que jogo?</legend>
           <div className="grid grid-cols-2 gap-2">{JOGOS.map(t => <button key={t} type="button" aria-pressed={jogo === t} onClick={() => setJogo(t)} className={`btn min-h-14 leading-tight ${jogo === t ? 'btn-amarelo' : ''}`}><span>{INFO[t].nome}</span>{TEM_3D.includes(t) && <span className="rounded-md bg-ciano px-1.5 text-sm font-bold text-ameixa">3D</span>}</button>)}</div>
           <p className="min-h-12 text-suave" role="status">{jogo ? INFO[jogo].regra : 'Jogam os dois no telemóvel e a TV mostra tudo.'}</p>
         </fieldset>}
-        {!mini && <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de desafio">{[false, true].map(v => (
-          <button key={String(v)} type="button" aria-pressed={hip === v} onClick={() => modo(v)} className={`btn min-h-14 leading-tight ${hip === v ? 'btn-amarelo' : ''}`}>{v ? 'Quais são as hipóteses?' : 'Desafio normal'}</button>))}</div>}
+        {!mini && <div className="comuta" role="group" aria-label="Tipo de desafio">{[false, true].map(v => (
+          <button key={String(v)} type="button" aria-pressed={hip === v} onClick={() => modo(v)}>{v ? 'Quais são as hipóteses?' : 'Desafio normal'}</button>))}</div>}
         {hip && <p className="text-suave">A outra pessoa escolhe até que número vão. Depois, cada um escolhe um número em segredo: se forem iguais, ela tem de o fazer.</p>}
         {!mini && <div className="space-y-2">
           <label className="block space-y-1"><span className="text-lg font-semibold">{hip ? 'Quais são as hipóteses de…' : 'Desafio'}</span>
@@ -150,9 +150,9 @@ export function Desafiar({ pub, priv, act, pode }: { pub: Pub; priv: Priv; act: 
         </div>}
         <fieldset className="space-y-2"><legend className="text-lg font-semibold">Quem desafias?</legend>
           {!hip && <p className="text-suave">{mini ? 'Escolhe uma pessoa para jogares contra ela, ou duas para se enfrentarem.' : existem.length === 2 ? 'Um contra o outro. O grupo decide quem ganhou.' : existem.length === 1 ? 'Sem adversário: se conseguir, pagas tu. Escolhe outra pessoa para ser um duelo.' : 'Uma pessoa, ou duas para se enfrentarem.'}</p>}
-          <div className="grid grid-cols-2 gap-2">{pub.players.filter(p => p.id !== priv.id).map(p => (
+          <div className="pessoas">{pub.players.filter(p => p.id !== priv.id).map(p => (
             <button key={p.id} type="button" aria-label={`Desafiar ${p.name}`} aria-pressed={existem.includes(p.id)} onClick={() => escolher(p.id)}
-              disabled={pub.fora.includes(p.id) || (mini && !pub.online.includes(p.id))} className={`btn justify-start ${existem.includes(p.id) ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>))}</div>
+              disabled={pub.fora.includes(p.id) || (mini && !pub.online.includes(p.id))} className={`btn pessoa ${existem.includes(p.id) ? 'btn-amarelo' : ''}`}><span>{p.avatar}</span><span className="truncate">{p.name}</span></button>))}</div>
         </fieldset>
         {!hip && <fieldset className="space-y-2"><legend className="text-lg font-semibold">Preço da derrota</legend>
           <div className="flex flex-wrap gap-2">{(pub.seco ? PRECOS_SECO : PRECOS).map(p => <button key={p} type="button" aria-pressed={preco === p} onClick={() => setPreco(p)} className={`btn ${preco === p ? 'btn-amarelo' : ''}`}>{p}</button>)}</div>

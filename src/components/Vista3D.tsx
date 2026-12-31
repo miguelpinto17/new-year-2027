@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PubGame } from '../engine/views'
 import type { Corrida3D, Estado } from '../corrida3d/cena'
 import { naipes } from '../lib/jogos'
+import { simples, useSimples } from '../lib/simples'
 import { guardar, ler } from '../lib/util'
 
 type Jogo = Extract<PubGame, { kind: 'cavalos' }>
@@ -15,17 +16,20 @@ export const desligado3D = () => ler<boolean>(CHAVE) === false
 
 let suporta: boolean | null = null
 export function pode3D() {
-  if (desligado3D() || matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+  if (simples() || desligado3D() || matchMedia('(prefers-reduced-motion: reduce)').matches) return false
   if (suporta === null) {
     try { const x = document.createElement('canvas').getContext('webgl2'); suporta = !!x; x?.getExtension('WEBGL_lose_context')?.loseContext() } catch { suporta = false }
   }
   return suporta
 }
 export function usar3D() {
-  const [sim, set] = useState(pode3D)
-  const perdido = useRef(false)
+  const leve = useSimples()
+  const [quer, set] = useState(pode3D)
+  const perdido = useRef(false), antes = useRef(leve)
+  useEffect(() => { if (antes.current !== leve) { antes.current = leve; set(pode3D()) } }, [leve])
+  const sim = quer && !leve
   return {
-    sim, /** o aparelho consegue, mesmo que agora esteja desligado */ consegue: sim || suporta === true || desligado3D(),
+    sim, /** o aparelho consegue, mesmo que agora esteja desligado */ consegue: !leve && (sim || suporta === true || desligado3D()),
     desistir: (p?: boolean) => { perdido.current = !!p; set(false) },
     /** quem só perdeu a imagem volta a tentar na corrida seguinte */
     tentar: () => { if (perdido.current) { perdido.current = false; set(pode3D()) } },

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ARENAS, CEDO, LADRILHOS, LASER_S, saltoLaser, tempoDecorar, novoMapa, passagens, quantosSaem, type ArenaId } from './arena'
 import { initial, reduce, type Ctx } from './reducer'
 import type { Action, BombaGame, CadeirasGame, ChaoGame, LaserGame, State } from './types'
+import { soAssiste } from './grupo'
 import { publicView } from './views'
 import { lerAcao } from '../net/protocol'
 
@@ -92,10 +93,25 @@ describe('jogos de eliminação', () => {
     expect(g().vivos).toEqual(m.ids.slice(0, 2)); expect(certo).toBeGreaterThanOrEqual(0)
   })
   it('o laser acelera mas dá sempre tempo de aterrar, e o chão fica mais difícil', () => {
-    for (let k = 1; k < 40; k++) { const m = mesa(3, k), p = passagens(m.rand), d = p.slice(1).map((x, i) => x - p[i]); p.forEach((_, i) => { const x = saltoLaser(p, i); expect(x.volta).toBeLessThan(d[i] ?? 9e9); expect(x.ate + 95).toBeLessThan(d[i - 1] ?? 9e9) }); expect(d.at(-1)).toBeLessThan(420); expect(d.slice(0, 5).reduce((a, b) => a + b)).toBeGreaterThan(d.slice(-5).reduce((a, b) => a + b)); expect(new Set(novoMapa(1, m.rand)).size).toBe(6); expect(new Set(novoMapa(9, m.rand)).size).toBe(12); expect(tempoDecorar(5)).toBeLessThan(tempoDecorar(1)) }
+    for (let k = 1; k < 40; k++) { const m = mesa(3, k), p = passagens(m.rand), d = p.slice(1).map((x, i) => x - p[i]); p.forEach((_, i) => { const x = saltoLaser(p, i); expect(x.volta).toBeLessThan(d[i] ?? 9e9); expect(x.ate + 95).toBeLessThan(d[i - 1] ?? 9e9) }); expect(d.at(-1)).toBeLessThan(420); expect(d.slice(0, 5).reduce((a, b) => a + b)).toBeGreaterThan(d.slice(-5).reduce((a, b) => a + b)); expect(new Set(novoMapa(1, m.rand)).size).toBe(4); expect(new Set(novoMapa(9, m.rand)).size).toBe(12); expect(tempoDecorar(5)).toBeLessThan(tempoDecorar(1)) }
   })
   it('um telemóvel só manda jogadas bem formadas', () => {
     expect(lerAcao({ type: 'chao.escolher', playerId: 'a', v: 'x' })).toBeNull(); expect(lerAcao({ type: 'bomba.passar', playerId: 'a', para: 3, v: 1 })).toBeNull()
     expect(lerAcao({ type: 'cadeira.sentar', playerId: 'a', ms: 300 })).toBeTruthy(); expect(lerAcao({ type: 'laser.toque', playerId: 'a', i: 2 })).toBeTruthy()
+  })
+})
+
+describe('reações de quem só assiste', () => {
+  const ids = ['a', 'b', 'c'], vivos = ['a', 'b']
+  it('quem saiu ou chegou a meio pode reagir; quem joga não', () => {
+    for (const kind of [...ARENAS, 'ponte']) {
+      expect(soAssiste({ kind, phase: 'jogo', ids, vivos }, 'c')).toBe(true)
+      expect(soAssiste({ kind, phase: 'jogo', ids, vivos }, 'novo')).toBe(true)
+      expect(soAssiste({ kind, phase: 'jogo', ids, vivos }, 'a')).toBe(false)
+    }
+    expect(soAssiste({ kind: 'luz', phase: 'jogo', ids }, 'a')).toBe(false)
+    expect(soAssiste({ kind: 'luz', phase: 'jogo', ids }, 'novo')).toBe(true)
+    expect(soAssiste({ kind: 'quiz', phase: 'pergunta' }, 'a')).toBe(false)
+    expect(soAssiste(null, 'a')).toBe(false)
   })
 })

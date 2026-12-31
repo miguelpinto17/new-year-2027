@@ -13,6 +13,7 @@ import type { EstadoLuz } from '../mini3d/luz'
 import type { EstadoPonte } from '../mini3d/ponte'
 import { Cena3D } from './Cena3D'
 import { Temporizador, type Act } from './Comuns'
+import { bebem, Final, mandam } from './Final'
 import { usar3D } from './Vista3D'
 import { JaVotaram, juntar } from './Votos'
 
@@ -84,8 +85,7 @@ function CordaTv({ pub, g }: { pub: Pub; g: PubCorda }) {
         <div className="relative h-[3.4vh] flex-1 overflow-hidden rounded-full border-4 border-ameixa bg-ciano" role="img" aria-label="Quem está a ganhar"><div className="h-full bg-amarelo transition-[width] duration-700 ease-linear" style={{ width: `${50 - g.pos * 50}%` }} /><span className="absolute inset-y-0 left-1/2 w-1 -translate-x-1/2 bg-ameixa" /></div>
         <Temporizador pub={pub} className="tv-texto w-[24vw]" /></div>}
       {g.phase === 'fim' && <>
-        <p className="regra tv-texto">{w === null ? `Ninguém cedeu: todos ${paga(1, true, pub.seco)}.` : `Os ${LADOS[1 - w].nome} ${paga(2, true, pub.seco)}.`}</p>
-        {melhor && <p className="tv-texto rounded-2xl bg-ameixa/85 px-[0.9em] py-[0.4em]">Melhor ritmo: <strong className="text-amarelo">{nomeDe(pub)(melhor)}</strong></p>}
+        <Final nota={!!melhor && `Melhor ritmo: ${nomeDe(pub)(melhor)}`} contas={w === null ? [bebem('Todos, porque ninguém cedeu', 1, true, pub.seco)] : [bebem(juntar(g.lados[1 - w].map(nomeDe(pub))), 2, true, pub.seco)]} />
       </>}
     </Moldura>
   )
@@ -112,8 +112,7 @@ function PonteTv({ pub, g }: { pub: Pub; g: PubPonte }) {
       {!(sim && pronto) && g.phase !== 'fim' && (g.phase === 'salto' ? <div className="grid w-full grid-cols-2 gap-[2vw]">{([0, 1] as const).map(l => <div key={l} className={`bloco min-h-[34vh] space-y-[1vh] px-[1.4vw] py-[1.6vh] ${partiu && l === g.parte && !g.aguentou ? 'bg-rubi' : partiu ? 'bg-lima' : 'bg-ciano'}`}><h3 className="font-letreiro text-[clamp(1.3rem,min(2.6vw,5vh),3rem)]">{l ? 'Direita' : 'Esquerda'}{partiu && l === g.parte && !g.aguentou ? ': partiu-se!' : ''}</h3><Caras pub={pub} ids={g.vivos.filter(id => g.escolhas[id] === l)} /></div>)}</div> : <Caras pub={pub} ids={g.vivos} />)}
       {g.phase === 'escolha' && <div className="w-full space-y-[1vh]"><div className="w-fit rounded-2xl bg-ameixa/85 px-[0.9em] py-[0.3em] empty:hidden"><JaVotaram pub={pub} g={{ voted: g.voted.filter(id => g.vivos.includes(id)), order: g.vivos }} /></div><Temporizador pub={pub} className="tv-texto w-full max-w-[60vw]" /></div>}
       {g.phase === 'fim' && <>
-        <div className="painel tv-texto space-y-[0.6vh] px-[1.4vw] py-[1.4vh]">{quedas.map(q => <p key={q.n}><strong className="text-rubi">{pub.seco ? `Queda no ${q.n}.º passo` : q.ids.length > 1 ? `Bebem ${goles(golesPonte(q.n))}` : `Bebe ${goles(golesPonte(q.n))}`}:</strong> {juntar(q.ids.map(nome))}</p>)}</div>
-        <p className="regra tv-texto">{juntar(g.vivos.map(nome))} {manda(3, g.vivos.length > 1, pub.seco)}.</p>
+        <Final contas={[mandam(juntar(g.vivos.map(nome)), 3, g.vivos.length > 1, pub.seco), ...quedas.map(q => q.ids).length ? (pub.seco ? [bebem(juntar(quedas.flatMap(q => q.ids).map(nome)), 1, quedas.flatMap(q => q.ids).length > 1, true)] : [4, 3, 2, 1].flatMap(n => { const ids = quedas.filter(q => golesPonte(q.n) === n).flatMap(q => q.ids); return ids.length ? [bebem(juntar(ids.map(nome)), n, ids.length > 1, false)] : [] })) : []]} />
       </>}
     </Moldura>
   )
@@ -137,8 +136,7 @@ function LuzTv({ pub, g }: { pub: Pub; g: PubLuz }) {
       {g.phase === 'contagem' && <Contar pub={pub} />}
       {!(sim && pronto) && <ul className="grid w-full grid-cols-2 gap-x-[2vw] gap-y-[0.7vh] tv-mini">{gente.map(p => <li key={p.id} className="flex items-center gap-3"><span className="w-[9em] truncate font-bold">{p.avatar} {p.nome}</span><span className={`h-[1.3em] flex-1 rounded-full bg-ameixa ${vermelha ? 'ring-2 ring-rubi' : ''}`}><span className="block h-full rounded-full bg-lima transition-[width] duration-700" style={{ width: `${g.chegada.includes(p.id) ? 100 : Math.min(98, ((g.pos[p.id] ?? 0) / META_LUZ) * 100)}%` }} /></span></li>)}</ul>}
       {g.phase === 'fim' && <>
-        {g.bebem.length > 0 && <p className="regra tv-texto ml-[13vw]">{juntar(g.bebem.map(nome))} {paga(2, g.bebem.length > 1, pub.seco)}.</p>}
-        <p className="tv-texto ml-[13vw] rounded-2xl bg-ameixa/85 px-[0.9em] py-[0.4em] empty:hidden">{g.chegada.length > 0 && `${nome(g.chegada[0])} ${manda(2, false, pub.seco)}. `}{pior && nome(pior) && `${nome(pior)} voltou ao início ${vezes === 1 ? '1 vez' : `${vezes} vezes`}.`}</p>
+        <Final nota={!!pior && !!nome(pior) && `${nome(pior)} voltou ao início ${vezes === 1 ? '1 vez' : `${vezes} vezes`}.`} contas={[...(g.chegada.length ? [mandam(nome(g.chegada[0]), 2, false, pub.seco)] : []), ...(g.bebem.length ? [bebem(juntar(g.bebem.map(nome)), 2, g.bebem.length > 1, pub.seco)] : [])]} />
       </>}
     </Moldura>
   )
@@ -176,7 +174,7 @@ export function useContador(toques: (v: number) => void, ativo: boolean) {
   return { total, dizer }
 }
 export const Cabeca = ({ t, children }: { t: string; children?: ReactNode }) => <div className="space-y-2"><h2 role="status" className="font-letreiro text-3xl leading-tight text-amarelo">{t}</h2>{children && <div className="text-lg">{children}</div>}</div>
-export const BOTAO = 'janela relative grid h-[clamp(15rem,50dvh,32rem)] w-full touch-none place-items-center overflow-hidden rounded-3xl border-4 border-ameixa font-letreiro text-4xl leading-tight text-ameixa'
+export const BOTAO = 'janela tecla-jogo relative grid h-[clamp(15rem,58dvh,36rem)] w-full touch-none place-items-center overflow-hidden rounded-[2.2rem] font-letreiro text-4xl leading-tight text-ameixa'
 
 function CordaPuxar({ pub, lado, toques }: { pub: Pub; lado: 0 | 1; toques: (v: number) => void }) {
   const { total } = useContador(toques, true)

@@ -55,9 +55,9 @@ export function passagens(rand: () => number): number[] {
 }
 export const tempoDecorar = (n: number) => Math.max(1.6, 3.7 - 0.4 * n)
 export const tempoEscolher = (n: number) => Math.max(2.6, 4.6 - 0.35 * n)
-/** Cada ronda tem mais símbolos diferentes, por isso há menos sítios seguros. */
+/** Cada ronda tem mais símbolos diferentes, por isso há menos sítios seguros. A primeira é para apanhar o jeito. */
 export function novoMapa(n: number, rand: () => number): number[] {
-  const s = baralhar(SIMBOLOS.map((_, i) => i), rand).slice(0, Math.min(SIMBOLOS.length, 4 + 2 * n))
+  const s = baralhar(SIMBOLOS.map((_, i) => i), rand).slice(0, n <= 1 ? 4 : Math.min(SIMBOLOS.length, 4 + 2 * n))
   return baralhar(Array.from({ length: LADRILHOS }, (_, i) => s[i % s.length]), rand)
 }
 
@@ -198,7 +198,11 @@ export function sairArena(s: State, g: JogoArena, id: string): State {
   const fica = (xs: string[]) => xs.filter(x => x !== id), ids = fica(g.ids), vivos = fica(g.vivos)
   if (ids.length < 2) return { ...s, screen: 'menu', game: null, timer: null }
   const d = { ...g, ids, vivos, caidos: g.caidos.filter(x => x.id !== id) } as JogoArena
-  if (d.kind === 'bomba') d.bombas = d.bombas.filter(b => b.com !== id)
+  if (d.kind === 'bomba') {
+    // a bomba de quem sai passa a quem não tem nenhuma, para a ronda não ficar sem ela
+    const livres = vivos.filter(x => !d.bombas.some(b => b.com === x))
+    d.bombas = d.bombas.flatMap(b => { if (b.com !== id) return [b]; const com = livres.shift(); return com ? [{ com, de: null, v: b.v + 1 }] : [] })
+  }
   if (d.kind === 'cadeiras') d.saem = fica(d.saem)
   return g.phase !== 'pronto' && g.phase !== 'fim' && vivos.length <= 1 ? fim(s, d) : { ...s, game: d }
 }

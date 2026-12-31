@@ -61,7 +61,8 @@ export interface LaserGame extends Eliminacao { kind: 'laser'; phase: 'pronto' |
 /** mapa diz que símbolo tem cada um dos nove ladrilhos. */
 export interface ChaoGame extends Eliminacao { kind: 'chao'; phase: 'pronto' | 'decorar' | 'escolher' | 'cair' | 'fim'; mapa: number[]; alvo: number | null; escolhas: Record<string, number>; aguentou: boolean }
 /** ids está pela ordem em que cada um explica. */
-export interface Grupo { ids: string[]; turn: number; round: number; total: number }
+/** vezes: turnos jogados nesta ronda */
+export interface Grupo { ids: string[]; turn: number; round: number; total: number; vezes?: number }
 export interface WordsGame {
   kind: 'palavras'; phase: 'escrever' | 'grupos' | 'pronto' | 'turno' | 'fimTurno' | 'fimRonda' | 'fim'
   words: Record<string, string[]>; round: number; porPessoa: number; tamanho: number
@@ -168,6 +169,8 @@ export interface State {
   seco: boolean
   som: boolean
   relogio: boolean
+  /** sem 3D, para computadores ou telemóveis que não aguentem */
+  simples: boolean
   nivel: Nivel | 'tudo'
   used: Partial<Record<DeckId | 'conhecer' | 'missoes', number[]>>
   vote: GameId[] | null
@@ -179,7 +182,6 @@ export interface State {
   contados: Record<string, number>
   /** os lugares da última vez que a classificação se mostrou, e a partir de quando se volta a mostrar */
   lugares: Record<string, number>
-  proxTabela: number
   duelo: Duelo | null
   desafio: Desafio | null
   /** roda ou missão que está agora na TV */
@@ -232,7 +234,7 @@ export type Action =
   | { type: 'torneio.sair' }
   /** apaga pessoas, pontos e frases; as opções ficam */
   | { type: 'zerar' }
-  | { type: 'set'; key: 'seco' | 'som' | 'relogio' | 'duelos' | 'desafiar' | 'rodas'; value: boolean }
+  | { type: 'set'; key: 'seco' | 'som' | 'relogio' | 'simples' | 'duelos' | 'desafiar' | 'rodas'; value: boolean }
   | { type: 'nivel'; value: Nivel | 'tudo' }
   | { type: 'go'; screen: 'lobby' | 'menu' }
   | { type: 'vote' }
@@ -267,7 +269,8 @@ export type Action =
   | { type: 'words.submit'; playerId: string; words: string[] }
   | { type: 'words.config'; porPessoa: number; tamanho: number }
   | { type: 'groups.shuffle' }
-  | { type: 'word.got' }
+  /** n: quantas palavras faltavam quando se tocou; assim, dois toques seguidos não dão por certa uma palavra que ninguém viu */
+  | { type: 'word.got'; n?: number }
   | { type: 'imp.seen'; playerId: string }
   | { type: 'imp.vote'; playerId: string; to: string }
   | { type: 'premios' }

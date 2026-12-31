@@ -18,6 +18,9 @@ export abstract class Palco<E> {
   tempo = 0
   aspeto = 1
   protected tira: (() => void)[] = []
+  /** no fim do jogo a imagem sobe esta parte do ecrã, para o resultado não tapar quem ganhou */
+  protected sobeNoFim = 0.08
+  private subiu = 0
   private vivo = true
   private feito = false
   private quadro = 0
@@ -84,7 +87,15 @@ export abstract class Palco<E> {
     this.avancar(Math.min(real, 0.1))
   }
   /** Avança e desenha um instante; o ensaio também a usa. */
-  avancar(dt: number) { this.tempo += dt; relogio.dt = dt; this.passo(dt); this.r.render(this.cena, this.cam) }
+  avancar(dt: number) { this.tempo += dt; relogio.dt = dt; this.passo(dt); this.subir(dt); this.r.render(this.cena, this.cam) }
+  private subir(dt: number) {
+    const alvo = (this.e as { fase?: string } | null)?.fase === 'fim' && !this.o.perto ? this.sobeNoFim : 0
+    if (!alvo && !this.subiu) return
+    this.subiu = Math.abs(alvo - this.subiu) < 0.0005 ? alvo : mistura(this.subiu, alvo, 1 - Math.exp(-dt * 2.4))
+    const w = this.cam.aspect * 1000
+    // a largura segue a proporção do ecrã, porque o setViewOffset volta a calculá-la
+    if (this.subiu) this.cam.setViewOffset(w, 1000, 0, this.subiu * 1000, w, 1000); else this.cam.clearViewOffset()
+  }
   parar() { cancelAnimationFrame(this.quadro); this.ciclo = () => {} }
   fechar() {
     this.vivo = false; cancelAnimationFrame(this.quadro)

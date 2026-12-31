@@ -193,6 +193,8 @@ export class Corrida3D {
     const c = this.o.canvas, w = c.clientWidth || 2, h = c.clientHeight || 2
     this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5) * this.medida.escala)
     this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix()
+    // ao alto, o cavalo sobe um pouco para se lhe ver o pescoço
+    if (this.o.meu !== null && h > w) this.cam.setViewOffset(w, h, 0, h * 0.05, w, h); else this.cam.clearViewOffset()
   }
   /** Baixa a resolução, depois a relva e as sombras, e por fim desiste: mais vale a corrida simples do que aos solavancos. */
   private vigiar(dt: number) {

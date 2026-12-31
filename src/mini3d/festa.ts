@@ -4,7 +4,7 @@ import { Boneco, CORES, type Gente } from './boneco'
 import { clarao, confetes, degrade, Feixes, Led, Plateia, trelica } from './cenario'
 import { malha, mat, mistura, Palco, type OpcoesPalco, type Pedacos, suave, tela } from './palco'
 
-export interface EstadoFesta { modo: 'podio' | 'entrada'; gente: Gente[]; /** ids em primeiro, segundo e terceiro lugar */ lugares: string[][]; /** quem perdeu, ao lado do pódio */ triste: string | null }
+export interface EstadoFesta { modo: 'podio' | 'entrada'; gente: Gente[]; /** ids em primeiro, segundo e terceiro lugar */ lugares: string[][]; /** quem perdeu, ao lado do pódio */ triste: string | null; /** parte de baixo do ecrã ocupada por texto */ tapa?: number }
 interface Lugar { b: Boneco; x: number; y: number; z: number; papel: 'ganha' | 'podio' | 'roda' | 'triste'; atraso: number; de: number }
 
 /** altura do estrado de quem dança na fila de trás */
@@ -61,7 +61,7 @@ export class Festa extends Palco<EstadoFesta> {
         const l = metade - borda - 0.6, c = malha(new RoundedBoxGeometry(l, PRAT, 1.1, 4, 0.05), mat('#7a1fa6', 0.35)); c.position.set(lado * (borda + 0.7 + l / 2), PRAT / 2, -0.75); this.cena.add(c)
         const fio = new THREE.Mesh(new THREE.BoxGeometry(l - 0.1, 0.04, 0.02), new THREE.MeshBasicMaterial({ color: '#ff5fae' })); fio.position.set(c.position.x, PRAT - 0.08, -0.19); this.cena.add(fio)
       }
-      this.meio = perdeu ? 0.45 : 0; this.largo = Math.max(perdeu ? 5.4 : 6.4, metade * 2); this.alto = perdeu ? 6.3 : 6.4; this.base = perdeu ? 0.36 : 0.16
+      this.meio = perdeu ? 0.45 : 0; this.largo = Math.max(perdeu ? 5.4 : 6.4, metade * 2); this.alto = perdeu ? 6.3 : 6.4; this.base = this.e.tapa ?? (perdeu ? 0.36 : 0.16); if (this.e.tapa) this.alto = 7.4
     }
     const fundo = -4.6
     this.led = new Led(entrada ? this.largo * 1.42 : 11, entrada ? 2 : 3.1, ''); this.led.grupo.position.set(this.meio, entrada ? 2.75 : 3.6, fundo - 1); this.cena.add(this.led.grupo)

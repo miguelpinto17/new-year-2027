@@ -28,7 +28,7 @@ function sortear(tipo: TipoTorneio, feitos: GameId[], fora: GameId | null, pesso
 export function abrirTorneio(s: State, ctx: Ctx): State {
   if ((ctx.ligados?.length ?? 0) < MIN_TORNEIO) return { ...s, aviso: `O Torneio precisa de pelo menos ${MIN_TORNEIO} telemóveis ligados.` }
   const t = s.torneio
-  const game: TorneioGame = { kind: 'torneio', phase: t ? 'placar' : 'preparar', alvo: t?.alvo ?? 3, tipo: t?.tipo ?? 'rapidos' }
+  const game: TorneioGame = { kind: 'torneio', phase: t ? (campeao(t) ? 'fim' : 'placar') : 'preparar', alvo: t?.alvo ?? 3, tipo: t?.tipo ?? 'rapidos' }
   return { ...s, screen: 'game', vote: null, timer: null, torneio: t && { ...t, aDecorrer: false }, game }
 }
 const placar = (s: State, t: Torneio): State => ({ ...s, screen: 'game', timer: null, torneio: { ...t, aDecorrer: false }, game: { kind: 'torneio', phase: campeao(t) ? 'fim' : 'placar', alvo: t.alvo, tipo: t.tipo } })

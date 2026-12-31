@@ -7,6 +7,9 @@ import { Cavalos } from './Corrida'
 import { FrasesTv } from './Caixa'
 import { ArenaTv } from './ArenaJogo'
 import { GrupoTv } from './GrupoJogo'
+import { ComGrupo } from './ComGrupo'
+import { juntar } from './Votos'
+import { bebem, degraus, FinalPodio } from './Final'
 import { ConhecerTv } from './Conhecer'
 import { QuizTv } from './Quiz'
 import { TorneioTv } from './Torneio'
@@ -16,7 +19,7 @@ import { FactoTv, ImpostorVotos, IstoTv, JaVotaram, ProvavelTv } from './Votos'
 import { ConfigPalavras, Niveis, Qr, Temporizador, type Act } from './Comuns'
 
 type G<K> = Extract<PubGame, { kind: K }>
-const Centro = ({ children }: { children: React.ReactNode }) => <div className="flex flex-col items-start gap-[3.2vh]">{children}</div>
+const Centro = ({ children }: { children: React.ReactNode }) => <div className="coluna flex flex-col items-start gap-[3.2vh]">{children}</div>
 
 function Carta({ pub, g, act }: { pub: Pub; g: PubCard; act: Act }) {
   const { index: i, revealed } = g
@@ -32,12 +35,11 @@ function Carta({ pub, g, act }: { pub: Pub; g: PubCard; act: Act }) {
   const comVotos = g.revealed && g.voted.length > 0
   const mostraRegra = g.deck === 'facto' ? revealed && !comVotos : !comVotos
   return (
-    <div className="space-y-[3.2vh]">
+    <div className="coluna space-y-[3.2vh]">
       <p className="tv-texto flex flex-wrap items-center gap-x-[0.8em] gap-y-2 font-semibold">{titulo}{g.texto && <span className="bloco bg-ciano px-[0.6em] py-[0.15em]">Escrita por alguém desta sala</span>}</p>
-      <div key={`${g.deck}-${g.n}-${i}`} className="vira space-y-[3.2vh]">{corpo}</div>
-      {mostraRegra && <p className="regra tv-texto max-w-[60ch]">{texto}</p>}
+      <div key={`${g.deck}-${g.n}-${i}`} className="coluna vira space-y-[3.2vh]">{corpo}</div>
+      {mostraRegra && <div className="flex flex-wrap items-center gap-x-[1.4vw] gap-y-[1.6vh]"><p className="regra tv-texto max-w-[60ch]">{texto}</p>{g.id === 'euNunca' && <div className="tv-mini"><Niveis pub={pub} act={act} /></div>}</div>}
       {pub.seco && (g.deck !== 'istoOuAquilo' || comVotos) && <p className="tv-texto text-amarelo">Desafio: {desafioCartas[(i * 7 + g.n) % desafioCartas.length]}</p>}
-      {g.id === 'euNunca' && <div className="tv-mini"><Niveis pub={pub} act={act} /></div>}
     </div>
   )
 }
@@ -52,17 +54,20 @@ function Placar({ g, campo }: { g: G<'palavras'>; campo: 'round' | 'total' }) {
         <li key={i} className="flex items-center gap-5">
           <span className="w-[5em] shrink-0 font-semibold">Grupo {i + 1}</span>
           <span className="h-[1.1em] flex-1"><span className={`block h-full rounded-md ${v === max ? 'bg-amarelo' : 'bg-roxo'}`} style={{ width: `${(100 * v) / max}%` }} /></span>
-          <span className="w-[2em] text-right text-[1.3em] font-bold tabular-nums">{v}</span>
+          {jogou(g.groups[i], campo) ? <span className="w-[2em] text-right text-[1.3em] font-bold tabular-nums">{v}</span> : <span className="shrink-0 text-suave">{g.phase === 'fimTurno' ? 'Ainda não jogou' : 'Não jogou'}</span>}
         </li>
       ))}
     </ol>
   )
 }
+/** As palavras podem acabar antes de todos terem a sua vez: quem não jogou não bebe. */
+const jogou = (x: G<'palavras'>['groups'][number], campo: 'round' | 'total') => (campo === 'round' ? x.vezes !== 0 && x.vezes !== undefined : x.turn > 0)
 function quemPerde(g: G<'palavras'>, campo: 'round' | 'total', seco: boolean, n: number) {
-  const vs = g.groups.map(x => x[campo])
+  const todos = g.groups.map(x => (jogou(x, campo) ? x[campo] : null)), vs = todos.filter(v => v !== null)
+  if (vs.length < 2) return 'Só jogou um grupo. Desta vez, ninguém paga.'
   const min = Math.min(...vs)
-  if (min === Math.max(...vs)) return seco ? 'Empate: um desafio para todos.' : 'Empate: todos bebem 1 gole.'
-  const ult = vs.flatMap((v, i) => (v === min ? [i + 1] : []))
+  if (min === Math.max(...vs)) return vs.length < todos.length ? 'Empate entre quem jogou. Ninguém paga.' : seco ? 'Empate: um desafio para todos.' : 'Empate: todos bebem 1 gole.'
+  const ult = todos.flatMap((v, i) => (v === min ? [i + 1] : []))
   return `${ult.length > 1 ? `Os grupos ${ult.slice(0, -1).join(', ')} e ${ult.at(-1)}` : `O Grupo ${ult[0]}`} ${
     seco ? (ult.length > 1 ? 'fazem um desafio' : 'faz um desafio') : `${ult.length > 1 ? 'bebem' : 'bebe'} ${goles(n)}`}.`
 }
@@ -127,12 +132,20 @@ function Palavras({ pub, g, room, act }: { pub: Pub; g: G<'palavras'>; room: str
       <Placar g={g} campo="round" />
     </Centro>
   )
-  const campo = g.phase === 'fim' ? 'total' : 'round'
+  if (g.phase === 'fim') {
+    const jogaram = g.groups.filter(x => jogou(x, 'total')), vs = jogaram.map(x => x.total), max = Math.max(...vs), min = Math.min(...vs), empate = vs.length < 2 || max === min
+    const quais = (v: number) => g.groups.flatMap((x, i) => (jogou(x, 'total') && x.total === v ? [i + 1] : [])), nomes = (v: number) => juntar(jogaram.filter(x => x.total === v).flatMap(x => x.ids).flatMap(id => pessoa(id)?.name ?? []))
+    const ganha = quais(max)
+    return (
+      <FinalPodio pub={pub} titulo={vs.length < 2 ? 'Só jogou um grupo' : empate ? 'Empate geral!' : `${ganha.length > 1 ? `Os grupos ${juntar(ganha.map(String))} ganham` : `O Grupo ${ganha[0]} ganha`} com ${max} ${max === 1 ? 'palavra' : 'palavras'}!`}
+        lugares={empate ? [] : degraus(jogaram.flatMap(x => x.ids.map(id => ({ id, v: x.total }))))} contas={vs.length < 2 ? [{ faz: 'Ninguém paga', quem: '' }] : empate ? [vs.length < g.groups.length ? { faz: 'Ninguém paga', quem: '' } : bebem('Todos, porque houve empate', 1, true, pub.seco)] : [bebem(nomes(min), 3, true, pub.seco)]}><Placar g={g} campo="total" /></FinalPodio>
+    )
+  }
   return (
     <Centro>
-      <h2 className="frase-m">{g.phase === 'fim' ? 'Resultado das três rondas' : `Fim da ronda: ${r.nome.toLowerCase()}`}</h2>
-      <Placar g={g} campo={campo} />
-      <p className="regra tv-texto">{quemPerde(g, campo, pub.seco, g.phase === 'fim' ? 3 : 2)}</p>
+      <h2 className="frase-m">Fim da ronda: {r.nome.toLowerCase()}</h2>
+      <Placar g={g} campo="round" />
+      <p className="regra tv-texto">{quemPerde(g, 'round', pub.seco, 2)}</p>
     </Centro>
   )
 }
@@ -186,7 +199,15 @@ function Impostor({ pub, g, room }: { pub: Pub; g: G<'impostor'>; room: string }
   )
 }
 
-export function JogoTv({ pub, act, room }: { pub: Pub; act: Act; room: string }) {
+/** Os jogos com cena própria enchem o ecrã; nos outros, o grupo aparece por baixo. */
+export function JogoTv(p: { pub: Pub; act: Act; room: string }) {
+  const g = p.pub.game, k = g?.kind
+  // o fim tem pódio, que é uma cena própria
+  if (g && (k === 'quiz' || k === 'conhecer' || k === 'palavras') && 'phase' in g && g.phase === 'fim') return <Jogo {...p} />
+  return g && (k === 'card' || k === 'quiz' || k === 'conhecer' || k === 'palavras' || k === 'impostor' || k === 'frases' || k === 'previsoes' || (g.kind === 'torneio' && g.phase !== 'fim') || (g.kind === 'premios' && !(g.n <= g.total && g.lista[g.n - 1]?.podio?.length))) ? <ComGrupo key={k} pub={p.pub}><Jogo {...p} /></ComGrupo> : <Jogo {...p} />
+}
+
+function Jogo({ pub, act, room }: { pub: Pub; act: Act; room: string }) {
   const g = pub.game
   if (!g) return null
   if (g.kind === 'card') return <Carta pub={pub} g={g} act={act} />

@@ -10,7 +10,7 @@ import { usar3D } from './Vista3D'
 const DANCA = 15_000
 
 /** O telemóvel entre jogos: o boneco de cada um, em grande. Um toque põe-no a festejar. */
-export function Espera({ eu, lugar }: { eu: Player; /** na última classificação que a TV mostrou */ lugar: number | null }) {
+export function Espera({ eu }: { eu: Player }) {
   const { sim, desistir } = usar3D()
   const [vez, setVez] = useState(0)
   const aspeto = JSON.stringify(aspetoDe(eu))
@@ -24,7 +24,6 @@ export function Espera({ eu, lugar }: { eu: Player; /** na última classificaç�
           setTimeout(() => p.parar(), DANCA)
           return p
         }} /> : <span className="grid h-full place-items-center text-[30vw]" aria-hidden="true">{eu.avatar}</span>}
-        {lugar !== null && <p className="absolute top-3 left-5 font-letreiro text-6xl text-amarelo [text-shadow:3px_3px_0_var(--color-ameixa)]" aria-label={`${lugar}.º lugar na última classificação`}>{lugar}.º</p>}
         {sim && <button className="absolute inset-0" aria-label="Pôr o boneco a dançar" onClick={() => { vibrar(30); setVez(v => v + 1) }} />}
       </div>
       <h2 className="font-letreiro text-3xl leading-tight">O próximo jogo aparece na TV</h2>

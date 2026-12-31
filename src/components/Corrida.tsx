@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import type { Pub, PubGame } from '../engine/views'
 import type { Suit } from '../engine/types'
@@ -11,6 +12,8 @@ import r2 from '../assets/cavalo2.webp'
 import r3 from '../assets/cavalo3.webp'
 import { Cavalo } from './Cavalo'
 import { Apostas, type Act } from './Comuns'
+import { Final } from './Final'
+import { juntar } from './Votos'
 import { Vista3D, preparar3D, usar3D } from './Vista3D'
 
 const RETRATOS = [r0, r1, r2, r3]
@@ -54,7 +57,6 @@ export function Cavalos(p: { pub: Pub; g: Jogo; act: Act }) {
 }
 
 const apostadores = (pub: Pub, g: Jogo, s: number) => pub.players.filter(p => g.bets[p.id]?.suit === s)
-const comGoles = (pub: Pub, g: Jogo, ps: Pub['players']) => ps.map(p => `${p.name}${pub.seco ? '' : ` (${goles(g.bets[p.id].sips)})`}`).join(', ')
 function tituloDa(g: Jogo, fim: boolean) {
   return fim ? `${naipes[g.winner!].cavalo} ganha a corrida!`
     : g.phase === 'fim' ? 'Está quase na meta!'
@@ -63,12 +65,8 @@ function tituloDa(g: Jogo, fim: boolean) {
 }
 function Desfecho({ pub, g }: { pub: Pub; g: Jogo }) {
   if (!pub.players.length) return null
-  return (
-    <div className="painel tv-texto space-y-1 px-[1.4vw] py-[1.2vh]">
-      <p><strong className="text-amarelo">Distribuem:</strong> {comGoles(pub, g, apostadores(pub, g, g.winner!)) || 'ninguém apostou no vencedor'}</p>
-      <p><strong className="text-rubi">{pub.seco ? 'Fazem um desafio:' : 'Bebem:'}</strong> {comGoles(pub, g, pub.players.filter(p => g.bets[p.id] && g.bets[p.id].suit !== g.winner)) || 'ninguém'}</p>
-    </div>
-  )
+  const ganha = apostadores(pub, g, g.winner!), perde = pub.players.filter(p => g.bets[p.id] && g.bets[p.id].suit !== g.winner), lista = (ps: Pub['players']) => juntar(ps.map(p => `${p.name}${pub.seco ? '' : ` (${g.bets[p.id].sips})`}`))
+  return <Final contas={[{ faz: pub.seco ? 'Escolhem quem faz um desafio' : 'Distribuem os goles da aposta', quem: lista(ganha) || 'Ninguém apostou no vencedor' }, { mau: true, faz: pub.seco ? 'Fazem um desafio' : 'Bebem os goles da aposta', quem: lista(perde) || 'Ninguém' }]} />
 }
 
 /** Por cima da corrida em 3D: o relato em cima, a classificação em baixo. */
@@ -192,17 +190,16 @@ export function MinhaAposta({ pub, g, id, act }: { pub: Pub; g: Jogo; id: string
     </div>
   )
   const n = naipes[b.suit]
-  const lugar = 1 + g.pos.filter(p => p > g.pos[b.suit]).length
   const fim = chegou && g.winner !== null
   const ganhou = g.winner === b.suit
+  const cheio = sim && pronto, inicio = g.phase === 'corrida' && g.feitos < 9
   return (
-    <div className="space-y-4 text-center">
-      {sim && <div className={pronto ? 'relative -mx-4 -mt-4 h-[clamp(12rem,44dvh,32rem)] overflow-hidden bg-botao' : 'pointer-events-none absolute h-60 w-full opacity-0'} role="img" aria-label={`A corrida vista de cima do ${n.cavalo}`}>
+    <div className={cheio ? `corrida-hud ${fim ? 'corrida-fim' : ''}` : 'space-y-4 text-center'}>
+      {sim && createPortal(<div className={`corrida-cheia ${pronto ? '' : 'corrida-espera'}`} role="img" aria-label={`A corrida vista de cima do ${n.cavalo}`}>
         <Vista3D g={g} meu={b.suit} chegada={CHEGADA} desistir={desistir} pronto={setPronto} className="absolute inset-0" />
-        {!fim && <p className="absolute top-3 left-3 rounded-xl px-3 py-1 font-letreiro text-xl text-ameixa" style={{ background: n.cor }}>{n.cavalo} {n.g}</p>}
-        {g.phase === 'corrida' && g.feitos < 9 && <p className="pointer-events-none absolute inset-x-0 bottom-3 mx-auto w-fit rounded-xl bg-ameixa/80 px-3 py-1 font-semibold">Arrasta o dedo para olhares à volta</p>}
-      </div>}
-      {!(sim && pronto) && <div className="overflow-hidden rounded-3xl text-ameixa" style={{ background: n.cor }}>
+      </div>, document.querySelector('.app') ?? document.body)}
+      {cheio && <p className="w-fit rounded-xl px-3 py-1 font-letreiro text-xl text-ameixa" style={{ background: n.cor }}>{n.cavalo} {n.g}</p>}
+      {!cheio && <div className="overflow-hidden rounded-3xl text-ameixa" style={{ background: n.cor }}>
         <span className="retrato block"><Cavalo naipe={b.suit} correr={!fim} className={`mx-auto block h-44 w-auto max-w-full ${fim && ganhou ? 'cv-vitoria' : ''}`} /></span>
         <span className="block py-3 font-letreiro text-3xl leading-none">{n.cavalo}</span>
       </div>}
@@ -211,11 +208,12 @@ export function MinhaAposta({ pub, g, id, act }: { pub: Pub; g: Jogo; id: string
             <p className="font-letreiro text-4xl text-amarelo">{ganhou ? 'Ganhaste!' : 'Perdeste!'}</p>
             <p className="text-xl">{pub.seco ? (ganhou ? 'Escolhe quem faz um desafio.' : 'Fazes um desafio.') : ganhou ? `Distribui ${goles(b.sips)}.` : `Bebes ${goles(b.sips)}.`}</p>
           </div>
+        : cheio ? inicio && <p className="corrida-dica">Arrasta o dedo para olhares à volta</p>
         : <div className="space-y-1">
-            <p className="font-letreiro text-4xl text-amarelo">{g.phase === 'fim' ? 'Quase na meta!' : `Vai em ${lugar}.º lugar`}</p>
-            <p className="text-xl">{g.phase === 'corrida' ? 'É tudo à sorte. Grita por ele!' : 'Grita por ele!'}</p>
+            <p className="font-letreiro text-4xl text-amarelo">Grita por ele!</p>
+            <p className="text-xl">A corrida está na TV.</p>
           </div>}
-      {consegue && !fim && <button className="min-h-11 px-3 text-suave underline" onClick={() => mudar(!sim)}>{sim ? 'Ver sem 3D' : 'Ver em 3D'}</button>}
+      {consegue && !fim && (!cheio || inicio) && <button className={cheio ? 'corrida-dica min-h-11 underline' : 'min-h-11 px-3 text-suave underline'} onClick={() => mudar(!sim)}>{sim ? 'Ver sem 3D' : 'Ver em 3D'}</button>}
     </div>
   )
 }

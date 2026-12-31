@@ -1,10 +1,10 @@
 import { lerAspeto } from './aspeto'
 import { AVATARES } from './avatares'
 import { anotar, premiosDaNoite } from './premios'
-import { chamarTabela, mostrarTabela, passoTabela, pontuar } from './pontos'
+import { mostrarTabela, passoTabela, pontuar } from './pontos'
 import { novoDuelo, passoDuelo, surpresa } from './duelo'
 import { daCaixa, ESCREVER_S, novaFrase } from './caixa'
-import { adivinhar, darFicha, novoConhecer, passoConhecer, responderFicha, sairConhecer, trocarPergunta } from './conhecer'
+import { adivinhar, conhecerCartas, darFicha, novoConhecer, passoConhecer, responderFicha, sairConhecer, trocarPergunta } from './conhecer'
 import { acusar, alvosDe, chamarMissao, devolver, mexerMissao, novaMissao, passoMissao, sortearAgente } from './missao'
 import { abrirPrevisoes, avisarPrevisoes, largarPrevisoes, maisTarde, novaPrevisao, passoPrevisoes, sairPrevisoes, votarPrevisao } from './previsoes'
 import { marcarRoda, novaRoda, passoRoda } from './roda'
@@ -37,8 +37,8 @@ export const TODOS: GameId[] = [
 const SURPRESA: CardDeck[] = ['euNunca', 'maisProvavel', 'istoOuAquilo', 'facto']
 
 export const initial = (): State => ({
-  screen: 'lobby', players: [], seco: false, som: true, efeitos: 1, relogio: true, nivel: 'tudo',
-  used: {}, vote: null, timer: null, game: null, contas: {}, pontos: {}, contados: {}, lugares: {}, proxTabela: 0, cena: null, rodas: true, missoes: [], acusacoes: [], acusou: {}, agentes: {}, proxAgente: 0, previsoes: [], previsoesFeitas: false, previsoesDepois: 0, duelo: null, desafio: null, fila: [], desafiar: true, caixa: [], descanso: {}, proxDesafio: 0, lancados: {}, duelos: true, proxDuelo: 0, duelados: {}, ultimoDuelo: null, fora: [], musica: 2, torneio: null, aviso: null,
+  screen: 'lobby', players: [], seco: false, som: true, efeitos: 1, relogio: true, simples: false, nivel: 'tudo',
+  used: {}, vote: null, timer: null, game: null, contas: {}, pontos: {}, contados: {}, lugares: {}, cena: null, rodas: true, missoes: [], acusacoes: [], acusou: {}, agentes: {}, proxAgente: 0, previsoes: [], previsoesFeitas: false, previsoesDepois: 0, duelo: null, desafio: null, fila: [], desafiar: true, caixa: [], descanso: {}, proxDesafio: 0, lancados: {}, duelos: true, proxDuelo: 0, duelados: {}, ultimoDuelo: null, fora: [], musica: 2, torneio: null, aviso: null,
 })
 
 export function shuffle<T>(xs: readonly T[], rand: () => number): T[] {
@@ -182,12 +182,14 @@ function sortearGrupos(s: State, g: WordsGame, rand: () => number): WordsGame {
   const groups: Grupo[] = tamanhos(ids.length, g.tamanho).map(n => ({ ids: ids.splice(0, n), turn: 0, round: 0, total: 0 }))
   return { ...g, phase: 'grupos', groups, at: 0 }
 }
-/** Passa a vez ao grupo seguinte que ainda tenha gente. */
-function proximoGrupo(g: WordsGame): number {
-  for (let i = 1; i <= g.groups.length; i++) {
-    const at = (g.at + i) % g.groups.length
-    if (g.groups[at].ids.length) return at
-  }
+const presentes = (s: State, x: Grupo) => x.ids.filter(id => !s.fora.includes(id)).length
+/** Passa a vez ao grupo seguinte com quem explique e quem adivinhe. Se nenhum tiver, basta que tenha gente. de = 0 conta também com o atual. */
+function proximoGrupo(s: State, g: WordsGame, de = 1): number {
+  for (const serve of [(x: Grupo) => presentes(s, x) > 1, (x: Grupo) => presentes(s, x) > 0, (x: Grupo) => x.ids.length > 0])
+    for (let i = de; i < g.groups.length + de; i++) {
+      const at = (g.at + i) % g.groups.length
+      if (serve(g.groups[at])) return at
+    }
   return g.at
 }
 
@@ -262,17 +264,17 @@ function next(s: State, ctx: Ctx): State {
           if (words.length < 6) return { ...s, aviso: 'Faltam palavras: são precisas pelo menos 6.' }
           return { ...s, game: { ...sortearGrupos(s, g, ctx.rand), queue: shuffle(words, ctx.rand) } }
         }
-        case 'grupos': return { ...s, game: { ...g, phase: 'pronto' } }
+        case 'grupos': return { ...s, game: { ...g, phase: 'pronto', at: proximoGrupo(s, g, 0) } }
         case 'pronto':
-          return { ...s, timer: startTimer(TURNO_S, ctx.now), game: { ...g, phase: 'turno', got: [], groups: g.groups.map((x, i) => (i === g.at ? { ...x, turn: x.turn + saltos(s, x) } : x)) } }
+          return { ...s, timer: startTimer(TURNO_S, ctx.now), game: { ...g, phase: 'turno', got: [], groups: g.groups.map((x, i) => (i === g.at ? { ...x, turn: x.turn + saltos(s, x), vezes: (x.vezes ?? 0) + 1 } : x)) } }
         case 'turno': return s
         case 'fimTurno':
-          return { ...s, game: { ...g, phase: 'pronto', at: proximoGrupo(g), got: [] } }
+          return { ...s, game: { ...g, phase: 'pronto', at: proximoGrupo(s, g), got: [] } }
         case 'fimRonda':
           return {
             ...s, game: {
-              ...g, phase: 'pronto', round: g.round + 1, at: proximoGrupo(g), got: [],
-              groups: g.groups.map(x => ({ ...x, round: 0 })), queue: shuffle(allWords(g), ctx.rand),
+              ...g, phase: 'pronto', round: g.round + 1, at: proximoGrupo(s, g), got: [],
+              groups: g.groups.map(x => ({ ...x, round: 0, vezes: 0 })), queue: shuffle(allWords(g), ctx.rand),
             },
           }
         case 'fim': return start(s, 'palavras', ctx)
@@ -318,18 +320,20 @@ function entrarNumGrupo(g: WordsGame, id: string): WordsGame {
   const menor = g.groups.reduce((m, x, i) => (x.ids.length < g.groups[m].ids.length ? i : m), 0)
   return { ...g, groups: g.groups.map((x, i) => (i === menor ? { ...x, ids: [...x.ids, id] } : x)) }
 }
+/** Se o grupo que ia jogar não tem quem adivinhe e há outro que tem, passa a vez. */
+const acertarVez = (s: State): State => (s.game?.kind === 'palavras' && s.game.phase === 'pronto' ? { ...s, game: { ...s.game, at: proximoGrupo(s, s.game, 0) } } : s)
 /** “Já venho” e “Já voltei”. */
 function sairOuVoltar(s: State, { playerId: id, fora }: { playerId: string; fora: boolean }): State {
   if (!s.players.some(p => p.id === id) || s.fora.includes(id) === fora) return s
   const g = s.game?.kind === 'palavras' && s.game.groups.length ? s.game : null
   // a meio do próprio turno não se sai
-  if (fora) return g?.phase === 'turno' && performer(s, g)?.id === id ? s : { ...s, fora: [...s.fora, id] }
+  if (fora) return g?.phase === 'turno' && performer(s, g)?.id === id ? s : acertarVez({ ...s, fora: [...s.fora, id] })
   const n = { ...s, fora: s.fora.filter(x => x !== id) }
-  return g && !g.groups.some(x => x.ids.includes(id)) ? { ...n, game: entrarNumGrupo(g, id) } : n
+  return acertarVez(g && !g.groups.some(x => x.ids.includes(id)) ? { ...n, game: entrarNumGrupo(g, id) } : n)
 }
 
 function step(s: State, a: Action, ctx: Ctx): State {
-  if (a.type === 'zerar') return { ...initial(), seco: s.seco, som: s.som, musica: s.musica, efeitos: s.efeitos, relogio: s.relogio, nivel: s.nivel, duelos: s.duelos, desafiar: s.desafiar, rodas: s.rodas }
+  if (a.type === 'zerar') return { ...initial(), seco: s.seco, som: s.som, musica: s.musica, efeitos: s.efeitos, relogio: s.relogio, simples: s.simples, nivel: s.nivel, duelos: s.duelos, desafiar: s.desafiar, rodas: s.rodas }
   if (a.type === 'frase.nova') return novaFrase(s, a)
   if (a.type === 'frase.tirar') return s.caixa.some(f => f.id === a.id && f.autor === a.playerId) ? { ...s, caixa: s.caixa.filter(f => f.id !== a.id || f.autor !== a.playerId) } : s
   if (a.type === 'desafio.novo') return novoDesafio(s, a, ctx)
@@ -354,9 +358,14 @@ function step(s: State, a: Action, ctx: Ctx): State {
   if (s.cena) {
     const x = s.cena
     if (a.type === 'cena.sair') return { ...(x.kind === 'missao' ? devolver(s, x) : s), timer: null, cena: null }
-    const d = x.kind === 'tabela' ? passoTabela(s, a, ctx) : x.kind === 'roda' ? passoRoda(s, x, a, ctx) : passoMissao(s, x, a, ctx)
+    const d = x.kind === 'tabela' ? passoTabela(s, a) : x.kind === 'roda' ? passoRoda(s, x, a, ctx) : passoMissao(s, x, a, ctx)
     if (d) return d
-    if (['go', 'start', 'vote', 'premios', 'previsoes'].includes(a.type) || (a.type === 'player.remove' && x.kind !== 'tabela' && (x.kind === 'roda' ? [x.quem] : [x.autor, ...alvosDe(x), x.por]).includes(a.id))) s = { ...s, cena: null, timer: null }
+    if (['go', 'start', 'vote', 'premios', 'previsoes'].includes(a.type) || (a.type === 'player.remove' && x.kind !== 'tabela' && (x.kind === 'roda' ? [x.quem] : [x.autor, ...alvosDe(x), x.por]).includes(a.id))) {
+      // uma acusação interrompida não apaga a missão que estava em curso, a não ser que quem saiu fizesse parte dela
+      const o = x.kind === 'missao' ? x.original : undefined
+      const fica = o && !(a.type === 'player.remove' && [o.autor, ...alvosDe(o)].includes(a.id))
+      s = { ...(x.kind === 'missao' && fica ? devolver(s, x) : s), cena: null, timer: null }
+    }
     else if (['skip', 'defend', 'reveal', 'duelo', 'roda', 'tabela', 'race.step'].includes(a.type)) return s
   }
   const tor = passoTorneio(s, a, ctx, (x, id) => start(x, id, ctx))
@@ -394,16 +403,21 @@ function step(s: State, a: Action, ctx: Ctx): State {
       const rest = { ...s, players: s.players.filter(p => p.id !== a.id) }
       if (g?.kind === 'impostor') {
         // sem a pessoa, a ronda pode ficar sem impostor: recomeça com outra palavra
-        if (g.phase === 'revelado') return rest
+        if (g.phase === 'revelado' || !g.order.includes(a.id)) return rest
         return rest.players.length >= 4 ? newImpostor(rest, ctx) : { ...rest, screen: 'menu', game: null, timer: null }
       }
-      if (g?.kind === 'palavras' && g.groups.length) {
+      if (g?.kind === 'palavras' && !g.groups.length) {
+        // ainda se escreve: as palavras de quem sai não entram no jogo
+        const { [a.id]: _, ...words } = g.words
+        return { ...rest, game: { ...g, words } }
+      }
+      if (g?.kind === 'palavras') {
         const groups = g.groups.map(x => ({ ...x, ids: x.ids.filter(i => i !== a.id) }))
         const game = { ...g, groups }
         if (!groups.some(x => x.ids.length)) return { ...rest, screen: 'menu', game: null, timer: null }
-        if (groups[g.at].ids.length) return { ...rest, game }
+        if (groups[g.at].ids.length) return acertarVez({ ...rest, game })
         if (g.phase === 'turno') return endTurn(rest, game, ctx)
-        return g.phase === 'pronto' || g.phase === 'grupos' ? { ...rest, game: { ...game, at: proximoGrupo(game) } } : { ...rest, game }
+        return g.phase === 'pronto' || g.phase === 'grupos' ? { ...rest, game: { ...game, at: proximoGrupo(rest, game) } } : { ...rest, game }
       }
       if (eGrupo(g)) return sairGrupo(rest, g, a.id)
       if (g?.kind === 'conhecer') return sairConhecer(rest, g, a.id)
@@ -477,7 +491,7 @@ function step(s: State, a: Action, ctx: Ctx): State {
     case 'groups.shuffle':
       return g?.kind === 'palavras' && g.phase === 'grupos' ? { ...s, game: sortearGrupos(s, g, ctx.rand) } : s
     case 'word.got': {
-      if (g?.kind !== 'palavras' || g.phase !== 'turno' || paused(s) || !g.queue.length) return s
+      if (g?.kind !== 'palavras' || g.phase !== 'turno' || paused(s) || !g.queue.length || (a.n !== undefined && a.n !== g.queue.length)) return s
       const [w, ...queue] = g.queue
       const groups = g.groups.map((x, i) => (i === g.at ? { ...x, round: x.round + 1, total: x.total + 1 } : x))
       const game = { ...g, queue, got: [...g.got, w], groups }
@@ -496,8 +510,9 @@ function step(s: State, a: Action, ctx: Ctx): State {
       const { [a.playerId]: _, ...votes } = g.votes
       return { ...s, game: { ...g, votes: novos.length ? { ...votes, [a.playerId]: novos } : votes } }
     }
-    case 'duelo': return s.screen === 'lobby' || s.timer || (g?.kind === 'cavalos' && g.phase === 'corrida') ? s : novoDuelo(s, ctx)
-    case 'roda': return s.screen === 'lobby' || s.timer || (g?.kind === 'cavalos' && g.phase === 'corrida') || !s.players.length ? s : novaRoda(s, pick(aquiOuTodos(s, 1), ctx.rand), ctx)
+    case 'duelo': return s.screen === 'lobby' || s.timer || s.desafio || (g?.kind === 'cavalos' && g.phase === 'corrida') ? s : novoDuelo(s, ctx)
+    // um desafio ou um duelo ainda aberto não tem sempre relógio: por cima dele nada se abre
+    case 'roda': return s.screen === 'lobby' || s.timer || s.desafio || s.duelo || (g?.kind === 'cavalos' && g.phase === 'corrida') || !s.players.length ? s : novaRoda(s, pick(aquiOuTodos(s, 1), ctx.rand), ctx)
     case 'previsoes': return s.players.length < 3 ? { ...s, aviso: 'As previsões precisam de pelo menos 3 pessoas no grupo.' } : abrirPrevisoes(s, ctx)
     case 'previsao.nova': return novaPrevisao(s, a)
     case 'previsao.tirar': return g?.kind === 'previsoes' && g.phase === 'escrever' ? { ...s, previsoes: s.previsoes.filter(p => p.id !== a.id || p.autor !== a.playerId) } : s
@@ -505,7 +520,7 @@ function step(s: State, a: Action, ctx: Ctx): State {
     case 'cena.sair': case 'roda.girar': case 'missao.reparei': case 'missao.escolher': case 'missao.julgar': case 'missao.decidir': case 'duelo.aposta': return s
     case 'desafio.votar': case 'desafio.voto': case 'desafio.recusar': case 'desafio.decidir': case 'desafio.sair': case 'desafio.limite': case 'desafio.numero': return s
     case 'duelo.sair': case 'duelo.pronto': case 'duelo.valor': case 'duelo.jogada': case 'duelo.recusar': return s
-    case 'tabela': return s.screen === 'lobby' || s.timer ? s : mostrarTabela(s, ctx)
+    case 'tabela': return s.screen === 'lobby' || s.timer || s.desafio || s.duelo ? s : mostrarTabela(s, ctx)
     case 'premios': {
       const lista = premiosDaNoite(s)
       if (!lista.length) return { ...s, aviso: 'Ainda não há prémios para dar. Joguem primeiro com os telemóveis.' }
@@ -519,13 +534,15 @@ export function recuperar(s: State): State {
   const g = s.game
   const velho = (g?.kind === 'palavras' && !Array.isArray(g.groups)) || (g?.kind === 'cavalos' && g.side.length !== PISTA - 1)
     || (g?.kind === 'impostor' && !g.votes)
+    // as perguntas mudaram de sítio numa versão nova
+    || (g?.kind === 'conhecer' && Object.values(g.fichas).flat().some(f => !conhecerCartas[f.q]))
     || (g?.kind === 'card' && (!g.votes || !SURPRESA.includes(g.deck)))
   return { ...initial(), ...s, duelo: s.duelo && { ...s.duelo, apostas: s.duelo.apostas ?? {}, jogadas: s.duelo.jogadas ?? {} }, vote: s.vote?.every(x => TODOS.includes(x)) ? s.vote : null, ...(velho ? { game: null, timer: null, screen: 'menu' as const } : {}) }
 }
 
 export function reduce(s: State, a: Action, ctx: Ctx): State {
   const feito = marcarTorneio(s, marcarRoda(s, pontuar(s, anotar(s, step(s.aviso ? { ...s, aviso: null } : s, a, ctx)), ctx), ctx), ctx)
-  const quase = surpresa(s, chamarMissao(s, chamar(s, chamarTabela(s, avisarPrevisoes(s, feito, a, ctx), a, ctx), a, ctx), a, ctx), a, ctx)
+  const quase = surpresa(s, chamarMissao(s, chamar(s, avisarPrevisoes(s, feito, a, ctx), a, ctx), a, ctx), a, ctx)
   const out = sortearAgente(s, quase, a, ctx)
   // um timeout prematuro não deve apagar o aviso nem provocar novo envio
   return a.type === 'timeout' && out.game === s.game && out.cena === s.cena && out.timer === s.timer ? s : out

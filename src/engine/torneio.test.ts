@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { fazerCopia, lerCopia } from './copia'
 import { podioDe } from './podio'
 import { initial, performer, recuperar, reduce, type Ctx } from './reducer'
 import { campeao, JOGOS_TORNEIO } from './torneio'
@@ -144,23 +143,6 @@ describe('já venho', () => {
     const m = mesa(4)
     m.go({ type: 'player.fora', playerId: m.ids[0], fora: true }); m.go({ type: 'player.remove', id: m.ids[0] })
     expect(m.s.fora).toEqual([])
-  })
-})
-
-describe('cópia da sala', () => {
-  it('guarda o grupo e os pontos, sem o jogo a meio', () => {
-    const m = mesa(5)
-    m.go({ type: 'start', id: 'cavalos' }); jogar(m)
-    const t = fazerCopia('P8G8', m.s, 'agora'), c = lerCopia(t)!
-    expect(c.room).toBe('P8G8')
-    expect(c.state).toMatchObject({ screen: 'lobby', game: null, timer: null, pontos: m.s.pontos, contas: m.s.contas })
-    expect(c.state.players.map(p => p.name)).toEqual(m.s.players.map(p => p.name))
-    expect(t).not.toMatch(/passe|claims|token/)
-  })
-  it('recusa o que não é cópia e arranja o que vem estragado', () => {
-    for (const x of ['', '{}', 'null', '[]', '{"tipo":"nye-party-hub","room":"P8G8","state":{"players":[{"id":3}]}}']) expect(lerCopia(x)).toBeNull()
-    const c = lerCopia(JSON.stringify({ tipo: 'nye-party-hub', room: 'P8G8', state: { players: [], pontos: 'x', fila: {}, seco: true } }))!
-    expect(c.state).toMatchObject({ pontos: {}, fila: [], seco: true })
   })
 })
 
