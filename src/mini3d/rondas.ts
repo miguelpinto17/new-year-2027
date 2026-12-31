@@ -47,7 +47,7 @@ export class Pistola3D extends AsRondas {
       const s = i ? -1 : 1
       const e = new THREE.Mesh(new THREE.SphereGeometry(1.05, 32, 20, 0, Math.PI * 2, 0, 0.95).rotateZ(-Math.PI / 2 * s) as THREE.BufferGeometry, new THREE.MeshStandardMaterial({ color: this.op.cores[i], emissive: this.op.cores[i], emissiveIntensity: 0.5, transparent: true, opacity: 0.45, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false }))
       e.position.set(-s * this.x + s * 0.1, 1.05, 0.2); this.cena.add(e); this.escudo.push(e)
-      this.balas.push(Array.from({ length: MAX_BALAS }, (_, k) => { const m = malha(new THREE.CapsuleGeometry(0.085, 0.2, 6, 14), latao, false); m.position.set(-s * this.x + (k - 1) * 0.34, 3, 0.1); this.cena.add(m); return m }))
+      this.balas.push(Array.from({ length: MAX_BALAS }, (_, k) => { const m = malha(new THREE.CapsuleGeometry(0.085, 0.2, 6, 14), latao, false); m.position.set(-s * this.x + (k - 1) * 0.34, 2.6, 0.1); this.cena.add(m); return m }))
       const t = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.5, 6, 12).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff2b0' })); t.visible = false; this.cena.add(t); this.tiro.push(t)
       const c = clarao('#ffd070', 2.2, 0); c.position.set(-s * (this.x - 1), 1.35, 0.4); this.cena.add(c); this.clarao.push(c)
     })
@@ -80,14 +80,14 @@ export class Pistola3D extends AsRondas {
       const abre = v === DEFENDE ? suave(AGORA - 0.25, AGORA - 0.05, t) * (caiu && g !== i ? 1 - suave(AGORA + 0.14, AGORA + 0.3, t) : 1) : 0
       this.escudo[i].visible = abre > 0.01; this.escudo[i].scale.setScalar(Math.max(0.01, abre)); this.escudo[i].material.emissiveIntensity = 0.4 + (dispara(1 - i) ? 1.4 * Math.exp(-Math.abs(t - AGORA - 0.16) * 7) : 0)
       const n = mostra && t < AGORA ? this.era.balas[i] : r?.balas[i] ?? 0
-      this.balas[i].forEach((m, k) => { const alvo = k < n ? 1 : 0.0001, q = 1 - Math.exp(-dt * 12); m.scale.setScalar(mistura(m.scale.x, alvo, q)); m.visible = m.scale.x > 0.02; m.rotation.y = T * 1.5; m.rotation.z = 0.2; m.position.y = 3 + Math.sin(T * 2.2 + k * 0.7) * 0.05 + (n >= MAX_BALAS ? Math.abs(Math.sin(T * 6 + k)) * 0.1 : 0) })
+      this.balas[i].forEach((m, k) => { const alvo = k < n ? 1 : 0.0001, q = 1 - Math.exp(-dt * 12); m.scale.setScalar(mistura(m.scale.x, alvo, q)); m.visible = m.scale.x > 0.02; m.rotation.y = T * 1.5; m.rotation.z = 0.2; m.position.y = 2.6 + Math.sin(T * 2.2 + k * 0.7) * 0.05 + (n >= MAX_BALAS ? Math.abs(Math.sin(T * 6 + k)) * 0.1 : 0) })
       // a bala vai até ao outro, ou até meio se as duas chocarem
       const choca = dispara(0) && dispara(1) && g === null, longe = choca ? this.x - 0.2 : 2 * this.x - 1.6, p = this.tiro[i]
       p.visible = dispara(i) && t > AGORA && voo < 1; p.position.set(-s * (this.x - 1) + s * longe * voo, 1.38, 0.3); p.scale.setScalar(this.era.balas[i] >= MAX_BALAS ? 2.2 : 1)
       this.clarao[i].material.opacity = recuo
     })
     // carregar vê-se: uma faísca dourada junto às balas
-    if (mostra && t > AGORA && t < AGORA + dt * 1.5) l!.forEach((v, i) => { if (v === CARREGA) this.choque((i ? 1 : -1) * this.x, 2.9, 0.2, 10) })
+    if (mostra && t > AGORA && t < AGORA + dt * 1.5) l!.forEach((v, i) => { if (v === CARREGA) this.choque((i ? 1 : -1) * this.x, 2.6, 0.2, 10) })
   }
 }
 

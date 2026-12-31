@@ -89,8 +89,8 @@ export abstract class Arcada extends Palco<EstadoMini> {
       q.baixo *= Math.exp(-dt * 11); q.cabeca.scale.y = 1 - 0.55 * q.baixo; q.m.emissiveIntensity = 0.12 + 0.7 * q.baixo; q.luz.material.opacity = 0.75 * q.baixo
     }
     this.faiscas.passo(dt); this.papel.passo(dt); this.povo.passo(T, this.animo); this.led.passo(T, 0.3 + this.animo * 0.6); this.feixes.passo(T)
-    // os cartões e o título ocupam o cimo do ecrã
-    this.enquadrar(9.4, 5.6, 10); cam.position.set(Math.sin(T * 0.3) * 0.5, 3.1, 10); cam.lookAt(0, 1.95, 0); cam.updateMatrixWorld()
+    // os cartões e o título ocupam o cimo do ecrã, e o chão da TV tapa-lhe a oitava parte de baixo
+    this.enquadrar(9.4, 6.1, 10); cam.position.set(Math.sin(T * 0.3) * 0.5, 2.9, 10); cam.lookAt(0, 1.5, 0); cam.updateMatrixWorld()
     for (const b of this.b) b.encara(cam)
   }
 }
@@ -153,9 +153,9 @@ export class Reflexos3D extends Arcada {
   protected cenario() {
     const preto = mat('#1a1022', 0.35, 0.5), poste = malha(new THREE.CylinderGeometry(0.09, 0.12, 1.4, 20), preto); poste.position.set(0, 0.7, -0.4)
     const pe = malha(new THREE.CylinderGeometry(0.5, 0.6, 0.14, 32), preto); pe.position.set(0, 0.08, -0.4)
-    const caixa = malha(new RoundedBoxGeometry(1.24, 2.4, 0.5, 4, 0.16), preto); caixa.position.set(0, 2.5, -0.4); this.cena.add(poste, pe, caixa)
+    const caixa = malha(new RoundedBoxGeometry(1.24, 2.4, 0.5, 4, 0.16), preto); caixa.position.set(0, 2.15, -0.4); this.cena.add(poste, pe, caixa)
     ;['#ff1f3d', '#35ff5a'].forEach((cor, k) => {
-      const y = 3.06 - k * 1.12, m = mat(cor, 0.3, 0, { emissive: cor, emissiveIntensity: 0 })
+      const y = 2.71 - k * 1.12, m = mat(cor, 0.3, 0, { emissive: cor, emissiveIntensity: 0 })
       const l = malha(new THREE.SphereGeometry(0.42, 32, 18).scale(1, 1, 0.45), m, false); l.position.set(0, y, -0.14)
       const pala = malha(new THREE.CylinderGeometry(0.47, 0.47, 0.34, 32, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), mat('#1a1022', 0.4, 0.4, { side: THREE.DoubleSide })); pala.position.set(0, y, 0)
       const s = clarao(cor, 3.2, 0); s.position.set(0, y, 0.25); this.cena.add(l, pala, s); this.luz.push({ m, s })
@@ -197,7 +197,7 @@ export class Relogio3D extends Arcada {
     })
     const capa = (cor: string) => tela(256, 256, x => { x.fillStyle = cor; x.fillRect(0, 0, 256, 256); x.fillStyle = '#2a0038'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '190px Shrikhand, serif'; x.fillText('?', 128, 136) })
     this.op.cores.forEach((cor, i) => {
-      const grupo = new THREE.Group(); grupo.position.set(i ? 1.12 : -1.12, 2.35, -0.5)
+      const grupo = new THREE.Group(); grupo.position.set(i ? 1.12 : -1.12, 2.1, -0.5)
       const aro = malha(new THREE.TorusGeometry(1, 0.1, 16, 64), mat(cor, 0.3, 0.2)), fundo = malha(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ map: cara, toneMapped: false, color: '#ffffff' }), false)
       const tampa = new THREE.Mesh(new THREE.CircleGeometry(0.96, 64), new THREE.MeshBasicMaterial({ map: capa(cor), toneMapped: false })); tampa.position.z = 0.09
       const ponteiro = new THREE.Group(); ponteiro.position.z = 0.05; ponteiro.add(malha(new THREE.BoxGeometry(0.07, 0.86, 0.03).translate(0, 0.36, 0), mat('#e4002b', 0.35), false), malha(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 24).rotateX(Math.PI / 2), mat('#2a0038', 0.3), false))

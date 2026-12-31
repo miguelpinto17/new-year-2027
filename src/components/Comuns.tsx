@@ -13,7 +13,7 @@ import type { Papel } from '../net/protocol'
 export type Act = (a: Action) => void
 
 export const enderecoSala = (room: string, papel: Papel) => `${location.origin}${location.pathname}?room=${room}#/${papel}`
-const soNestePc = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+export const soNestePc = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 
 export function Qr({ room, papel, className = '' }: { room: string; papel: Papel; className?: string }) {
   return (

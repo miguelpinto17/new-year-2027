@@ -478,3 +478,72 @@
 .vestir-opcoes canvas { width: 100%; aspect-ratio: 1; }
 .vestir-cor { width: 3rem; aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 2px #ffffff59; }
 @media (prefers-reduced-motion: reduce) { .vestir-opcoes button { transition: none; } }
+
+/* ---- ligar telemóveis: um bilhete para quem joga, um comando para quem manda ---- */
+.ligar { position: fixed; inset: 0; z-index: 30; overflow-y: auto; font-size: clamp(0.8rem, min(1.05vw, 1.86vh), 2.4rem);
+  background: radial-gradient(60% 75% at 30% 45%, #b30c86 0%, transparent 70%), radial-gradient(45% 60% at 88% 40%, #5a1478 0%, transparent 75%), var(--color-ameixa); }
+.ligar-meio { min-height: 100%; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) 23em; gap: 1.2em 2.8em; padding: 1.9em 3.2em 1.4em; }
+.ligar :is(header, footer) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 2em; }
+.ligar .montra-titulo { font-size: 4em; }
+.ligar-rede { background: var(--color-ameixa); border-radius: 1em; padding: 0.7em 1.2em; font-weight: 600; }
+.ligar-qr { background: #fff; border-radius: 1em; padding: 5.5%; }
+.ligar-qr svg { display: block; width: 100%; height: auto; }
+
+.ligar-bilhete { --rasgo: 1.5em; align-self: center; display: grid; grid-template-columns: 34em minmax(0, 1fr); background: var(--color-amarelo); color: var(--color-ameixa); border-radius: 2em;
+  animation: ligar-cai 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  /* as duas mordidas do picotado, à altura da dobra entre o código e o talão */
+  mask: radial-gradient(circle at 34em 0, transparent var(--rasgo), #000 calc(var(--rasgo) + 1px)) top / 100% 51% no-repeat, radial-gradient(circle at 34em 100%, transparent var(--rasgo), #000 calc(var(--rasgo) + 1px)) bottom / 100% 51% no-repeat; }
+.ligar-bilhete > .ligar-qr { margin: 1.7em 2.2em 1.7em 1.7em; }
+.ligar-talao { display: flex; flex-direction: column; justify-content: space-between; gap: 1.2em; padding: 2em 2.2em 1.9em 2.4em; border-left: 0.28em dashed #2a003866; margin-block: 2.2em; padding-block: 0; }
+.ligar-talao h3 { font: 400 3.7em/1 var(--font-festa); }
+.ligar-talao ol { display: grid; gap: 0.62em; font: 600 1.85em/1.15 var(--font-sans); counter-reset: passo; }
+.ligar-talao li { display: flex; align-items: center; gap: 0.6em; counter-increment: passo; }
+.ligar-talao li::before { content: counter(passo); flex: none; display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--color-ameixa); color: var(--color-amarelo); font-weight: 700; }
+.ligar-sala { display: grid; gap: 0.7em; }
+.ligar-sala > p:first-child { font-size: 1.2em; font-weight: 500; line-height: 1.3; }
+.ligar-sala strong { overflow-wrap: anywhere; }
+.ligar-letras { display: flex; gap: 0.16em; font: 800 4.2em/1 var(--font-sans); }
+.ligar-letras span { display: grid; place-items: center; width: 1.24em; height: 1.36em; border-radius: 0.24em; background: var(--color-ameixa); color: #fff; }
+
+.ligar-comando { align-self: center; display: flex; flex-direction: column; gap: 0.8em; padding: 1.2em 1.4em 1.5em; border-radius: 3.4em 3.4em 4.6em 4.6em; background: linear-gradient(100deg, #4a1466, #35084b 55%, #260036);
+  box-shadow: inset 0.16em 0.2em 0 #ffffff2e, inset -0.2em -0.5em 0 #00000040, 0 1.4em 2.6em #0000005e; animation: ligar-cai 0.55s 0.1s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.ligar-topo { display: flex; align-items: center; justify-content: center; gap: 0.6em; font-weight: 600; font-size: 1.15em; }
+.ligar-luz { width: 0.85em; height: 0.85em; border-radius: 50%; background: #ffffff38; }
+.ligar-luz.acesa { background: var(--color-lima); box-shadow: 0 0 0.9em 0.1em var(--color-lima); }
+.ligar-comando h3 { font: 700 1.9em/1.1 var(--font-sans); text-align: center; color: var(--color-ciano); }
+.ligar-ecra { display: grid; gap: 0.6em; padding: 1em; border-radius: 1.5em; background: #1a0024; font-size: 1.12em; line-height: 1.3; box-shadow: inset 0 0.2em 0.6em #000; }
+.ligar-ecra .ligar-qr { width: 10.5em; margin-inline: auto; border-radius: 0.8em; }
+.ligar-ecra label { font-size: 1.15em; line-height: 1.2; color: var(--color-amarelo); }
+.ligar-ecra .campo { font-size: max(16px, 1.1em); }
+.ligar-ecra p { color: var(--color-suave); }
+.ligar-ecra .ligar-aviso { color: var(--color-amarelo); font-weight: 600; }
+.ligar-ecra .ligar-aviso:empty { display: none; }
+.ligar-botoes { display: flex; flex-wrap: wrap; gap: 0.5em; }
+.ligar-botoes .btn { flex: 1 1 auto; min-height: 2.7em; padding: 0.3em 0.8em; }
+.ligar-teclas { display: flex; justify-content: center; gap: 1.1em; }
+.ligar-teclas i { width: 2.1em; height: 2.1em; border-radius: 50%; background: var(--color-amarelo); box-shadow: inset 0 -0.3em 0 #00000030, 0 0.25em 0 #0000004d; }
+.ligar-teclas i:nth-child(2) { background: var(--color-ciano); }
+.ligar-teclas i:nth-child(3) { background: var(--color-lima); }
+.ligar-teclas i:nth-child(4) { background: var(--color-rubi); }
+
+.ligar footer { justify-content: flex-start; min-height: 4.4em; }
+.ligar footer .consola-principal { flex: none; font-size: 1.7em; }
+.ligar-gente { display: flex; align-items: center; gap: 1.2em; min-width: 0; }
+.ligar-gente > p { flex: none; font-size: 1.35em; font-weight: 600; }
+.ligar-gente > p strong { font-size: 1.5em; color: var(--color-lima); }
+.ligar-gente ul { display: flex; flex-wrap: wrap; gap: 0.4em; max-height: 4.6em; overflow: hidden; }
+.ligar-gente li { display: flex; align-items: center; gap: 0.35em; max-width: 9.5em; padding: 0.22em 0.75em 0.22em 0.5em; border-radius: 99em; background: #ffffff21; animation: ligar-cai 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.ligar-gente li b { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes ligar-cai { from { opacity: 0; transform: translateY(-1.6em) rotate(-1.5deg); } }
+/* num ecrã estreito ficam um por baixo do outro */
+@media (max-width: 900px) {
+  .ligar { font-size: 1rem; }
+  .ligar-meio { grid-template: none / minmax(0, 1fr); padding: 1.2em; }
+  .ligar .montra-titulo { font-size: 2.4em; }
+  .ligar-bilhete { grid-template-columns: minmax(0, 1fr); mask: none; }
+  .ligar-bilhete > .ligar-qr { margin: 1.2em; }
+  .ligar-talao { border: 0; margin: 0; padding: 0 1.2em 1.4em; }
+  .ligar-talao h3 { font-size: 2.4em; } .ligar-talao ol { font-size: 1.2em; } .ligar-letras { font-size: 3em; }
+  .ligar footer { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .ligar :is(.ligar-bilhete, .ligar-comando, li) { animation: none; } }

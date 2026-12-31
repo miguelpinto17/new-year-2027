@@ -379,7 +379,9 @@ function Sumo(j: Jogo) {
     <button aria-label="Empurrar: carrega e larga" disabled={!pode} {...parado} onPointerDown={e => { if (!pode) return; e.currentTarget.setPointerCapture(e.pointerId); vibrar(15); setF(1); setDesde(performance.now()) }} onPointerUp={largar} onPointerCancel={() => setDesde(null)} onClick={e => { if (e.detail === 0) jogar(60) }}
       className={`tecla-jogo tecla-meia relative min-h-[32dvh] w-full touch-none select-none overflow-hidden rounded-3xl bg-laranja p-4 text-ameixa ${!pode && v === DESVIA ? 'opacity-40' : ''}`}>
       <span className="absolute inset-x-0 bottom-0 bg-rubi" style={{ height: `${mostra}%` }} />
-      <span className="absolute inset-x-0 border-t-4 border-dashed border-ameixa/50" style={{ bottom: `${CURTO}%` }} /><span className="absolute inset-x-0 border-t-4 border-dashed border-ameixa/50" style={{ bottom: `${CAI}%` }} />
+      {/* marcas só dos lados, para não riscarem as letras */}
+      {[CURTO, CAI].map(x => <span key={x} className="absolute left-0 h-1 w-[12%] bg-ameixa/60" style={{ bottom: `${x}%` }} />)}
+      {[CURTO, CAI].map(x => <span key={`d${x}`} className="absolute right-0 h-1 w-[12%] bg-ameixa/60" style={{ bottom: `${x}%` }} />)}
       <span className="relative -top-[4.8dvh] grid gap-1"><span className="font-letreiro text-4xl leading-tight">{mostra ? mostra : 'Empurrar'}</span><span className="text-lg font-semibold">{mostra ? tipo : 'Carrega e larga'}</span></span></button>
     <button aria-pressed={v === DESVIA} disabled={!pode || preso} onClick={() => jogar(DESVIA)} className={`tecla-jogo tecla-meia min-h-[13dvh] w-full touch-manipulation rounded-3xl border-4 bg-ciano font-letreiro text-3xl text-ameixa ${v === DESVIA ? 'border-claro' : 'border-transparent'} ${!pode && v !== DESVIA ? 'opacity-40' : ''}`}>Desviar</button>
     <div className="relative h-4 rounded-full bg-botao" role="img" aria-label={terreno >= 0 ? 'Estás em vantagem ou ao centro' : 'Estás a recuar'}><span className="absolute top-1/2 size-7 -translate-1/2 rounded-full bg-amarelo transition-[left] duration-500" style={{ left: `${50 + terreno * 0.46}%` }} /></div>

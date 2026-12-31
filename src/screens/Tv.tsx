@@ -10,10 +10,10 @@ import { porSimples } from '../lib/simples'
 import { acordarSom, calarMusica, cortarMeta, porAmbiente, porCorrida, porMusica, proximasMusicas, setEfeitos, setSom, somPronto, calarRufo, rufo, tocar } from '../lib/sound'
 import { faltaParaMeiaNoite, festa, useEcraLigado, useTick } from '../lib/util'
 import { paused, PISTA, timeLeft } from '../engine/reducer'
-import { MAX_PASSE, MIN_PASSE } from '../net/passe'
 import { useHost } from '../net/useHost'
-import { Consola, Qr, type Act } from '../components/Comuns'
+import { Consola, type Act } from '../components/Comuns'
 import { MesaTv } from '../components/MesaSom'
+import { Ligar } from '../components/Ligar'
 import { DeMaoEmMao } from '../components/Segredo'
 import { CHEGADA } from '../components/Corrida'
 import { MissaoTv } from '../components/Missao'
@@ -182,55 +182,6 @@ function Aviso({ pub }: { pub: Pub }) {
   return ver && texto ? <p role="alert" className="rounded-xl bg-ameixa px-4 py-2 font-semibold text-amarelo">{texto}</p> : null
 }
 
-/** Escreve-se à frente de todos, por isso aparece em pontinhos. */
-function Passe({ tem, mudar }: { tem: boolean; mudar: (p: string) => boolean }) {
-  const [passe, setPasse] = useState('')
-  const [msg, setMsg] = useState('')
-  const guardar = (p: string) => { const ok = mudar(p); setMsg(!ok ? `Precisa de ter pelo menos ${MIN_PASSE} letras ou números.` : p ? 'Palavra-passe guardada.' : 'Palavra-passe apagada.'); if (ok) setPasse('') }
-  return (
-    <form className="painel tv-mini flex flex-wrap items-center gap-x-5 gap-y-2 px-6 py-4" onSubmit={e => { e.preventDefault(); guardar(passe) }}>
-      <label htmlFor="passe" className="min-w-64 flex-1"><strong>Jogar e comandar no mesmo telemóvel.</strong> {tem ? 'Já há uma palavra-passe: no telemóvel, toca no teu emoji e escreve-a. Mudá-la ou apagá-la tira o comando a quem o tem.' : 'Escolhe uma palavra-passe. Evita o teu nome: é a primeira coisa que vão tentar.'}</label>
-      <input id="passe" type="password" className="campo w-56!" autoComplete="new-password" maxLength={MAX_PASSE} placeholder={tem ? 'Nova palavra-passe' : 'Palavra-passe'} value={passe} onChange={e => { setPasse(e.target.value); setMsg('') }} />
-      <button className="btn" disabled={!passe.trim()}>Guardar</button>
-      {tem && <button type="button" className="btn" onClick={() => guardar('')}>Apagar</button>}
-      <span role="status" className="font-semibold text-amarelo empty:hidden">{msg}</span>
-    </form>
-  )
-}
-
-/** Os códigos só aparecem quando alguém os pede ou quando um jogo precisa deles. */
-function Codigos({ room, rede, comando, pub, fechar, temPasse, mudarPasse }: { temPasse: boolean; mudarPasse: (p: string) => boolean; room: string; rede: string; comando: boolean; pub: Pub; fechar: () => void }) {
-  return (
-    <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-rosa p-6" role="dialog" aria-modal="true" aria-label="Ligar telemóveis">
-      <Focos />
-      <div className="flex w-full max-w-[1500px] flex-col gap-[3vh]">
-        <h2 className="frase-m">Liga o teu telemóvel</h2>
-        <div className="grid gap-[3vw] md:grid-cols-2">
-          <section className="flex flex-wrap items-center gap-6">
-            <Qr room={room} papel="jogador" className="w-[min(40vh,70vw)]" />
-            <div className="min-w-48 flex-1 space-y-3">
-              <h3 className="titulo text-[clamp(1.6rem,2.6vw,3rem)] leading-none">Para jogar</h3>
-              <p className="tv-texto">Todos leem este código e escolhem o seu nome.</p>
-              <p className="regra tv-texto" aria-live="polite">{pub.online.length} {pub.online.length === 1 ? 'ligado' : 'ligados'}</p>
-            </div>
-          </section>
-          <section className="flex flex-wrap items-center gap-6">
-            <Qr room={room} papel="comando" className="w-[min(40vh,70vw)]" />
-            <div className="min-w-48 flex-1 space-y-3">
-              <h3 className="titulo text-[clamp(1.6rem,2.6vw,3rem)] leading-none">Para comandar</h3>
-              <p className="tv-texto">{temPasse ? 'Lê este código e escreve a palavra-passe no telemóvel.' : 'Primeiro, escolhe uma palavra-passe aqui em baixo. Sem ela, nenhum telemóvel pode comandar.'}</p>
-              <p className="regra tv-texto" aria-live="polite">{comando ? 'Comando ligado' : 'Sem comando'}</p>
-            </div>
-          </section>
-        </div>
-        <Passe tem={temPasse} mudar={mudarPasse} />
-        {rede !== 'ligada' && <p role="status" className="painel tv-texto px-6 py-3">{rede === 'a ligar' ? 'A gerar o código...' : 'Sem ligação aos telemóveis. A tentar de novo; o PC funciona na mesma.'}</p>}
-        <button className="btn btn-amarelo tv-texto self-start" autoFocus onClick={fechar}>Fechar</button>
-      </div>
-    </div>
-  )
-}
-
 export function Tv() {
   const { pub, act, ver, room, rede, comando, temPasse, mudarPasse } = useHost()
   const [emMao, setEmMao] = useState(false)
@@ -322,7 +273,7 @@ export function Tv() {
       <Abertura pub={pub} />
       <ReacoesTv />
       <Entradas pub={pub} pode={(pub.screen === 'lobby' || pub.screen === 'menu') && !interrompido && !codigos} />
-      {codigos && <Codigos room={room} rede={rede} comando={comando} pub={pub} temPasse={temPasse} mudarPasse={mudarPasse} fechar={() => setCodigos(false)} />}
+      {codigos && <Ligar room={room} rede={rede} comando={comando} pub={pub} temPasse={temPasse} mudarPasse={mudarPasse} fechar={() => setCodigos(false)} />}
       {aberto && (
         <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-ameixa p-6" role="dialog" aria-modal="true" aria-label="Jogar sem telemóvel">
           <div className="w-full max-w-xl space-y-5">
