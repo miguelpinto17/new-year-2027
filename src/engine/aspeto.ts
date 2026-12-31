@@ -14,12 +14,20 @@ export const PARTES = Object.keys(OPCOES) as Parte[]
 export const TONS = ['#ffdcbc', '#ffc48c', '#e9a469', '#c47c4c', '#925631', '#623820', '#8fe06a', '#c9a0ff']
 export const CABELOS = ['#19110f', '#2a1610', '#5b3220', '#8d5c33', '#eebb4d', '#c8501c', '#ebe6ee', '#ff4fa3', '#2f7bff', '#3fc244']
 
-/** Quem ainda não escolheu fica com o boneco simples; só a cor do cabelo varia, sempre igual para a mesma pessoa. */
+/** Número grande e bem baralhado a partir de um id: ids parecidos dão números muito diferentes. */
+export function baralho(id: string): number {
+  let h = 2166136261
+  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909)
+  return (h ^ (h >>> 16)) >>> 0
+}
+/** Quem ainda não escolheu recebe um boneco só seu, sempre igual para a mesma pessoa. Sem barba nem peles de fantasia: isso é cada um que escolhe. */
 export function aspetoDe(p: { id: string; aspeto?: Aspeto }): Aspeto {
   if (p.aspeto) return p.aspeto
-  let h = 0
-  for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) >>> 0
-  return { pele: 1, corte: 0, cor: h % 6, barba: 0, oculos: 0, topo: 0 }
+  let h = baralho(p.id)
+  const tira = (n: number) => { const x = h % n; h = Math.floor(h / n); return x }
+  const cor = tira(8), oculos = tira(8), topo = tira(12)
+  return { pele: tira(6), corte: tira(7), cor: cor < 6 ? cor : cor + 1, barba: 0, oculos: [1, 2, 1][oculos] ?? 0, topo: [1, 6, 5, 4][topo] ?? 0 }
 }
 export const aspetoSorteado = (rand: () => number) => Object.fromEntries(PARTES.map(k => [k, Math.floor(rand() * OPCOES[k].length)])) as Aspeto
 /** Só passa o que existe, e sem nada a mais. */

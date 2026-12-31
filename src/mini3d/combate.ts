@@ -7,7 +7,7 @@ import { malha, mat, Palco, suave } from './palco'
 export interface EstadoCombate { /** quem se enfrenta, à esquerda e à direita */ lutam: Gente[]; povo: Gente[]; /** em quem cada pessoa votou; vazio enquanto é segredo */ votos: Record<string, string> }
 interface Pessoa { b: Boneco; id: string; x: number; y: number; z: number; tx: number; ty: number; tz: number; lado: number; torce: boolean }
 
-const FILAS = 3, DEGRAU = 0.62, FRENTE = -Math.PI / 2
+const FILAS = 3, DEGRAU = 0.64, FRENTE = -Math.PI / 2
 /** A entrada em combate: os dois frente a frente e o público atrás de quem apoia. */
 export class Combate extends Palco<EstadoCombate> {
   private lutam: Boneco[] = []
@@ -23,7 +23,7 @@ export class Combate extends Palco<EstadoCombate> {
       const s = i ? 1 : -1, d = new THREE.Mesh(new THREE.RingGeometry(0.82, 0.96, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: cor })); d.position.set(s * 1.25, 0.012, 0.9); this.cena.add(d)
       if (povo.length) for (let f = 1; f < FILAS; f++) { const c = malha(new RoundedBoxGeometry(5.6, DEGRAU * f, 1.05, 3, 0.05), mat('#7a1fa6', 0.35)); c.position.set(s * 5.2, (DEGRAU * f) / 2, -0.5 - f * 1.05); this.cena.add(c) }
     }
-    lutam.forEach((g, i) => { const b = new Boneco(g, CORES[i], 0.3); b.grupo.scale.setScalar(1.5); this.cena.add(b.grupo); this.lutam.push(b) })
+    lutam.forEach((g, i) => { const b = new Boneco(g, CORES[i], 0.3); b.grupo.scale.setScalar(1.5); /* o nome já vem no cartão */ b.nome.visible = false; this.cena.add(b.grupo); this.lutam.push(b) })
     povo.forEach((g, i) => { const b = new Boneco(g, CORES[(i + 2) % CORES.length], 0.2); this.cena.add(b.grupo); this.povo.push({ b, id: g.id, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, lado: 0, torce: false }) })
     this.arrumar(); for (const p of this.povo) { p.x = p.tx; p.y = p.ty; p.z = p.tz }
     this.led = new Led(9, 2.6, ''); this.led.grupo.position.set(0, 4, -5.4); this.cena.add(this.led.grupo)
@@ -35,10 +35,15 @@ export class Combate extends Palco<EstadoCombate> {
   }
   /** Quem votou fica do lado de quem apoia; os outros repartem-se pelos dois lados. */
   private arrumar() {
-    const lados: Pessoa[][] = [[], []], ids = this.e.lutam.map(g => g.id)
+    const lados: Pessoa[][] = [[], []], antes = new Map(this.povo.map(p => [p, p.lado])), ids = this.e.lutam.map(g => g.id)
     for (const p of this.povo) { const v = ids.indexOf(this.e.votos[p.id] ?? ''); p.torce = v >= 0; if (v >= 0) lados[v].push(p) }
     for (const p of this.povo) if (!p.torce) lados[lados[1].length < lados[0].length ? 1 : 0].push(p)
-    lados.forEach((l, i) => l.forEach((p, k) => { const f = k % FILAS, c = Math.floor(k / FILAS); p.lado = i ? 1 : -1; p.tx = p.lado * (3.15 + c * 1.02 + f * 0.34); p.ty = f * DEGRAU; p.tz = -0.4 - f * 1.05 }))
+    lados.forEach((l, i) => {
+      // quem já lá estava fica no lugar; quem muda de lado ocupa os que sobram
+      const s = i ? 1 : -1; l.sort((a, b) => Number(antes.get(b) === s) - Number(antes.get(a) === s))
+      const colunas = Math.ceil(l.length / FILAS), passo = Math.min(1.12, 3.7 / Math.max(1, colunas - 0.5))
+      l.forEach((p, k) => { const f = k % FILAS, c = Math.floor(k / FILAS); p.lado = s; p.tx = s * (3.2 + (c + (f % 2) * 0.5) * passo); p.ty = f * DEGRAU; p.tz = -0.4 - f * 1.05 })
+    })
   }
   protected mudou(a: EstadoCombate) { if (JSON.stringify(a.votos) !== JSON.stringify(this.e.votos)) this.arrumar() }
 
@@ -62,8 +67,9 @@ export class Combate extends Palco<EstadoCombate> {
     }
     this.led.passo(T, 0.8); this.feixes.passo(T)
     const cheio = this.povo.length > 0, dist = 11
-    this.enquadrar(cheio ? 13.2 : 7, cheio ? 6.6 : 5, dist)
-    this.cam.position.set(Math.sin(T * 0.35) * 0.7, 2.2, dist); this.cam.lookAt(0, cheio ? 1.15 : 0.95, 0); this.cam.updateMatrixWorld()
+    // o texto e os cartões ocupam o terço de baixo: a cena sobe para se ver o corpo todo
+    this.enquadrar(cheio ? 14.4 : 9, cheio ? 8.1 : 6.4, dist)
+    this.cam.position.set(Math.sin(T * 0.35) * 0.7, 2.2, dist); this.cam.lookAt(0, cheio ? 0.35 : 0.1, 0); this.cam.updateMatrixWorld()
     for (const b of this.lutam) b.encara(this.cam)
     for (const p of this.povo) p.b.encara(this.cam)
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lerAcao } from '../net/protocol'
-import { aspetoDe, aspetoSorteado, CABELOS, lerAspeto, OPCOES, TONS } from './aspeto'
+import { aspetoDe, aspetoSorteado, baralho, CABELOS, lerAspeto, OPCOES, TONS } from './aspeto'
 import { initial, reduce } from './reducer'
 
 const ctx = { now: 1000, rand: () => 0.3 }
@@ -28,6 +28,18 @@ describe('o boneco de cada pessoa', () => {
     expect(aspetoDe({ id: 'pabc' })).toEqual(aspetoDe({ id: 'pabc' }))
     expect(lerAspeto(aspetoDe({ id: 'pabc' }))).not.toBeNull()
     for (const r of [0, 0.5, 0.9999]) expect(lerAspeto(aspetoSorteado(() => r))).not.toBeNull()
+  })
+  it('quinze pessoas que não escolheram nada ficam todas diferentes', () => {
+    let x = 5; const rand = () => (x = (x * 16807) % 2147483647) / 2147483647
+    let iguais = 0
+    for (let k = 0; k < 200; k++) {
+      const ids = Array.from({ length: 15 }, (_, i) => `p${(1798740000000 + i * 4000).toString(36)}${Math.floor(rand() * 1e6).toString(36)}`)
+      ids.forEach(id => expect(lerAspeto(aspetoDe({ id }))).not.toBeNull())
+      iguais += 15 - new Set(ids.map(id => JSON.stringify(aspetoDe({ id })))).size
+    }
+    // nunca se garante, mas gémeos têm de ser raros: menos de um por cada quatro festas
+    expect(iguais).toBeLessThan(50)
+    expect(baralho('a')).not.toBe(baralho('b'))
   })
   it('há uma cor para cada nome', () => { expect(TONS).toHaveLength(OPCOES.pele.length); expect(CABELOS).toHaveLength(OPCOES.cor.length) })
 })

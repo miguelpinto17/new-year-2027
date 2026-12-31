@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import type { Aspeto } from '../engine/aspeto'
+import { baralho, type Aspeto } from '../engine/aspeto'
 import { alturaExtra } from './cabelo'
 import { Cabeca, type Humor } from './cabeca'
 import { malha, relogio, suave, tela } from './palco'
-import { junta, pinta, tecido } from './pecas'
+import { junta, pinta, pintaPor, tecido } from './pecas'
 
 export interface Gente { id: string; nome: string; avatar: string; aspeto?: Aspeto }
 export const CORES = ['#ffe600', '#00d9ff', '#ff8a00', '#b6f500', '#ff5fae', '#b98aff', '#ff6f52', '#4be3a4', '#ffbf1f', '#6cb4ff']
@@ -35,35 +35,44 @@ export function etiqueta(texto: string, altura: number, cor = '#ffffff', fundo =
 
 let aVez = 0
 type Parte = 'tronco' | 'braco' | 'ante' | 'coxa' | 'perna'
-const LUVA = '#fbf7ff', CALCA = '#3b1b66', SOLA = '#ffffff', SAPATO = '#ff2f8d'
+const LUVA = '#fbf7ff', SOLA = '#ffffff'
+const CALCAS = ['#3b1b66', '#2456b8', '#1d1b2e', '#7a2350', '#0f6b66'], SAPATOS = ['#ff2f8d', '#ffffff', '#ffb300', '#17c3ff']
+type Padrao = 'liso' | 'riscas' | 'mangas' | 'barra' | 'riscado'
+const PADROES: Padrao[] = ['liso', 'riscas', 'mangas', 'barra', 'riscado']
+/** A roupa de cada pessoa sai do seu id. A cor da camisola vem de fora, porque há jogos em que diz a equipa. */
+const roupa = (id: string) => { const h = Math.floor(baralho(id + 'roupa') / 7); return { padrao: PADROES[h % 5], calca: CALCAS[Math.floor(h / 5) % 5], sapato: SAPATOS[Math.floor(h / 25) % 4] } }
 const feitas = new Map<string, Record<Parte, THREE.BufferGeometry>>()
 /** As formas são iguais para todos; as cores vêm pintadas, para cada parte do corpo ser uma só peça. */
-function geos(cor: string) {
-  const ja = feitas.get(cor)
+function geos(cor: string, { padrao, calca: CALCA, sapato }: ReturnType<typeof roupa>) {
+  const chave = `${cor}${padrao}${CALCA}${sapato}`, ja = feitas.get(chave)
   if (ja) return ja
   const escura = '#' + new THREE.Color(cor).lerp(new THREE.Color('#5a1478'), 0.35).getHexString()
-  const roda = (pts: [number, number][], n = 22) => new THREE.LatheGeometry(new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(16), n).scale(0.84, 1, 1)
+  const base = new THREE.Color(cor), claro = new THREE.Color(cor).lerp(new THREE.Color('#ffffff'), 0.72), forte = new THREE.Color(escura)
+  // o segundo tom é sempre da mesma cor, mais claro ou mais escuro
+  const pano = (x: number, y: number): THREE.Color => padrao === 'riscas' ? (Math.floor((y - 0.05) / 0.045) % 2 ? claro : base) : padrao === 'riscado' ? (Math.floor((y - 0.05) / 0.07) % 3 === 1 ? forte : base) : padrao === 'barra' ? (y < 0.17 ? forte : y < 0.19 ? claro : base) : base
+  const manga = padrao === 'mangas' ? '#' + claro.getHexString() : padrao === 'barra' ? escura : cor
+  const roda = (pts: [number, number][], n = 22, passos = 16) => new THREE.LatheGeometry(new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(passos), n).scale(0.84, 1, 1)
   const f: Record<Parte, THREE.BufferGeometry> = {
     tronco: junta([
-      pinta(roda([[0.118, 0.055], [0.168, 0.075], [0.172, 0.14], [0.153, 0.27], [0.142, 0.35], [0.105, 0.425], [0.05, 0.452], [0, 0.455]]), cor),
+      pintaPor(roda([[0.118, 0.055], [0.168, 0.075], [0.172, 0.14], [0.153, 0.27], [0.142, 0.35], [0.105, 0.425], [0.05, 0.452], [0, 0.455]], 22, padrao === 'liso' || padrao === 'mangas' ? 16 : 56), pano),
       pinta(roda([[0, -0.03], [0.1, -0.025], [0.15, 0.01], [0.158, 0.07], [0.12, 0.09]]), CALCA),
       pinta(new THREE.TorusGeometry(0.152, 0.017, 8, 28).rotateX(Math.PI / 2).scale(0.86, 1, 1).translate(0, 0.074, 0), escura),
       pinta(new THREE.TorusGeometry(0.083, 0.021, 8, 22).rotateX(Math.PI / 2).scale(0.86, 1, 1).translate(0, 0.432, 0), LUVA),
     ]),
-    braco: junta([pinta(new THREE.SphereGeometry(0.055, 14, 10).translate(0, -0.012, 0), cor), pinta(new THREE.CapsuleGeometry(0.05, 0.09, 5, 12).translate(0, -0.075, 0), cor)]),
+    braco: junta([pinta(new THREE.SphereGeometry(0.055, 14, 10).translate(0, -0.012, 0), manga), pinta(new THREE.CapsuleGeometry(0.05, 0.09, 5, 12).translate(0, -0.075, 0), manga)]),
     ante: junta([
-      pinta(new THREE.CapsuleGeometry(0.046, 0.06, 5, 12).translate(0, -0.045, 0), cor), pinta(new THREE.TorusGeometry(0.043, 0.015, 8, 18).rotateX(Math.PI / 2).translate(0, -0.095, 0), escura),
+      pinta(new THREE.CapsuleGeometry(0.046, 0.06, 5, 12).translate(0, -0.045, 0), manga), pinta(new THREE.TorusGeometry(0.043, 0.015, 8, 18).rotateX(Math.PI / 2).translate(0, -0.095, 0), escura),
       pinta(new THREE.SphereGeometry(0.062, 14, 11).scale(1, 1.05, 0.85).translate(0, -0.148, 0), LUVA), pinta(new THREE.CapsuleGeometry(0.02, 0.035, 4, 8).rotateZ(0.7).translate(0.05, -0.125, 0), LUVA),
     ]),
     coxa: pinta(new THREE.CapsuleGeometry(0.069, 0.09, 5, 14).translate(0, -0.065, 0), CALCA),
     perna: junta([
       pinta(new THREE.CapsuleGeometry(0.058, 0.07, 5, 14).translate(0, -0.05, 0), CALCA), pinta(new THREE.TorusGeometry(0.052, 0.014, 8, 18).rotateX(Math.PI / 2).translate(0, -0.095, 0), LUVA),
-      pinta(new THREE.SphereGeometry(0.075, 16, 11).scale(1.35, 0.72, 0.92).translate(0.035, -0.135, 0), SAPATO), pinta(new THREE.CylinderGeometry(0.078, 0.08, 0.032, 20).scale(1.36, 1, 0.92).translate(0.036, -0.164, 0), SOLA),
+      pinta(new THREE.SphereGeometry(0.075, 16, 11).scale(1.35, 0.72, 0.92).translate(0.035, -0.135, 0), sapato), pinta(new THREE.CylinderGeometry(0.078, 0.08, 0.032, 20).scale(1.36, 1, 0.92).translate(0.036, -0.164, 0), SOLA),
       pinta(new THREE.SphereGeometry(0.04, 10, 8).scale(1, 0.6, 1.3).translate(0.1, -0.135, 0), SOLA),
     ]),
   }
   for (const g of Object.values(f)) g.userData.fica = true
-  feitas.set(cor, f)
+  feitas.set(chave, f)
   return f
 }
 /** Dois panos colados à camisola, à frente e atrás, onde se estampa o emoji. */
@@ -119,7 +128,7 @@ export class Boneco {
   private erro: number[] = []
   constructor(public g: Gente, cor: string, altNome = 0.24) {
     this.danca = aVez++ % 5
-    const f = geos(cor), m = tecido()
+    const f = geos(cor, roupa(g.id)), m = tecido()
     ;[this.bracoE, this.bracoD].forEach((b, i) => { b.position.set(0, 0.415, i ? -0.215 : 0.215); this.cotovelo[i].position.y = -0.135; this.cotovelo[i].add(malha(f.ante, m, false)); b.add(malha(f.braco, m), this.cotovelo[i]); this.tronco.add(b) })
     ;[this.pernaE, this.pernaD].forEach((b, i) => { b.position.set(0, 0.325, i ? -0.078 : 0.078); this.joelho[i].position.y = -0.145; this.joelho[i].add(malha(f.perna, m)); b.add(malha(f.coxa, m), this.joelho[i]); this.corpo.add(b) })
     const largo = 1.36, alto = 1.12, peito = malha(f.tronco, m), pano = new THREE.Mesh(estampas(), new THREE.MeshBasicMaterial({ map: autocolante(g.avatar), alphaTest: 0.5, toneMapped: false, fog: false, color: '#f4f0f4' }))
